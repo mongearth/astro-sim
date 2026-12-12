@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>절대 등급! 커지지마! 나 너무 두근거려...</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 기본 설정 및 스크롤 방지 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050811; /* 배경 바깥 여백 */
+            overflow: hidden;
+            font-family: 'Noto Sans KR', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 1280x720 고정 비율 컨테이너 */
+        #app-wrapper {
+            width: 1280px;
+            height: 720px;
+            background: radial-gradient(circle at 50% 35%, #111b36 0%, #090e1d 70%, #050812 100%);
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+            border: 1px solid #1e293b;
+            transform-origin: center center;
+            overflow: hidden;
+        }
+
+        /* 숫자 전용 폰트 */
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #1e293b;
+            border-radius: 999px;
+            outline: none;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+
+        /* 슬라이더 색상 변형 */
+        input[type="range"].slider-amber::-webkit-slider-thumb {
+            background: #fbbf24;
+            box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+        }
+        input[type="range"].slider-emerald::-webkit-slider-thumb {
+            background: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+        }
+
+        /* 패널 공통 디자인 */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(51, 65, 85, 0.7);
+            border-radius: 12px;
+        }
+
+        /* KaTeX 미세 조정 */
+        .katex {
+            font-size: 1.05em;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1280x720 메인 시뮬레이션 컨테이너 -->
+    <div id="app-wrapper">
+        
+        <!-- 1. 상단 헤더 (높이 64px) -->
+        <header class="h-16 px-6 border-b border-slate-800/90 bg-slate-950/60 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-lg shadow-inner">
+                    ★
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h1 class="text-xl font-bold tracking-tight text-white">절대 등급! 커지지마! 나 너무 두근거려...</h1>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                            행성우주과학
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측 버튼 그룹 -->
+            <div class="flex items-center gap-2.5">
+                <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 text-sm font-semibold border border-emerald-500/50 transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📝</span> 탐구 문제
+                </button>
+                <button id="btn-help" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-600 transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📖</span> 설명
+                </button>
+                <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-sm font-medium border border-slate-600 transition flex items-center gap-1.5 cursor-pointer">
+                    <span>↺</span> 초기화 (기준값)
+                </button>
+                <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold border border-sky-400/50 shadow-md transition flex items-center gap-1.5 cursor-pointer">
+                    <span>⛶</span> 전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 메인 콘텐츠 영역 (나머지 높이 656px, 3단 그리드) -->
+        <main class="flex-1 p-4 grid grid-cols-12 gap-4 overflow-hidden">
+            
+            <!-- [왼쪽 패널: 조작판] 3칸 (약 300px) -->
+            <section class="col-span-3 glass-panel p-4 flex flex-col justify-between overflow-hidden">
+                <div class="space-y-4">
+                    <div class="border-b border-slate-700/80 pb-2">
+                        <h2 class="text-base font-bold text-sky-300 flex items-center gap-2">
+                            <span>🎛️</span> 관측 및 물리량 조작
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">슬라이더를 움직여 변광성의 상태를 조절하세요.</p>
+                    </div>
+
+                    <!-- 조작 1: 지구로부터의 거리 d -->
+                    <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-d" class="text-sm font-bold text-slate-200">거리 (d)</label>
+                            <span id="label-d" class="font-mono-num text-sm font-bold text-sky-400">794.3 pc</span>
+                        </div>
+                        <!-- 로그 스케일 슬라이더: log10(d) 범위 1.0 (10 pc) ~ 5.0 (100,000 pc) -->
+                        <input type="range" id="slider-d" min="1.0" max="5.0" step="0.01" value="2.90">
+                        <div class="flex justify-between text-[11px] text-slate-500 mt-1 font-mono-num">
+                            <span>10 pc</span>
+                            <span>1,000 pc</span>
+                            <span>100,000 pc</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                            거리가 멀어지면 <b>겉보기 등급(m)</b>이 커지며 별이 어둡게 관측됩니다.
+                        </p>
+                    </div>
+
+                    <!-- 조작 2: 평균 절대 등급 M -->
+                    <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-M" class="text-sm font-bold text-slate-200">평균 절대 등급 (M)</label>
+                            <span id="label-M" class="font-mono-num text-sm font-bold text-amber-400">-5.00 등급</span>
+                        </div>
+                        <!-- 절대 등급 범위: -7.0 (매우 밝음) ~ -1.0 (상대적 어두움) -->
+                        <input type="range" id="slider-M" class="slider-amber" min="-7.0" max="-1.0" step="0.1" value="-5.0">
+                        <div class="flex justify-between text-[11px] text-slate-500 mt-1 font-mono-num">
+                            <span>-7.0 (초거성)</span>
+                            <span>-4.0</span>
+                            <span>-1.0</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                            절대 등급이 작을수록(밝을수록) <b>맥동 주기(P)</b>가 길어집니다.
+                        </p>
+                    </div>
+
+                    <!-- 조작 3: 평균 겉보기 등급 m -->
+                    <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="slider-m" class="text-sm font-bold text-slate-200">평균 겉보기 등급 (m)</label>
+                            <span id="label-m" class="font-mono-num text-sm font-bold text-emerald-400">4.50 등급</span>
+                        </div>
+                        <!-- 겉보기 등급 범위: -2.0 ~ 16.0 -->
+                        <input type="range" id="slider-m" class="slider-emerald" min="-2.0" max="16.0" step="0.1" value="4.5">
+                        <div class="flex justify-between text-[11px] text-slate-500 mt-1 font-mono-num">
+                            <span>-2.0 (밝음)</span>
+                            <span>+7.0</span>
+                            <span>+16.0 (어두움)</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                            관측된 겉보기 등급을 바꾸면 역산된 <b>거리(d)와 거리 지수</b>가 변합니다.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 하단 시뮬레이션 속도 및 일시정지 제어 -->
+                <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-slate-300">맥동 시간 배속</span>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btn-play-pause" class="px-2.5 py-1 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-300 border border-sky-500/40 text-xs font-bold cursor-pointer">
+                                ⏸ 일시정지
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-speed="0.5" class="speed-btn py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-400 border border-slate-700 hover:text-white cursor-pointer">0.5배속</button>
+                        <button data-speed="1.0" class="speed-btn py-1 rounded text-xs font-mono-num bg-indigo-600 text-white border border-indigo-400 font-bold cursor-pointer">1.0배속</button>
+                        <button data-speed="2.5" class="speed-btn py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-400 border border-slate-700 hover:text-white cursor-pointer">2.5배속</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- [가운데 패널: 우주 공간 및 변광성 시뮬레이션 캔버스] 5칸 (약 500px) -->
+            <section class="col-span-5 glass-panel p-3 flex flex-col relative overflow-hidden">
+                <div class="flex items-center justify-between px-1 pb-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                        <h2 class="text-base font-bold text-white">맥동 변광성 관측 시뮬레이션</h2>
+                    </div>
+                    <span class="text-xs text-slate-400 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-700">
+                        세페이드 변광성 모델 (고정)
+                    </span>
+                </div>
+
+                <!-- 메인 캔버스 영역 -->
+                <div class="flex-1 relative rounded-xl overflow-hidden border border-slate-800 bg-[#040711]">
+                    <canvas id="star-canvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- 캔버스 좌측 상단 상태 배지 -->
+                    <div class="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-sm border border-slate-700/80 rounded-lg px-3 py-2 text-xs space-y-1 pointer-events-none">
+                        <div class="text-slate-400">현재 경과 시간: <span id="sim-days" class="font-mono-num text-white font-bold">0.0 일</span></div>
+                        <div class="text-slate-400">현재 반지름 변화: <span id="sim-radius-ratio" class="font-mono-num text-amber-300 font-bold">1.00 배</span></div>
+                        <div class="text-slate-400">상대 밝기(플럭스): <span id="sim-flux-ratio" class="font-mono-num text-sky-300 font-bold">100.0 %</span></div>
+                    </div>
+
+                    <!-- 캔버스 하단 거리 시각화 바 안내 -->
+                    <div class="absolute bottom-3 left-3 right-3 bg-slate-950/85 backdrop-blur-sm border border-slate-800 rounded-lg px-3 py-2 pointer-events-none">
+                        <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                            <span>🌍 지구 (관측자)</span>
+                            <span id="distance-visual-text" class="font-mono-num text-sky-300 font-bold">거리: 794.3 pc (약 2,591 광년)</span>
+                            <span>🌟 맥동 변광성</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full relative overflow-hidden">
+                            <div id="distance-bar-fill" class="h-full bg-gradient-to-r from-sky-500 to-amber-400 rounded-full transition-all duration-75" style="width: 47.5%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- [오른쪽 패널: 핵심 수식, 수치 결과 및 광도 곡선 그래프] 4칸 (약 400px) -->
+            <section class="col-span-4 glass-panel p-4 flex flex-col justify-between overflow-hidden">
+                
+                <!-- 1. 핵심 천문학 공식 (KaTeX 렌더링 영역) -->
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/80 shrink-0">
+                    <h3 class="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-1.5">핵심 천문학 공식</h3>
+                    <div id="katex-formulas" class="text-xs text-slate-200 space-y-1.5 leading-relaxed">
+                        <div>• <b>거리 지수 공식:</b> \( m - M = 5 \log_{10} d - 5 \)</div>
+                        <div>• <b>역제곱 법칙(밝기):</b> \( F = \frac{L}{4\pi d^2} \propto \frac{1}{d^2} \)</div>
+                        <div>• <b>주기-광도 관계:</b> \( M = -2.81 \log_{10} P - 2.19 \)</div>
+                    </div>
+                </div>
+
+                <!-- 2. 실시간 계산 수치 카드 (일반 텍스트 & 단위 표기) -->
+                <div class="grid grid-cols-2 gap-2.5 my-2.5 shrink-0">
+                    <!-- 거리 지수 (m - M) -->
+                    <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400 font-medium">거리 지수 (m - M)</div>
+                        <div id="val-modulus" class="font-mono-num text-lg font-extrabold text-emerald-400 mt-0.5">9.50 등급</div>
+                        <div class="text-[10px] text-slate-500">기준값 확인: 9.5</div>
+                    </div>
+
+                    <!-- 맥동 주기 (P) -->
+                    <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400 font-medium">변광 주기 (P)</div>
+                        <div id="val-period" class="font-mono-num text-lg font-extrabold text-amber-400 mt-0.5">10.0 일</div>
+                        <div class="text-[10px] text-slate-500">기준값 확인: 10.0 일</div>
+                    </div>
+
+                    <!-- 계산된 거리 (d) -->
+                    <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400 font-medium">별까지의 거리 (d)</div>
+                        <div id="val-distance-pc" class="font-mono-num text-base font-bold text-sky-300 mt-0.5">794.3 pc</div>
+                        <div id="val-distance-ly" class="font-mono-num text-[11px] text-slate-400">2,591 광년</div>
+                    </div>
+
+                    <!-- 평균 광도 (L) -->
+                    <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400 font-medium">평균 실제 광도 (L)</div>
+                        <div id="val-luminosity" class="font-mono-num text-base font-bold text-purple-300 mt-0.5">8,551 L☉</div>
+                        <div class="text-[10px] text-slate-500">태양 광도(L☉) 배수</div>
+                    </div>
+                </div>
+
+                <!-- 3. 실시간 광도 곡선 그래프 -->
+                <div class="flex-1 bg-slate-900/85 p-3 rounded-xl border border-slate-700/80 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between mb-1 shrink-0">
+                        <span class="text-xs font-bold text-slate-200">실시간 광도 곡선 (겉보기 등급 변화)</span>
+                        <span class="text-[11px] text-amber-300 font-mono-num">진폭: ±0.4 등급</span>
+                    </div>
+                    <div class="flex-1 relative w-full h-full min-h-0">
+                        <canvas id="graph-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+
+        <!-- 설명 모달 창 (목적, 원리와 수식, 사용 방법, 한계점) -->
+        <div id="help-modal" class="hidden absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-6">
+            <div class="w-[680px] max-h-[560px] bg-[#0b132b] border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60 shrink-0">
+                    <span class="text-base font-bold text-white flex items-center gap-2">
+                        <span>📖</span> 시뮬레이션 설명
+                    </span>
+                    <button id="btn-close-modal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+                <div id="help-modal-content" class="flex-1 p-6 overflow-y-auto space-y-5 text-slate-200 leading-relaxed select-text">
+                    <!-- 1. 목적 -->
+                    <section class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                        <h3 class="text-base font-bold text-sky-300 mb-2">목적</h3>
+                        <p class="text-sm text-slate-200">세페이드 변광성을 모델로 한 별의 절대등급, 겉보기 등급, 별까지의 거리를 바꾸며 거리지수, 변광의 주기가 어떻게 나타나는지 알아보는 시뮬레이션이다.</p>
+                    </section>
+
+                    <!-- 2. 원리와 수식 -->
+                    <section class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                        <h3 class="text-base font-bold text-amber-300 mb-2">원리와 수식</h3>
+                        <p class="text-sm text-slate-200">거리 지수 공식 \( m - M = 5 \log d - 5 \) (\( m \):겉보기 등급, 등급/ \( M \):절대등급, 등급/\( d \):거리, pc).</p>
+                    </section>
+
+                    <!-- 3. 사용 방법 -->
+                    <section class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                        <h3 class="text-base font-bold text-emerald-300 mb-2">사용 방법</h3>
+                        <p class="text-sm text-slate-200">왼쪽에 있는 절대 등급, 겉보기 등급, 거리 각각 세개의 슬라이드를 이용해 값을 바꾸고, 오른쪽에 있는 별이 변광하는 모습과 거리 지수,변광 주기의 변화를 본다. 위에 "탐구 문제"버튼을 누르면 문제 3개를 풀어 볼 수 있다.</p>
+                    </section>
+
+                    <!-- 4. 한계점 -->
+                    <section class="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                        <h3 class="text-base font-bold text-rose-300 mb-2">한계점</h3>
+                        <p class="text-sm text-slate-200">다른 별들의 중력 등의 상호작용은 무시했다. 실제로는 별들끼리 중력 등의 영향으로 서로 끌어당기며 조금씩의 변화이지만 시간이 지날수록 그 차이가 커진다.(궤도 위치, 거리 등등)</p>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- 탐구 문제 플로팅 창 (시뮬레이션 조작이 가능하도록 작고 드래그 가능하게 배치) -->
+        <div id="quiz-window" class="hidden absolute top-20 right-6 z-40 w-[370px] bg-slate-900/95 backdrop-blur-md border border-slate-600/90 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- 드래그 핸들 헤더 -->
+            <div id="quiz-drag-header" class="px-4 py-2.5 bg-slate-950/90 border-b border-slate-700/80 flex items-center justify-between cursor-move">
+                <div class="flex items-center gap-2 pointer-events-none">
+                    <span class="text-emerald-400 text-sm">📝</span>
+                    <span id="quiz-step-badge" class="text-xs font-bold text-emerald-300">문제 1 · 기본</span>
+                </div>
+                <button id="btn-close-quiz" class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 문제 본문 영역 -->
+            <div id="quiz-body" class="p-4 space-y-3 text-slate-100">
+                <!-- 문제 질문 -->
+                <div id="quiz-question" class="text-sm font-semibold leading-relaxed text-white bg-slate-800/70 p-3 rounded-xl border border-slate-700/70"></div>
+
+                <!-- 보기 또는 단답형 입력 영역 -->
+                <div id="quiz-options" class="space-y-2"></div>
+
+                <!-- 정답 확인 버튼 -->
+                <div class="pt-1">
+                    <button id="btn-check-answer" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition cursor-pointer">
+                        정답 확인
+                    </button>
+                </div>
+
+                <!-- 채점 결과 및 해설 영역 (정답 확인 전까지 숨김) -->
+                <div id="quiz-feedback" class="hidden p-3 rounded-xl border text-xs space-y-1.5 leading-relaxed">
+                    <div id="quiz-result-text" class="font-bold text-sm"></div>
+                    <div id="quiz-answer-text" class="font-semibold text-slate-200"></div>
+                    <div id="quiz-explanation-text" class="text-slate-300"></div>
+                </div>
+
+                <!-- 3문제 모두 완료 시 요약 및 다시 풀기 영역 -->
+                <div id="quiz-summary" class="hidden p-3 rounded-xl bg-indigo-950/70 border border-indigo-500/40 text-center space-y-2">
+                    <div id="quiz-score-text" class="text-sm font-bold text-indigo-200"></div>
+                    <button id="btn-retry-quiz" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer">
+                        다시 풀기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단 이전/다음 내비게이션 -->
+            <div class="px-4 py-2.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between">
+                <button id="btn-prev-quiz" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium border border-slate-600 cursor-pointer">
+                    ◀ 이전
+                </button>
+                <span id="quiz-page-indicator" class="font-mono-num text-xs text-slate-400">1 / 3</span>
+                <button id="btn-next-quiz" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium border border-slate-600 cursor-pointer">
+                    다음 ▶
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 천문학 수식 및 물리 모델 정의 (주석으로 수식 명시)
+         * ============================================================================
+         * 1. 거리 지수 공식 (Distance Modulus):
+         *    m - M = 5 * log10(d) - 5
+         *    여기서 m은 겉보기 등급, M은 절대 등급, d는 파섹(pc) 단위의 거리입니다.
+         *    거리를 구하는 역산식: d = 10 ^ ((m - M + 5) / 5)
+         * 
+         * 2. 역제곱 법칙 (Inverse Square Law):
+         *    F = L / (4 * pi * d^2)
+         *    별의 겉보기 밝기(플럭스 F)는 광도(L)에 비례하고 거리(d)의 제곱에 반비례합니다.
+         *    등급 차이와 밝기 비의 관계: F1 / F2 = 100 ^ ((m2 - m1) / 5) = 10 ^ (-0.4 * (m1 - m2))
+         * 
+         * 3. 세페이드 변광성 주기-광도 관계 (Period-Luminosity Relation, Leavitt's Law):
+         *    M = a * log10(P) + b
+         *    확인용 기준값 조건: M = -5.0 일 때 변광 주기 P = 10.0 일(day)이 되도록 계수를 설정합니다.
+         *    표준 세페이드 기울기 a = -2.81 을 적용하면:
+         *    -5.0 = -2.81 * log10(10) + b  =>  -5.0 = -2.81 * 1 + b  =>  b = -2.19
+         *    따라서 M = -2.81 * log10(P) - 2.19
+         *    주기를 구하는 역산식: P = 10 ^ ((M + 2.19) / -2.81)
+         * 
+         * 4. 별의 광도 (Luminosity in Solar Units):
+         *    L / L_sun = 10 ^ (0.4 * (M_sun - M))
+         *    태양의 절대 등급 M_sun = +4.83 을 기준으로 계산합니다.
+         * ============================================================================
+         */
+
+        // 시뮬레이션 상태 변수 (초기값은 확인용 기준값: m = 4.5, M = -5.0 => 거리 지수 = 9.5, 주기 = 10.0일)
+        const state = {
+            m: 4.5,          // 평균 겉보기 등급
+            M: -5.0,         // 평균 절대 등급
+            d: 794.328,      // 거리 (pc) = 10^((4.5 - (-5.0) + 5)/5) = 10^2.9
+            period: 10.0,    // 변광 주기 (일)
+            simTime: 0,      // 경과 시뮬레이션 시간 (일 단위)
+            isPlaying: true, // 재생 상태
+            speed: 1.0,      // 시간 배속
+            // 배경 별 데이터 (고정된 우주 배경)
+            bgStars: []
+        };
+
+        // DOM 요소 참조
+        const appWrapper = document.getElementById('app-wrapper');
+        const sliderD = document.getElementById('slider-d');
+        const sliderM = document.getElementById('slider-M');
+        const sliderApparentM = document.getElementById('slider-m');
+
+        const labelD = document.getElementById('label-d');
+        const labelM = document.getElementById('label-M');
+        const labelApparentM = document.getElementById('label-m');
+
+        const valModulus = document.getElementById('val-modulus');
+        const valPeriod = document.getElementById('val-period');
+        const valDistancePc = document.getElementById('val-distance-pc');
+        const valDistanceLy = document.getElementById('val-distance-ly');
+        const valLuminosity = document.getElementById('val-luminosity');
+
+        const simDaysEl = document.getElementById('sim-days');
+        const simRadiusRatioEl = document.getElementById('sim-radius-ratio');
+        const simFluxRatioEl = document.getElementById('sim-flux-ratio');
+        const distanceVisualText = document.getElementById('distance-visual-text');
+        const distanceBarFill = document.getElementById('distance-bar-fill');
+
+        const starCanvas = document.getElementById('star-canvas');
+        const starCtx = starCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('graph-canvas');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        /**
+         * 1. 화면 스케일링 (1280x720 비율 유지 및 중앙 맞춤)
+         */
+        function resizeViewport() {
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            const scaleX = winW / 1280;
+            const scaleY = winH / 720;
+            const scale = Math.min(scaleX, scaleY);
+            appWrapper.style.transform = `scale(${scale})`;
+        }
+
+        /**
+         * 2. KaTeX 수식 렌더링 함수
+         */
+        function renderMathFormulas(targetEl = document.getElementById('katex-formulas')) {
+            if (window.renderMathInElement && targetEl) {
+                renderMathInElement(targetEl, {
+                    delimiters: [
+                        { left: "\\(", right: "\\)", display: false },
+                        { left: "$$", right: "$$", display: true }
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        /**
+         * 3. 물리량 계산 및 동기화 함수
+         * @param {string} source - 변경된 슬라이더 출처 ('d', 'M', 'm', 'init')
+         */
+        function updatePhysics(source) {
+            if (source === 'd') {
+                // 거리(d)가 변경되면 절대 등급(M)을 유지한 채 겉보기 등급(m)이 변함
+                // 수식: m = M + 5 * log10(d) - 5
+                const logD = parseFloat(sliderD.value);
+                state.d = Math.pow(10, logD);
+                state.m = state.M + 5 * logD - 5;
+            } else if (source === 'M') {
+                // 절대 등급(M)이 변경되면 거리(d)를 유지한 채 겉보기 등급(m)과 주기(P)가 변함
+                state.M = parseFloat(sliderM.value);
+                state.m = state.M + 5 * Math.log10(state.d) - 5;
+            } else if (source === 'm') {
+                // 겉보기 등급(m)이 변경되면 절대 등급(M)을 기준으로 거리(d)와 거리 지수가 변함
+                // 수식: d = 10 ^ ((m - M + 5) / 5)
+                state.m = parseFloat(sliderApparentM.value);
+                const modulus = state.m - state.M;
+                state.d = Math.pow(10, (modulus + 5) / 5);
+            }
+
+            // 슬라이더 범위 클램핑 및 UI 동기화
+            state.m = Math.max(-2.0, Math.min(16.0, state.m));
+            // 만약 m이 클램핑되었다면 d 재보정 (d 조작 시)
+            if (source === 'd' || source === 'M') {
+                state.d = Math.pow(10, (state.m - state.M + 5) / 5);
+            }
+
+            // 주기-광도 관계식으로 주기(P) 계산: P = 10 ^ ((M + 2.19) / -2.81)
+            state.period = Math.pow(10, (state.M + 2.19) / -2.81);
+
+            // 슬라이더 위치 동기화
+            sliderD.value = Math.max(1.0, Math.min(5.0, Math.log10(state.d))).toFixed(2);
+            sliderM.value = state.M.toFixed(1);
+            sliderApparentM.value = state.m.toFixed(1);
+
+            // 숫자 UI 텍스트 업데이트 (일반 단위 문자 사용)
+            const modulus = state.m - state.M;
+            const distanceLy = state.d * 3.26156; // 1 pc = 3.26156 광년
+            const luminositySolar = Math.pow(10, 0.4 * (4.83 - state.M));
+
+            labelD.textContent = `${formatNumber(state.d, 1)} pc`;
+            labelM.textContent = `${state.M.toFixed(2)} 등급`;
+            labelApparentM.textContent = `${state.m.toFixed(2)} 등급`;
+
+            valModulus.textContent = `${modulus.toFixed(2)} 등급`;
+            valPeriod.textContent = `${state.period.toFixed(1)} 일`;
+            valDistancePc.textContent = `${formatNumber(state.d, 1)} pc`;
+            valDistanceLy.textContent = `${formatNumber(distanceLy, 0)} 광년`;
+            valLuminosity.textContent = `${formatNumber(luminositySolar, 0)} L☉`;
+
+            // 거리 바 시각화 업데이트
+            distanceVisualText.textContent = `거리: ${formatNumber(state.d, 1)} pc (약 ${formatNumber(distanceLy, 0)} 광년)`;
+            const logPercent = ((Math.log10(state.d) - 1.0) / 4.0) * 100;
+            distanceBarFill.style.width = `${Math.max(4, Math.min(100, logPercent))}%`;
+        }
+
+        /**
+         * 천 단위 콤마 포맷팅 헬퍼
+         */
+        function formatNumber(num, decimals) {
+            return num.toLocaleString('ko-KR', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        /**
+         * 4. 비대칭 세페이드 맥동 파형 함수
+         * 실제 맥동 변광성은 급격히 밝아졌다가 서서히 어두워지는 톱니형 비대칭 파형을 보입니다.
+         * @param {number} phase - 0 ~ 1 사이의 위상
+         * @returns {number} -1 ~ +1 사이의 정규화된 밝기 변화 (-1: 가장 어두움, +1: 가장 밝음)
+         */
+        function getCepheidWave(phase) {
+            // 위상 0.25에서 최대 밝기 도달, 이후 서서히 감소
+            const p = ((phase % 1) + 1) % 1;
+            if (p < 0.25) {
+                // 급격한 상승 (코사인 보간)
+                return -Math.cos((p / 0.25) * Math.PI);
+            } else {
+                // 완만한 하강
+                return Math.cos(((p - 0.25) / 0.75) * Math.PI);
+            }
+        }
+
+        /**
+         * 5. 배경 별 초기화
+         */
+        function initBackgroundStars() {
+            state.bgStars = [];
+            for (let i = 0; i < 90; i++) {
+                state.bgStars.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    size: Math.random() * 1.6 + 0.4,
+                    alpha: Math.random() * 0.6 + 0.2,
+                    twinkleSpeed: Math.random() * 2 + 1
+                });
+            }
+        }
+
+        /**
+         * 6. 캔버스 해상도 맞춤 (고해상도 DPI 대응)
+         */
+        function setupCanvasResolution() {
+            const dpr = window.devicePixelRatio || 1;
+            
+            const starRect = starCanvas.getBoundingClientRect();
+            starCanvas.width = starRect.width * dpr;
+            starCanvas.height = starRect.height * dpr;
+            starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const graphRect = graphCanvas.getBoundingClientRect();
+            graphCanvas.width = graphRect.width * dpr;
+            graphCanvas.height = graphRect.height * dpr;
+            graphCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        /**
+         * 7. 가운데 우주 공간 & 맥동 변광성 렌더링
+         */
+        function drawStarScene() {
+            const w = starCanvas.clientWidth;
+            const h = starCanvas.clientHeight;
+            starCtx.clearRect(0, 0, w, h);
+
+            // 배경 그라데이션
+            const bgGrad = starCtx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.7);
+            bgGrad.addColorStop(0, '#0c1631');
+            bgGrad.addColorStop(1, '#03060f');
+            starCtx.fillStyle = bgGrad;
+            starCtx.fillRect(0, 0, w, h);
+
+            // 배경 별 그리기
+            state.bgStars.forEach((s, idx) => {
+                const twinkle = 0.7 + 0.3 * Math.sin(state.simTime * 0.5 + idx);
+                starCtx.fillStyle = `rgba(226, 232, 240, ${s.alpha * twinkle})`;
+                starCtx.beginPath();
+                starCtx.arc(s.x * w, s.y * h, s.size, 0, Math.PI * 2);
+                starCtx.fill();
+            });
+
+            // 원근 격자(거리감 표현용 동심원)
+            const centerX = w / 2;
+            const centerY = h / 2 - 10;
+            starCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+            starCtx.lineWidth = 1;
+            for (let r = 45; r <= 200; r += 45) {
+                starCtx.beginPath();
+                starCtx.arc(centerX, centerY, r, 0, Math.PI * 2);
+                starCtx.stroke();
+            }
+
+            // 현재 위상 및 맥동 변화 계산
+            const phase = state.simTime / state.period;
+            const wave = getCepheidWave(phase); // -1 (어두움) ~ +1 (밝음)
+            
+            // 진폭: 등급은 ±0.4 등급 변화 (총 진폭 0.8 등급)
+            const currentApparentM = state.m - 0.4 * wave;
+            
+            // 반지름 맥동 효과: 팽창할 때 크기가 커지고(약 ±18%), 온도/밝기가 변함
+            const radiusPulseFactor = 1 + 0.18 * wave;
+
+            // 거리에 따른 시직경(겉보기 크기) 스케일링 (log10(d) 1.0 ~ 5.0 -> 1.45배 ~ 0.35배)
+            const logD = Math.log10(state.d);
+            const distanceScale = Math.max(0.32, Math.min(1.5, 1.75 - 0.28 * logD));
+
+            // 절대 등급에 따른 별 자체의 물리적 크기 스케일링 (밝을수록 거대함)
+            const intrinsicScale = 0.8 + ((-state.M - 1.0) / 6.0) * 0.55;
+
+            // 최종 화면상 별 코어 반지름
+            const baseRadius = 36 * distanceScale * intrinsicScale;
+            const currentRadius = baseRadius * radiusPulseFactor;
+
+            // 겉보기 등급(currentApparentM)에 따른 빛 번짐(코로나/글로우) 강도
+            const brightnessNorm = Math.max(0.08, Math.min(1.0, (14.0 - currentApparentM) / 15.0));
+            const glowRadius = currentRadius * (2.2 + 2.8 * brightnessNorm);
+
+            // 색상 보간 (밝을 때는 청백색/황백색, 어두울 때는 주황/적황색)
+            const rCol = 255;
+            const gCol = Math.round(195 + 55 * ((wave + 1) / 2));
+            const bCol = Math.round(90 + 140 * ((wave + 1) / 2));
+
+            // 1) 외곽 대기 코로나 글로우
+            const outerGlow = starCtx.createRadialGradient(
+                centerX, centerY, currentRadius * 0.3,
+                centerX, centerY, glowRadius
+            );
+            outerGlow.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${0.55 + 0.35 * brightnessNorm})`);
+            outerGlow.addColorStop(0.4, `rgba(${rCol}, ${Math.round(gCol * 0.85)}, 60, ${0.22 * brightnessNorm})`);
+            outerGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+
+            starCtx.fillStyle = outerGlow;
+            starCtx.beginPath();
+            starCtx.arc(centerX, centerY, glowRadius, 0, Math.PI * 2);
+            starCtx.fill();
+
+            // 2) 십자 회절 스파이크 (밝은 별일 때 뚜렷하게 보임)
+            if (brightnessNorm > 0.25) {
+                const spikeLen = glowRadius * 1.15;
+                starCtx.strokeStyle = `rgba(255, 250, 230, ${0.35 * brightnessNorm})`;
+                starCtx.lineWidth = 1.5;
+                starCtx.beginPath();
+                starCtx.moveTo(centerX - spikeLen, centerY);
+                starCtx.lineTo(centerX + spikeLen, centerY);
+                starCtx.moveTo(centerX, centerY - spikeLen);
+                starCtx.lineTo(centerX, centerY + spikeLen);
+                starCtx.stroke();
+            }
+
+            // 3) 별의 본체(광구) 그리기
+            const coreGrad = starCtx.createRadialGradient(
+                centerX - currentRadius * 0.2, centerY - currentRadius * 0.2, currentRadius * 0.1,
+                centerX, centerY, currentRadius
+            );
+            coreGrad.addColorStop(0, '#ffffff');
+            coreGrad.addColorStop(0.65, `rgb(${rCol}, ${gCol}, ${bCol})`);
+            coreGrad.addColorStop(1, `rgb(245, 158, 11)`);
+
+            starCtx.fillStyle = coreGrad;
+            starCtx.beginPath();
+            starCtx.arc(centerX, centerY, currentRadius, 0, Math.PI * 2);
+            starCtx.fill();
+
+            // 4) 기준 반지름 점선 링 (맥동 팽창/수축 비교용)
+            starCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            starCtx.setLineDash([4, 4]);
+            starCtx.lineWidth = 1.2;
+            starCtx.beginPath();
+            starCtx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2);
+            starCtx.stroke();
+            starCtx.setLineDash([]);
+
+            // 상단 HUD 텍스트 업데이트
+            const fluxRatio = Math.pow(10, -0.4 * (currentApparentM - state.m)) * 100;
+            simDaysEl.textContent = `${state.simTime.toFixed(1)} 일`;
+            simRadiusRatioEl.textContent = `${radiusPulseFactor.toFixed(2)} 배`;
+            simFluxRatioEl.textContent = `${fluxRatio.toFixed(1)} %`;
+        }
+
+        /**
+         * 8. 우측 하단 실시간 광도 곡선 그래프 렌더링
+         */
+        function drawLightCurve() {
+            const w = graphCanvas.clientWidth;
+            const h = graphCanvas.clientHeight;
+            graphCtx.clearRect(0, 0, w, h);
+
+            const padL = 42;
+            const padR = 14;
+            const padT = 14;
+            const padB = 24;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            // 그래프 배경
+            graphCtx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+            graphCtx.fillRect(padL, padT, plotW, plotH);
+
+            // Y축 범위: 평균 겉보기 등급(state.m) 기준 위아래 ±1.0 등급 (천문학 관례상 위로 갈수록 등급 숫자가 작음 = 밝음)
+            const mMin = state.m - 1.0; // 상단 (밝음)
+            const mMax = state.m + 1.0; // 하단 (어두움)
+
+            // 가로 눈금선 및 Y축 라벨 (등급)
+            graphCtx.font = '10px "JetBrains Mono", monospace';
+            graphCtx.textAlign = 'right';
+            graphCtx.textBaseline = 'middle';
+
+            const ticks = [mMin, state.m, mMax];
+            ticks.forEach((val, i) => {
+                const y = padT + (i / 2) * plotH;
+                graphCtx.strokeStyle = i === 1 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(71, 85, 105, 0.4)';
+                graphCtx.lineWidth = 1;
+                graphCtx.beginPath();
+                graphCtx.moveTo(padL, y);
+                graphCtx.lineTo(padL + plotW, y);
+                graphCtx.stroke();
+
+                graphCtx.fillStyle = i === 1 ? '#38bdf8' : '#94a3b8';
+                graphCtx.fillText(val.toFixed(1), padL - 6, y);
+            });
+
+            // X축 시간 범위: 2.5 주기 분량 표시
+            const totalWindowDays = state.period * 2.5;
+            const startTime = Math.max(0, state.simTime - totalWindowDays * 0.8);
+            const endTime = startTime + totalWindowDays;
+
+            // 광도 곡선 그리기
+            graphCtx.strokeStyle = '#fbbf24';
+            graphCtx.lineWidth = 2.2;
+            graphCtx.beginPath();
+
+            const steps = 120;
+            for (let i = 0; i <= steps; i++) {
+                const t = startTime + (i / steps) * totalWindowDays;
+                const wave = getCepheidWave(t / state.period);
+                const appM = state.m - 0.4 * wave;
+
+                const px = padL + (i / steps) * plotW;
+                const py = padT + ((appM - mMin) / (mMax - mMin)) * plotH;
+
+                if (i === 0) graphCtx.moveTo(px, py);
+                else graphCtx.lineTo(px, py);
+            }
+            graphCtx.stroke();
+
+            // 현재 시점 마커 점 찍기
+            const currentRatio = (state.simTime - startTime) / totalWindowDays;
+            const curX = padL + currentRatio * plotW;
+            const curWave = getCepheidWave(state.simTime / state.period);
+            const curAppM = state.m - 0.4 * curWave;
+            const curY = padT + ((curAppM - mMin) / (mMax - mMin)) * plotH;
+
+            // 수직 보조선
+            graphCtx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+            graphCtx.setLineDash([3, 3]);
+            graphCtx.beginPath();
+            graphCtx.moveTo(curX, padT);
+            graphCtx.lineTo(curX, padT + plotH);
+            graphCtx.stroke();
+            graphCtx.setLineDash([]);
+
+            // 현재 위치 점
+            graphCtx.fillStyle = '#ffffff';
+            graphCtx.beginPath();
+            graphCtx.arc(curX, curY, 4.5, 0, Math.PI * 2);
+            graphCtx.fill();
+            graphCtx.strokeStyle = '#f59e0b';
+            graphCtx.lineWidth = 2;
+            graphCtx.stroke();
+
+            // X축 시간 라벨
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.textAlign = 'center';
+            graphCtx.textBaseline = 'top';
+            graphCtx.fillText(`${startTime.toFixed(0)}일`, padL, padT + plotH + 6);
+            graphCtx.fillText(`주기 P = ${state.period.toFixed(1)}일`, padL + plotW / 2, padT + plotH + 6);
+            graphCtx.fillText(`${endTime.toFixed(0)}일`, padL + plotW, padT + plotH + 6);
+        }
+
+        /**
+         * 9. 메인 애니메이션 루프
+         */
+        let lastTimestamp = null;
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = (timestamp - lastTimestamp) / 1000; // 초 단위 경과 시간
+            lastTimestamp = timestamp;
+
+            if (state.isPlaying) {
+                // 현실 1초당 시뮬레이션 3.5일 경과 (배속 적용)
+                state.simTime += dt * 3.5 * state.speed;
+            }
+
+            drawStarScene();
+            drawLightCurve();
+
+            requestAnimationFrame(animate);
+        }
+
+        /**
+         * 10. 이벤트 리스너 등록
+         */
+        function initEvents() {
+            // 슬라이더 조작 이벤트
+            sliderD.addEventListener('input', () => updatePhysics('d'));
+            sliderM.addEventListener('input', () => updatePhysics('M'));
+            sliderApparentM.addEventListener('input', () => updatePhysics('m'));
+
+            // 초기화 버튼 (기준값: m = 4.5, M = -5.0 => 거리 지수 = 9.5, 주기 = 10.0일)
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.m = 4.5;
+                state.M = -5.0;
+                state.d = Math.pow(10, (4.5 - (-5.0) + 5) / 5);
+                state.simTime = 0;
+                updatePhysics('init');
+            });
+
+            // 재생/일시정지 버튼
+            const btnPlayPause = document.getElementById('btn-play-pause');
+            btnPlayPause.addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                btnPlayPause.textContent = state.isPlaying ? '⏸ 일시정지' : '▶ 다시재생';
+            });
+
+            // 배속 버튼
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.speed-btn').forEach(b => {
+                        b.className = 'speed-btn py-1 rounded text-xs font-mono-num bg-slate-800 text-slate-400 border border-slate-700 hover:text-white cursor-pointer';
+                    });
+                    e.target.className = 'speed-btn py-1 rounded text-xs font-mono-num bg-indigo-600 text-white border border-indigo-400 font-bold cursor-pointer';
+                    state.speed = parseFloat(e.target.dataset.speed);
+                });
+            });
+
+            // 설명 모달 열기/닫기
+            const helpModal = document.getElementById('help-modal');
+            document.getElementById('btn-help').addEventListener('click', () => {
+                helpModal.classList.remove('hidden');
+                renderMathFormulas(document.getElementById('help-modal-content'));
+            });
+            document.getElementById('btn-close-modal').addEventListener('click', () => {
+                helpModal.classList.add('hidden');
+            });
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) helpModal.classList.add('hidden');
+            });
+
+            // 탐구 문제 창 초기화 및 이벤트 등록
+            initQuizFeature();
+
+            // 전체화면 토글 (오류 방지 예외 처리 포함)
+            const btnFullscreen = document.getElementById('btn-fullscreen');
+            btnFullscreen.addEventListener('click', () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        if (document.documentElement.requestFullscreen) {
+                            document.documentElement.requestFullscreen().catch(() => {});
+                        }
+                    } else {
+                        if (document.exitFullscreen) {
+                            document.exitFullscreen().catch(() => {});
+                        }
+                    }
+                } catch (err) {
+                    // 미리보기 환경 등에서 전체화면 미지원 시 조용히 무시
+                }
+            });
+
+            document.addEventListener('fullscreenchange', () => {
+                if (document.fullscreenElement) {
+                    btnFullscreen.innerHTML = '<span>⛶</span> 원래대로';
+                } else {
+                    btnFullscreen.innerHTML = '<span>⛶</span> 전체화면';
+                }
+                setTimeout(() => {
+                    resizeViewport();
+                    setupCanvasResolution();
+                }, 50);
+            });
+
+            // 브라우저 창 크기 변경 시 비율 재계산
+            window.addEventListener('resize', () => {
+                resizeViewport();
+                setupCanvasResolution();
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 탐구 문제 기능 구현 (문제, 보기, 정답, 해설 원문 그대로 반영)
+         * ============================================================================
+         */
+        function initQuizFeature() {
+            const quizData = [
+                {
+                    num: 1,
+                    stage: "기본",
+                    type: "choice",
+                    question: "사이의 거리를 늘리면 별의 겉보기 등급도 커지나요?",
+                    options: [
+                        { value: "O", label: "O" },
+                        { value: "X", label: "X" }
+                    ],
+                    answer: "O",
+                    answerDisplay: "O",
+                    explanation: "별의 겉보기 등급과 별과의 거리는 비례하기때문. 별과의 거리가 멀어질수록 그 별은 어두워 보인다."
+                },
+                {
+                    num: 2,
+                    stage: "변화",
+                    type: "choice",
+                    question: "변광의 주기변화에 직접적인 영향을 주는 조작변인은 무엇이며 어떤 관계가 있는가?",
+                    options: [
+                        { value: "1", label: "1.거리,거리를 낮추면 변광주기는 커진다" },
+                        { value: "2", label: "2.절대 등급, 절대 등급과 변광의 주기는 반비례한다" },
+                        { value: "3", label: "3.겉보기 등급,겉보기 등급이 커지면 변광의 주기가 커진다" }
+                    ],
+                    answer: "2",
+                    answerDisplay: "2",
+                    explanation: "절대등급을 낮추었을 때, 별의 밝기는 커지며 변광의 주기도 커진다. 높게 하였을때는 별의 밝기는 작아지며, 변광의 주기는 작아진다"
+                },
+                {
+                    num: 3,
+                    stage: "적용",
+                    type: "short",
+                    question: "겉보기 등급 4.5, 절대 등급이 -5.00일때, 거리지수의 식에 넣어 직접 계산해보고, 시뮬레이션을 확인해 변광주기는 약 몇일이 나오는지 거리지구 값은 몇이 나오는지 구하시오",
+                    options: [],
+                    answer: "변광주기: 약 10일,거리지수: 9.50",
+                    answerDisplay: "변광주기: 약 10일,거리지수: 9.50",
+                    explanation: "겉보기등급 4.5, 절대 등급 -5.00을 넣고 거리지수의 식에 대입하면 값이 알맞게 나오는걸 볼 수있다."
+                }
+            ];
+
+            let currentIdx = 0;
+            const userStates = quizData.map(() => ({
+                selected: "",
+                checked: false,
+                isCorrect: false
+            }));
+
+            const quizWindow = document.getElementById('quiz-window');
+            const btnQuiz = document.getElementById('btn-quiz');
+            const btnCloseQuiz = document.getElementById('btn-close-quiz');
+            const quizStepBadge = document.getElementById('quiz-step-badge');
+            const quizQuestion = document.getElementById('quiz-question');
+            const quizOptions = document.getElementById('quiz-options');
+            const btnCheckAnswer = document.getElementById('btn-check-answer');
+            const quizFeedback = document.getElementById('quiz-feedback');
+            const quizResultText = document.getElementById('quiz-result-text');
+            const quizAnswerText = document.getElementById('quiz-answer-text');
+            const quizExplanationText = document.getElementById('quiz-explanation-text');
+            const quizSummary = document.getElementById('quiz-summary');
+            const quizScoreText = document.getElementById('quiz-score-text');
+            const btnRetryQuiz = document.getElementById('btn-retry-quiz');
+            const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+            const btnNextQuiz = document.getElementById('btn-next-quiz');
+            const quizPageIndicator = document.getElementById('quiz-page-indicator');
+
+            function renderCurrentQuestion() {
+                const q = quizData[currentIdx];
+                const st = userStates[currentIdx];
+
+                quizStepBadge.textContent = `문제 ${q.num} · ${q.stage}`;
+                quizPageIndicator.textContent = `${q.num} / ${quizData.length}`;
+                quizQuestion.textContent = q.question;
+
+                quizOptions.innerHTML = "";
+                if (q.type === "choice") {
+                    q.options.forEach(opt => {
+                        const btn = document.createElement('button');
+                        const isSelected = st.selected === opt.value;
+                        btn.type = "button";
+                        btn.className = `w-full text-left px-3 py-2 rounded-lg text-xs border transition cursor-pointer ${
+                            isSelected
+                                ? "bg-sky-600/40 border-sky-400 text-white font-bold"
+                                : "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700/80"
+                        }`;
+                        btn.textContent = opt.label;
+                        btn.addEventListener('click', () => {
+                            if (st.checked) return;
+                            st.selected = opt.value;
+                            renderCurrentQuestion();
+                        });
+                        quizOptions.appendChild(btn);
+                    });
+                } else {
+                    const note = document.createElement('div');
+                    note.className = "text-[11px] text-slate-400";
+                    note.textContent = "보기: 없음(단답형)";
+                    quizOptions.appendChild(note);
+
+                    const input = document.createElement('input');
+                    input.type = "text";
+                    input.placeholder = "답을 입력하세요 (예: 변광주기: 약 10일,거리지수: 9.50)";
+                    input.value = st.selected;
+                    input.disabled = st.checked;
+                    input.className = "w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-600 text-xs text-white focus:outline-none focus:border-emerald-400";
+                    input.addEventListener('input', (e) => {
+                        st.selected = e.target.value;
+                    });
+                    quizOptions.appendChild(input);
+                }
+
+                // 채점 상태 반영
+                if (st.checked) {
+                    quizFeedback.classList.remove('hidden');
+                    if (st.isCorrect) {
+                        quizFeedback.className = "p-3 rounded-xl border border-emerald-500/50 bg-emerald-950/50 text-xs space-y-1.5 leading-relaxed";
+                        quizResultText.className = "font-bold text-sm text-emerald-300";
+                        quizResultText.textContent = "정답입니다!";
+                    } else {
+                        quizFeedback.className = "p-3 rounded-xl border border-rose-500/50 bg-rose-950/50 text-xs space-y-1.5 leading-relaxed";
+                        quizResultText.className = "font-bold text-sm text-rose-300";
+                        quizResultText.textContent = "틀렸습니다.";
+                    }
+                    quizAnswerText.textContent = `정답: ${q.answerDisplay}`;
+                    quizExplanationText.textContent = `해설: ${q.explanation}`;
+                } else {
+                    quizFeedback.classList.add('hidden');
+                }
+
+                // 세 문제를 모두 풀었는지 확인
+                const allChecked = userStates.every(s => s.checked);
+                if (allChecked) {
+                    const correctCount = userStates.filter(s => s.isCorrect).length;
+                    quizSummary.classList.remove('hidden');
+                    quizScoreText.textContent = `전체 완료! 총 ${quizData.length}문제 중 ${correctCount}문제 맞혔습니다.`;
+                } else {
+                    quizSummary.classList.add('hidden');
+                }
+
+                btnPrevQuiz.disabled = currentIdx === 0;
+                btnNextQuiz.disabled = currentIdx === quizData.length - 1;
+
+                // 수식이 포함된 경우 KaTeX 렌더링
+                renderMathFormulas(document.getElementById('quiz-body'));
+            }
+
+            // 정답 확인 버튼
+            btnCheckAnswer.addEventListener('click', () => {
+                const q = quizData[currentIdx];
+                const st = userStates[currentIdx];
+                if (!st.selected || st.selected.trim() === "") return;
+
+                st.checked = true;
+                if (q.type === "choice") {
+                    st.isCorrect = st.selected === q.answer;
+                } else {
+                    // 단답형 채점: 공백/기호 차이를 유연하게 허용하되 핵심 수치(10, 9.5) 포함 여부 확인
+                    const normalized = st.selected.replace(/\s+/g, "");
+                    const exactNormalized = q.answer.replace(/\s+/g, "");
+                    st.isCorrect = (normalized === exactNormalized) || (normalized.includes("10") && normalized.includes("9.5"));
+                }
+                renderCurrentQuestion();
+            });
+
+            // 다시 풀기 버튼
+            btnRetryQuiz.addEventListener('click', () => {
+                userStates.forEach(s => {
+                    s.selected = "";
+                    s.checked = false;
+                    s.isCorrect = false;
+                });
+                currentIdx = 0;
+                renderCurrentQuestion();
+            });
+
+            // 이전 / 다음 버튼
+            btnPrevQuiz.addEventListener('click', () => {
+                if (currentIdx > 0) {
+                    currentIdx--;
+                    renderCurrentQuestion();
+                }
+            });
+            btnNextQuiz.addEventListener('click', () => {
+                if (currentIdx < quizData.length - 1) {
+                    currentIdx++;
+                    renderCurrentQuestion();
+                }
+            });
+
+            // 창 열기 / 닫기
+            btnQuiz.addEventListener('click', () => {
+                quizWindow.classList.toggle('hidden');
+                if (!quizWindow.classList.contains('hidden')) {
+                    renderCurrentQuestion();
+                }
+            });
+            btnCloseQuiz.addEventListener('click', () => {
+                quizWindow.classList.add('hidden');
+            });
+
+            // 제목 표시줄 드래그 이동 기능 (1280x720 스케일 보정 포함)
+            const dragHeader = document.getElementById('quiz-drag-header');
+            let isDragging = false;
+            let startMouseX = 0;
+            let startMouseY = 0;
+            let startLeft = 0;
+            let startTop = 0;
+
+            function getCurrentScale() {
+                const rect = appWrapper.getBoundingClientRect();
+                return rect.width / 1280 || 1;
+            }
+
+            dragHeader.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                isDragging = true;
+                const scale = getCurrentScale();
+                startMouseX = e.clientX / scale;
+                startMouseY = e.clientY / scale;
+                startLeft = quizWindow.offsetLeft;
+                startTop = quizWindow.offsetTop;
+                quizWindow.style.right = 'auto';
+                quizWindow.style.left = `${startLeft}px`;
+                quizWindow.style.top = `${startTop}px`;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const scale = getCurrentScale();
+                const dx = (e.clientX / scale) - startMouseX;
+                const dy = (e.clientY / scale) - startMouseY;
+                const maxLeft = 1280 - quizWindow.offsetWidth;
+                const maxTop = 720 - quizWindow.offsetHeight;
+                const nextLeft = Math.max(0, Math.min(maxLeft, startLeft + dx));
+                const nextTop = Math.max(0, Math.min(maxTop, startTop + dy));
+                quizWindow.style.left = `${nextLeft}px`;
+                quizWindow.style.top = `${nextTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            renderCurrentQuestion();
+        }
+
+        // 페이지 로드 완료 시 초기화 실행
+        window.onload = function () {
+            resizeViewport();
+            initBackgroundStars();
+            setupCanvasResolution();
+            renderMathFormulas();
+            initEvents();
+            updatePhysics('init');
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

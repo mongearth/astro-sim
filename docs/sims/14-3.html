@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>태양 차등 자전 및 흑점 이동 시뮬레이션</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <!-- Chart.js CDN for Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #030712;
+            color: #f3f4f6;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Fixed 1280x720 canvas frame with auto-scaling */
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            background: linear-gradient(135deg, #0b0f19 0%, #111827 50%, #0d1322 100%);
+            position: relative;
+            transform-origin: center center;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 1px 1px rgba(255, 255, 255, 0.1) inset;
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Glassmorphism & Custom Glow Effects */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Prevent KaTeX overflow and formula text wrapping issues */
+        .katex-display {
+            margin: 0.25em 0 !important;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+        .katex {
+            font-size: 0.95em;
+            color: inherit;
+        }
+
+        .glow-amber-hover:hover {
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+        }
+
+        /* Custom Styled Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-track {
+            height: 8px;
+            background: #1e293b;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fde047, #f59e0b);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+
+        .modal-bg {
+            background-color: rgba(3, 7, 18, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Floating Quiz Window */
+        #quiz-window {
+            position: absolute;
+            top: 76px;
+            left: 340px;
+            width: 390px;
+            z-index: 40;
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 15px rgba(245, 158, 11, 0.15);
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+        #quiz-window.hidden {
+            display: none;
+        }
+        #quiz-header {
+            cursor: grab;
+        }
+        #quiz-header:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- 1. 위쪽 제목 줄 (Header) -->
+    <header class="h-16 bg-slate-950/80 border-b border-slate-800/80 px-6 flex items-center justify-between flex-shrink-0 z-20 backdrop-blur-md">
+        <div class="flex items-center space-x-3.5">
+            <div class="bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-400 px-3 py-1.5 rounded-lg border border-amber-500/30 font-bold text-xs tracking-wider uppercase flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span>행성우주과학</span>
+            </div>
+            <h1 class="text-lg font-extrabold text-slate-100 tracking-tight flex items-center">
+                태양 차등 자전 및 흑점 이동 관측 시뮬레이터
+            </h1>
+        </div>
+        <div class="flex items-center space-x-2.5">
+            <button id="btn-quiz" class="px-3.5 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg border border-indigo-400/50 shadow-md transition flex items-center space-x-1">
+                <span>📝 탐구 문제</span>
+            </button>
+            <button id="btn-info" class="px-3.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700/80 transition flex items-center space-x-1">
+                <span>📘 설명</span>
+            </button>
+            <button id="btn-reset" class="px-3.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700/80 transition flex items-center space-x-1">
+                <span>🔄 초기화</span>
+            </button>
+            <button id="btn-fullscreen" class="px-4 py-1.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 text-xs font-extrabold rounded-lg shadow-md transition glow-amber-hover flex items-center space-x-1">
+                <span>⛶ 전체화면</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 3단 그리드 영역 -->
+    <main class="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+
+        <!-- 2. 왼쪽 조작판 (Control Panel) - 3 cols -->
+        <section class="col-span-3 glass-panel rounded-2xl p-4 flex flex-col justify-between overflow-y-auto border border-slate-800/80">
+            <div class="space-y-3.5">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                    <h2 class="text-sm font-bold text-amber-400 flex items-center space-x-2">
+                        <span class="inline-block w-2 h-2 bg-amber-400 rounded-full shadow-[0_0_8px_#f59e0b]"></span>
+                        <span>관측 파라미터 조절</span>
+                    </h2>
+                </div>
+
+                <!-- 흑점 위도 선택/추가 (상단 배치) -->
+                <div id="latitude-control-box" class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 shadow-inner transition-opacity">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-latitude" class="text-xs font-bold text-slate-300 flex items-center space-x-1.5">
+                            <span>주 관측 흑점 위도 (<span id="label-katex-phi"></span>)</span>
+                            <span id="lat-lock-badge" class="hidden text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded font-semibold">🔒 재생 중 고정</span>
+                        </label>
+                        <span id="val-latitude" class="text-base font-black text-amber-400 font-mono">0° (적도)</span>
+                    </div>
+                    <input type="range" id="slider-latitude" min="0" max="75" step="3" value="0"
+                           class="w-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 font-medium px-0.5">
+                        <span>0° (적도)</span>
+                        <span>36°</span>
+                        <span>75° (고위도)</span>
+                    </div>
+                    <p class="text-[11px] text-amber-300/90 mt-2.5 leading-relaxed bg-amber-950/30 p-2 rounded-lg border border-amber-500/20">
+                        💡 <b>조작 팁:</b> 위도를 바꾼 뒤 아래 일수를 움직여 궤적 차이를 비교해 보세요.
+                    </p>
+                </div>
+
+                <!-- 경과 일수 Slider (하단 배치) -->
+                <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 shadow-inner">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-days" class="text-xs font-bold text-slate-300">경과 일수 (<span id="label-katex-t"></span>)</label>
+                        <span id="val-days" class="text-base font-black text-amber-400 font-mono">0.0 일</span>
+                    </div>
+                    <input type="range" id="slider-days" min="0" max="30" step="0.5" value="0"
+                           class="w-full cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 font-medium px-0.5">
+                        <span>0일</span>
+                        <span>15일</span>
+                        <span>30일</span>
+                    </div>
+                </div>
+
+                <!-- 위도별 다중 흑점 표시 옵션 -->
+                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800/80">
+                    <label class="flex items-center space-x-2.5 cursor-pointer select-none">
+                        <input type="checkbox" id="check-multi-spots" checked class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400 bg-slate-800 border-slate-700 cursor-pointer">
+                        <span class="text-xs font-bold text-slate-200">비교 흑점 열(0°~60°) 동시 표시</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 자동 재생 및 제어 -->
+            <div class="space-y-2 pt-1">
+                <button id="btn-play" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-xl shadow-lg transition glow-amber-hover flex items-center justify-center space-x-2 text-xs uppercase tracking-wider">
+                    <span id="play-icon" class="text-sm">▶</span>
+                    <span id="play-text">자전 시뮬레이션 재생</span>
+                </button>
+                <div class="text-[10px] text-slate-400 text-center leading-normal">
+                    * 상단 [📘 설명]에서 상세 원리와 한계점을 확인할 수 있습니다.
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 가운데 시각화 그림 (Sun Visualization Canvas) - 5 cols -->
+        <section class="col-span-5 glass-panel rounded-2xl p-4 flex flex-col items-center justify-between relative overflow-hidden border border-slate-800/80">
+            <div class="w-full flex justify-between items-center border-b border-slate-800/80 pb-2.5 z-10">
+                <h2 class="text-sm font-bold text-amber-400 flex items-center space-x-2">
+                    <span class="inline-block w-2 h-2 bg-amber-400 rounded-full shadow-[0_0_8px_#f59e0b]"></span>
+                    <span>지구 관측 태양 원판 View</span>
+                </h2>
+                <span class="text-[10px] bg-slate-800/80 text-slate-300 px-2.5 py-0.5 rounded-full border border-slate-700/80 font-medium">
+                    자전축 기울기: 0° (가정)
+                </span>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative flex-1 w-full flex items-center justify-center my-1">
+                <canvas id="sunCanvas" width="460" height="460" class="max-w-full max-h-full drop-shadow-2xl"></canvas>
+            </div>
+
+            <!-- 범례 및 안내 -->
+            <div class="w-full bg-slate-950/70 p-2 rounded-xl border border-slate-800/80 flex justify-around text-[11px] text-slate-300">
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444] inline-block"></span>
+                    <span>관측 흑점(전면)</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full border border-dashed border-red-400 bg-red-950/40 inline-block"></span>
+                    <span>태양 뒷면 통과(점선)</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+                    <span>비교 흑점</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-4 h-0.5 bg-amber-400/60 inline-block"></span>
+                    <span>위도선</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 오른쪽 수치와 그래프 (Data & Chart Panel) - 4 cols -->
+        <section class="col-span-4 flex flex-col space-y-3.5 overflow-hidden">
+            
+            <!-- 계산 결과 데이터 카드 -->
+            <div class="glass-panel rounded-2xl p-3.5 space-y-2.5 flex-shrink-0 relative border border-slate-800/80">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                    <h2 class="text-sm font-bold text-amber-400 flex items-center space-x-2">
+                        <span class="inline-block w-2 h-2 bg-amber-400 rounded-full shadow-[0_0_8px_#f59e0b]"></span>
+                        <span>선택 위도(<span id="label-katex-phi-card"></span>) 관측 수치</span>
+                    </h2>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/80">
+                        <div class="text-[10px] text-slate-400 font-semibold flex items-center justify-between">
+                            <span>자전 각속도</span>
+                            <span id="label-katex-omega"></span>
+                        </div>
+                        <div id="val-omega" class="text-base font-black text-slate-100 font-mono mt-0.5">14.37 °/day</div>
+                    </div>
+                    <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/80">
+                        <div class="text-[10px] text-slate-400 font-semibold flex items-center justify-between">
+                            <span>항성 자전 주기</span>
+                            <span id="label-katex-period-p"></span>
+                        </div>
+                        <div id="val-period-p" class="text-base font-black text-emerald-400 font-mono mt-0.5">25.05 일</div>
+                    </div>
+                    <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/80">
+                        <div class="text-[10px] text-slate-400 font-semibold flex items-center justify-between">
+                            <span>지구 관측 회합 주기</span>
+                            <span id="label-katex-period-s"></span>
+                        </div>
+                        <div id="val-period-s" class="text-base font-black text-cyan-400 font-mono mt-0.5">26.88 일</div>
+                    </div>
+                    <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/80">
+                        <div class="text-[10px] text-slate-400 font-semibold flex items-center justify-between">
+                            <span>원판 전면 통과 시간</span>
+                            <span id="label-katex-cross"></span>
+                        </div>
+                        <div id="val-cross-time" class="text-base font-black text-amber-300 font-mono mt-0.5">13.44 일</div>
+                    </div>
+                </div>
+
+                <!-- 수식 요약 박스 -->
+                <div class="bg-slate-950/80 p-2 rounded-xl border border-slate-800/80 text-[11px] space-y-1 overflow-x-auto">
+                    <div class="flex items-center justify-between text-slate-300 px-1 space-x-2">
+                        <span class="text-slate-400 font-medium shrink-0">Faye 공식:</span>
+                        <span id="math-faye" class="shrink-0"></span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-300 px-1 space-x-2">
+                        <span class="text-slate-400 font-medium shrink-0">회합 주기:</span>
+                        <span id="math-synodic" class="shrink-0"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 위도별 차등자전 그래프 -->
+            <div class="glass-panel rounded-2xl p-3.5 flex-1 flex flex-col min-h-0 border border-slate-800/80">
+                <div class="flex justify-between items-center mb-1.5">
+                    <h2 class="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
+                        <span>위도별 자전 주기 변화 그래프</span>
+                    </h2>
+                    <span class="text-[10px] text-amber-400 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">● 선택 위도 위치</span>
+                </div>
+                <div class="flex-1 w-full relative min-h-0">
+                    <canvas id="rotationChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 플로팅 탐구 문제 창 (Draggable) -->
+    <div id="quiz-window" class="hidden">
+        <div id="quiz-header" class="bg-slate-950/90 px-4 py-2.5 rounded-t-[13px] border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-amber-400 text-xs">⠿</span>
+                <span class="text-xs font-extrabold text-amber-400 tracking-wide">탐구 문제</span>
+                <span id="quiz-badge" class="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-2 py-0.5 rounded-full font-bold">문제 1 · 기본</span>
+            </div>
+            <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-0.5 rounded hover:bg-slate-800 transition">
+                닫기 ✕
+            </button>
+        </div>
+
+        <div id="quiz-body" class="p-4 space-y-3 text-xs">
+            <!-- 시작 안내 화면 영역 -->
+            <div id="quiz-intro-area" class="py-3 px-1 text-center space-y-3.5">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-lg">
+                    🧭
+                </div>
+                <div class="space-y-1.5">
+                    <h4 class="text-sm font-extrabold text-amber-400">탐구 문제 풀기</h4>
+                    <p class="text-[12px] text-slate-300 leading-relaxed break-keep">
+                        단순 암산으로 풀기에는 복잡한 계산이 요구되므로, 왼쪽 시뮬레이션의 위도와 경과 일수를 직접 조작해 얻어낸 수치와 흑점 움직임을 이용하면 쉽게 해결할 수 있습니다.
+                    </p>
+                </div>
+                <div class="pt-1">
+                    <button id="btn-start-quiz" class="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold rounded-xl shadow-md transition text-xs">
+                        시작하기 ▶
+                    </button>
+                </div>
+            </div>
+
+            <!-- 문제 본문 영역 -->
+            <div id="quiz-question-area" class="hidden space-y-3">
+                <p id="quiz-question-text" class="text-slate-100 font-semibold leading-relaxed text-[12.5px] select-text"></p>
+                
+                <!-- 보기 영역 -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- 정답 확인 버튼 -->
+                <div class="pt-1">
+                    <button id="btn-check-answer" class="w-full py-2 bg-amber-500 hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold rounded-lg transition text-xs">
+                        정답 확인
+                    </button>
+                </div>
+
+                <!-- 정답 및 해설 영역 (확인 전에는 숨김) -->
+                <div id="quiz-feedback" class="hidden p-3 rounded-xl border text-[11.5px] leading-relaxed space-y-1.5 select-text">
+                    <div id="quiz-result-status" class="font-extrabold"></div>
+                    <div id="quiz-explanation-text" class="text-slate-200"></div>
+                </div>
+            </div>
+
+            <!-- 전체 결과 요약 영역 (모두 풀었을 때 표시) -->
+            <div id="quiz-summary-area" class="hidden py-4 text-center space-y-3">
+                <div class="text-2xl">🎯</div>
+                <div class="text-sm font-extrabold text-amber-400">탐구 문제 완료!</div>
+                <p id="quiz-score-text" class="text-xs text-slate-200 font-semibold"></p>
+                <button id="btn-restart-quiz" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg transition text-xs">
+                    다시 풀기
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 네비게이션 -->
+        <div id="quiz-footer" class="hidden bg-slate-950/70 px-4 py-2 rounded-b-[13px] border-t border-slate-800 flex items-center justify-between">
+            <button id="btn-prev-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold rounded-lg transition">
+                ◀ 이전
+            </button>
+            <span id="quiz-progress-text" class="text-[11px] text-slate-400 font-mono font-bold">1 / 3</span>
+            <button id="btn-next-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold rounded-lg transition">
+                다음 ▶
+            </button>
+        </div>
+    </div>
+
+    <!-- 설명 패널 모달 Popup -->
+    <div id="info-modal" class="hidden fixed inset-0 modal-bg z-50 flex items-center justify-center p-6">
+        <div class="bg-slate-900 border border-slate-700/90 rounded-2xl p-6 max-w-2xl w-full shadow-2xl flex flex-col max-h-[88%]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 flex-shrink-0">
+                <h3 class="text-base font-extrabold text-amber-400 flex items-center space-x-2">
+                    <span>📘</span>
+                    <span>시뮬레이션 설명</span>
+                </h3>
+                <button id="btn-close-modal-top" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-1 rounded hover:bg-slate-800 transition">
+                    닫기 ✕
+                </button>
+            </div>
+            <div class="text-[13px] text-slate-200 space-y-5 leading-relaxed overflow-y-auto pr-2 my-4 select-text">
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-extrabold text-amber-300 border-l-4 border-amber-400 pl-2.5">목적</h4>
+                    <p class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 whitespace-pre-line">흑점의 위도를 설정하면 해당 위도의 자전 각속도와 주기가 수치와 그래프로 표시되고, 경과 일수를 조절하면 차등 자전에 의해 흑점 배열이 휘어지는 모습을 관찰할 수 있다. 이를 통해 태양의 차등 자전을 정량적·정성적 두 가지 측면에서 이해한다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-extrabold text-amber-300 border-l-4 border-amber-400 pl-2.5">원리와 수식</h4>
+                    <p class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 whitespace-pre-line">- Faye 공식: 위도 $\phi$에서의 자전 각속도와 적도 각속도와의 관계식이다.
+$\omega(\phi) = A + B \cdot \sin^2(\phi)$
+(흑점 관측 경험식으로 일부 고위도에서는 오차가 있으며, 상수는 $A = 14.37\text{도/일}$, $B = -2.77\text{도/일}$이다.)
+
+- 회합 주기 공식: $\frac{1}{S} = \frac{1}{P} - \frac{1}{E}$ ($S$: 지구 관측 회합 주기, $P$: 태양의 항성 자전 주기, $E$: 지구 공전 주기)
+
+태양은 고체가 아닌 뜨거운 기체(플라즈마)로 이루어져 위도별 자전 속도가 다른 차등 자전이 일어나며, 고위도로 갈수록 자전 각속도가 감소해 주기가 길어진다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-extrabold text-amber-300 border-l-4 border-amber-400 pl-2.5">사용 방법</h4>
+                    <p class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 whitespace-pre-line">주 관측 흑점의 위도를 조절하고 시뮬레이션을 실행하면, 비교 흑점 5개와 함께 시간이 지남에 따라 흑점 열이 휘어지는 모습을 시각적으로 볼 수 있다. 흑점이 태양 뒷면으로 넘어가도 반투명 점선으로 표시되어 자전 궤적 전체를 끊김 없이 추적할 수 있으며, 오른쪽 패널에서는 선택 위도의 자전 각속도·주기 계산값과 주기 변화 그래프상의 위치를 확인할 수 있다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-extrabold text-amber-300 border-l-4 border-amber-400 pl-2.5">한계점</h4>
+                    <p class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 whitespace-pre-line">- 구현을 위해 태양의 자전축 기울기는 무시하고, 흑점은 생성·소멸 없이 표면에 고정되어 회전하며, 지구는 등속 원운동을 하고 태양은 완전한 구 형태를 띤다고 가정하였다.
+
+- 실제 태양에서 흑점은 주로 위도 $5^\circ \sim 35^\circ$ 부근에 분포하지만, 본 시뮬레이션에서는 고위도의 차등 자전 효과를 명확히 비교하기 위해 $75^\circ$까지 흑점을 배치할 수 있도록 확장하였다.
+
+- 시뮬레이션 화면만으로는 고위도로 갈수록 자전이 느려진다는 점을 정성적으로만 파악할 수 있어, 수식과 계산 결과 및 그래프를 함께 제시해 정량적 이해를 보완하였다.</p>
+                </section>
+            </div>
+            <div class="flex justify-end pt-2 border-t border-slate-800 flex-shrink-0">
+                <button id="btn-close-modal" class="px-4 py-1.5 bg-amber-500 text-slate-950 font-bold rounded-lg hover:bg-amber-400 transition text-xs">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 천문 시뮬레이션: 태양 차등 자전 및 흑점 이동 관측
+ */
+
+const CONSTANTS = {
+    A: 14.37,        
+    B: -2.77,        
+    E: 365.25,       
+    SUN_RADIUS: 180  
+};
+
+const state = {
+    latitude: 0,          
+    days: 0,              
+    showMultiSpots: true, 
+    isPlaying: false,     
+    animFrameId: null,
+    isPseudoFullscreen: false
+};
+
+/* 탐구 문제 데이터 */
+const QUIZ_DATA = [
+    {
+        id: 1,
+        level: '기본',
+        question: '측정 위도를 45도로 놓으면 지구 관측 회합 주기는 약 30일이다. (단, $A = 14.37$, $B = -2.77$)',
+        options: [
+            { value: 'O', label: 'O' },
+            { value: 'X', label: 'X' }
+        ],
+        answer: 'O',
+        explanation: '$\\sin^2 45^\\circ = 1/2$이므로 $\\omega = 14.37 - 2.77 \\times 0.5 = (\\text{약})\\ 13$ 일이다. $P = 360/13 = (\\text{약})\\ 28$일이고, $1/S = 1/P - 1/365$에서 $S$는 약 30일이다.'
+    },
+    {
+        id: 2,
+        level: '변화',
+        question: '위도 0도인 흑점이 0일에 원판 중앙에 있다고 하자. 경과 일수를 늘릴 때, 흑점이 원판 오른쪽 끝을 넘어 뒷면으로 처음 넘어가는 때는 언제일까?',
+        options: [
+            { value: '1', label: '1) 약 3일' },
+            { value: '2', label: '2) 약 7일' },
+            { value: '3', label: '3) 약 13일' },
+            { value: '4', label: '4) 약 27일' }
+        ],
+        answer: '2',
+        explanation: '적도의 회합주기가 약 26.9일이므로 중앙에서 오른쪽 끝까지는 한 바퀴의 $1/4$이므로 $1/4 \\times 26.9 = (\\text{약})\\ 7$일이다.'
+    },
+    {
+        id: 3,
+        level: '적용',
+        question: '0일에 위도 0도인 흑점과 위도 45도인 흑점이 함께 원판 중앙에 있었다. 적도 흑점이 한 바퀴 돌아 다시 원판 중앙에 가장 가까워진 날, 위도 45도인 흑점은 어디에 있을까?',
+        options: [
+            { value: '1', label: '1) 원판 중앙에 함께 있다' },
+            { value: '2', label: '2) 원판 앞면, 중앙보다 왼쪽에 있다' },
+            { value: '3', label: '3) 원판 앞면, 중앙보다 오른쪽에 있다' },
+            { value: '4', label: '4) 태양 뒷면에 있다' }
+        ],
+        answer: '2',
+        explanation: '위도 0도에서 $S = (\\text{약})\\ 26.9$일 이므로 약 27일 뒤 적도 흑점은 중앙으로 돌아 온다. 위도 45도의 $S$는 계산시 약 30일이라 하루에 $360/30 = 12$도씩 돌고, 27일 동안 $27 \\times 12 = 324$도만 돌기에 중앙보다 36도 덜 돌아 왼쪽에 있다.'
+    }
+];
+
+const quizState = {
+    hasStarted: false,
+    currentIndex: 0,
+    userAnswers: [null, null, null],
+    checked: [false, false, false],
+    isFinished: false
+};
+
+const elements = {
+    container: document.getElementById('app-container'),
+    sliderDays: document.getElementById('slider-days'),
+    valDays: document.getElementById('val-days'),
+    sliderLatitude: document.getElementById('slider-latitude'),
+    valLatitude: document.getElementById('val-latitude'),
+    latLockBadge: document.getElementById('lat-lock-badge'),
+    checkMultiSpots: document.getElementById('check-multi-spots'),
+    btnPlay: document.getElementById('btn-play'),
+    playIcon: document.getElementById('play-icon'),
+    playText: document.getElementById('play-text'),
+    btnReset: document.getElementById('btn-reset'),
+    btnInfo: document.getElementById('btn-info'),
+    btnFullscreen: document.getElementById('btn-fullscreen'),
+    infoModal: document.getElementById('info-modal'),
+    btnCloseModal: document.getElementById('btn-close-modal'),
+
+    // 탐구 문제 요소들
+    btnQuiz: document.getElementById('btn-quiz'),
+    quizWindow: document.getElementById('quiz-window'),
+    quizHeader: document.getElementById('quiz-header'),
+    btnCloseQuiz: document.getElementById('btn-close-quiz'),
+    quizBadge: document.getElementById('quiz-badge'),
+    quizIntroArea: document.getElementById('quiz-intro-area'),
+    btnStartQuiz: document.getElementById('btn-start-quiz'),
+    quizQuestionArea: document.getElementById('quiz-question-area'),
+    quizQuestionText: document.getElementById('quiz-question-text'),
+    quizOptions: document.getElementById('quiz-options'),
+    btnCheckAnswer: document.getElementById('btn-check-answer'),
+    quizFeedback: document.getElementById('quiz-feedback'),
+    quizResultStatus: document.getElementById('quiz-result-status'),
+    quizExplanationText: document.getElementById('quiz-explanation-text'),
+    quizSummaryArea: document.getElementById('quiz-summary-area'),
+    quizScoreText: document.getElementById('quiz-score-text'),
+    btnRestartQuiz: document.getElementById('btn-restart-quiz'),
+    quizFooter: document.getElementById('quiz-footer'),
+    btnPrevQuiz: document.getElementById('btn-prev-quiz'),
+    btnNextQuiz: document.getElementById('btn-next-quiz'),
+    quizProgressText: document.getElementById('quiz-progress-text'),
+
+    valOmega: document.getElementById('val-omega'),
+    valPeriodP: document.getElementById('val-period-p'),
+    valPeriodS: document.getElementById('val-period-s'),
+    valCrossTime: document.getElementById('val-cross-time'),
+    canvas: document.getElementById('sunCanvas'),
+    chartCanvas: document.getElementById('rotationChart')
+};
+
+const ctx = elements.canvas.getContext('2d');
+let rotationChart = null;
+let currentScale = 1;
+
+function calculatePhysics(latDeg) {
+    const phiRad = (latDeg * Math.PI) / 180;
+    const sinPhi = Math.sin(phiRad);
+    const omega = CONSTANTS.A + CONSTANTS.B * (sinPhi * sinPhi);
+    const siderealP = omega > 0 ? 360 / omega : 999.99;
+    const synodicS = (siderealP * CONSTANTS.E) / Math.max(0.01, (CONSTANTS.E - siderealP));
+    const crossTime = synodicS / 2;
+
+    return {
+        omega: isFinite(omega) ? omega : 0,
+        siderealP: isFinite(siderealP) ? siderealP : 0,
+        synodicS: isFinite(synodicS) ? synodicS : 0,
+        crossTime: isFinite(crossTime) ? crossTime : 0
+    };
+}
+
+function renderKaTeX() {
+    if (typeof katex !== 'undefined') {
+        try {
+            katex.render("\\omega(\\phi) = A + B\\sin^2\\phi", document.getElementById('math-faye'), { throwOnError: false });
+            katex.render("\\frac{1}{S} = \\frac{1}{P} - \\frac{1}{E}", document.getElementById('math-synodic'), { throwOnError: false });
+            
+            katex.render("t", document.getElementById('label-katex-t'), { throwOnError: false });
+            katex.render("\\phi", document.getElementById('label-katex-phi'), { throwOnError: false });
+            katex.render("\\phi", document.getElementById('label-katex-phi-card'), { throwOnError: false });
+            katex.render("\\omega", document.getElementById('label-katex-omega'), { throwOnError: false });
+            katex.render("P", document.getElementById('label-katex-period-p'), { throwOnError: false });
+            katex.render("S", document.getElementById('label-katex-period-s'), { throwOnError: false });
+            katex.render("S/2", document.getElementById('label-katex-cross'), { throwOnError: false });
+        } catch (e) {
+            console.warn("KaTeX rendering notice:", e);
+        }
+    }
+    if (typeof renderMathInElement !== 'undefined') {
+        try {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false}
+                ],
+                throwOnError: false
+            });
+        } catch (e) {}
+    }
+}
+
+function initChart() {
+    const synodicPoints = [];
+    const siderealPoints = [];
+
+    for (let deg = 0; deg <= 76; deg += 2) {
+        const res = calculatePhysics(deg);
+        synodicPoints.push({ x: deg, y: parseFloat(res.synodicS.toFixed(2)) });
+        siderealPoints.push({ x: deg, y: parseFloat(res.siderealP.toFixed(2)) });
+    }
+
+    const initialRes = calculatePhysics(state.latitude);
+
+    rotationChart = new Chart(elements.chartCanvas, {
+        type: 'line',
+        data: {
+            datasets: [
+                {
+                    label: '현재 관측 위도',
+                    data: [{ x: state.latitude, y: parseFloat(initialRes.synodicS.toFixed(2)) }],
+                    borderColor: '#f59e0b',
+                    backgroundColor: '#ef4444',
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointBorderWidth: 2,
+                    pointBorderColor: '#fef08a',
+                    showLine: false,
+                    order: 0
+                },
+                {
+                    label: '지구 관측 회합 주기 (S)',
+                    data: synodicPoints,
+                    borderColor: '#22d3ee',
+                    backgroundColor: 'rgba(34, 211, 238, 0.1)',
+                    borderWidth: 2.5,
+                    pointRadius: 0,
+                    tension: 0.35,
+                    fill: false,
+                    order: 1
+                },
+                {
+                    label: '항성 자전 주기 (P)',
+                    data: siderealPoints,
+                    borderColor: '#34d399',
+                    borderDash: [4, 4],
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.35,
+                    fill: false,
+                    order: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'nearest', intersect: false },
+            plugins: {
+                legend: {
+                    labels: { color: '#cbd5e1', font: { size: 10, family: "'Noto Sans KR', sans-serif" }, boxWidth: 10, padding: 8 }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                    titleColor: '#fbbf24',
+                    bodyColor: '#f8fafc',
+                    borderColor: 'rgba(255, 255, 255, 0.1)',
+                    borderWidth: 1,
+                    callbacks: {
+                        title: (ctx) => `위도: ${ctx[0].parsed.x}°`,
+                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} 일`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    type: 'linear',
+                    min: 0,
+                    max: 76,
+                    title: { display: true, text: '위도 (°)', color: '#94a3b8', font: { size: 10, weight: 'bold' } },
+                    ticks: {
+                        color: '#94a3b8',
+                        font: { size: 9 },
+                        stepSize: 15,
+                        callback: (value) => value + '°'
+                    },
+                    grid: { color: 'rgba(51, 65, 85, 0.4)' }
+                },
+                y: {
+                    title: { display: true, text: '주기 (일)', color: '#94a3b8', font: { size: 10, weight: 'bold' } },
+                    min: 24,
+                    max: 38,
+                    ticks: { color: '#94a3b8', font: { size: 9 }, stepSize: 4 },
+                    grid: { color: 'rgba(51, 65, 85, 0.4)' }
+                }
+            }
+        }
+    });
+}
+
+function updateChartHighlight() {
+    if (!rotationChart) return;
+    const res = calculatePhysics(state.latitude);
+    rotationChart.data.datasets[0].data = [
+        { x: state.latitude, y: parseFloat(res.synodicS.toFixed(2)) }
+    ];
+    rotationChart.update('none');
+}
+
+function drawSun() {
+    const w = elements.canvas.width;
+    const h = elements.canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = CONSTANTS.SUN_RADIUS;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. 외부 코로나 빛무리 (Glow)
+    const coronaGrad = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.25);
+    coronaGrad.addColorStop(0, 'rgba(251, 146, 60, 0.35)');
+    coronaGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.12)');
+    coronaGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.25, 0, Math.PI * 2);
+    ctx.fillStyle = coronaGrad;
+    ctx.fill();
+
+    // 2. 자전축 (N/S 극)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - R - 26);
+    ctx.lineTo(cx, cy + R + 26);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 12px "Noto Sans KR"';
+    ctx.textAlign = 'center';
+    ctx.fillText('N (북극)', cx, cy - R - 32);
+    ctx.fillText('S (남극)', cx, cy + R + 42);
+    ctx.restore();
+
+    // 3. 태양 광구 원판 (3D 주연감광 효과)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    const sunGrad = ctx.createRadialGradient(cx - R * 0.15, cy - R * 0.15, R * 0.1, cx, cy, R);
+    sunGrad.addColorStop(0, '#fef08a');
+    sunGrad.addColorStop(0.35, '#f59e0b');
+    sunGrad.addColorStop(0.75, '#ea580c');
+    sunGrad.addColorStop(1, '#9a3412');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // 4. 위도선 그리기
+    const latitudes = [-60, -45, -30, -15, 0, 15, 30, 45, 60];
+    latitudes.forEach(lat => {
+        const yPos = cy - R * Math.sin((lat * Math.PI) / 180);
+        const halfChord = R * Math.cos((lat * Math.PI) / 180);
+        ctx.beginPath();
+        ctx.moveTo(cx - halfChord, yPos);
+        ctx.lineTo(cx + halfChord, yPos);
+        
+        if (lat === 0) {
+            ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([]);
+        } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+        }
+        ctx.stroke();
+
+        if (lat % 30 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.font = 'bold 10px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${Math.abs(lat)}°`, cx - halfChord + 6, yPos - 4);
+        }
+    });
+
+    // 중앙 경선 (0° 기준선)
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - R);
+    ctx.lineTo(cx, cy + R);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    ctx.stroke();
+
+    // 5. 비교용 다중 흑점 열 그리기
+    if (state.showMultiSpots) {
+        const refLatitudes = [0, 15, 30, 45, 60];
+        refLatitudes.forEach(lat => {
+            if (lat === state.latitude) return; 
+            drawSunspotAt(cx, cy, R, lat, state.days, false);
+        });
+    }
+
+    // 6. 사용자가 선택한 주 관측 흑점 그리기
+    drawSunspotAt(cx, cy, R, state.latitude, state.days, true);
+
+    ctx.restore();
+
+    // 7. 원판 테두리
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(253, 186, 116, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 방향 표시 (동 -> 서 자전 방향)
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px "Noto Sans KR"';
+    ctx.textAlign = 'right';
+    ctx.fillText('동 (출현)', cx - R - 10, cy + 4);
+    ctx.textAlign = 'left';
+    ctx.fillText('서 (진입)', cx + R + 10, cy + 4);
+
+    // 자전 방향 화살표 안내
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+    ctx.font = 'bold 11px "Noto Sans KR"';
+    ctx.textAlign = 'center';
+    ctx.fillText('자전 방향 (동 ➔ 서)', cx, cy + R + 18);
+}
+
+function drawSunspotAt(cx, cy, R, latDeg, days, isPrimary) {
+    const res = calculatePhysics(latDeg);
+    const synodicOmega = 360 / res.synodicS; 
+    let thetaDeg = (synodicOmega * days) % 360;
+    if (thetaDeg > 180) thetaDeg -= 360;
+
+    const thetaRad = (thetaDeg * Math.PI) / 180;
+    const phiRad = (latDeg * Math.PI) / 180;
+
+    const isFront = (thetaDeg >= -90 && thetaDeg <= 90);
+
+    const x = cx + R * Math.cos(phiRad) * Math.sin(thetaRad);
+    const y = cy - R * Math.sin(phiRad);
+
+    const foreshortening = Math.max(0.25, Math.abs(Math.cos(thetaRad)));
+    const spotRadiusX = (isPrimary ? 9.5 : 6.5) * foreshortening;
+    const spotRadiusY = isPrimary ? 9.5 : 6.5;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (isFront) {
+        // 앞면(가시 영역) 흑점 렌더링
+        ctx.beginPath();
+        ctx.ellipse(0, 0, spotRadiusX * 1.6, spotRadiusY * 1.6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isPrimary ? 'rgba(239, 68, 68, 0.45)' : 'rgba(15, 23, 42, 0.35)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, spotRadiusX, spotRadiusY, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isPrimary ? '#dc2626' : '#0f172a';
+        ctx.fill();
+
+        if (isPrimary) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${latDeg}°`, 0, -spotRadiusY - 8);
+        }
+    } else {
+        // 뒷면(비가시 영역) 통과 시 점선 고리 렌더링
+        ctx.beginPath();
+        ctx.ellipse(0, 0, spotRadiusX, spotRadiusY, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isPrimary ? 'rgba(220, 38, 38, 0.16)' : 'rgba(15, 23, 42, 0.14)';
+        ctx.fill();
+
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = isPrimary ? 'rgba(254, 202, 202, 0.85)' : 'rgba(226, 232, 240, 0.45)';
+        ctx.lineWidth = isPrimary ? 1.5 : 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (isPrimary) {
+            ctx.fillStyle = 'rgba(254, 226, 226, 0.9)';
+            ctx.font = 'bold 10px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${latDeg}° (뒷면)`, 0, -spotRadiusY - 7);
+        }
+    }
+
+    ctx.restore();
+}
+
+function updateUI() {
+    elements.valDays.textContent = `${state.days.toFixed(1)} 일`;
+    elements.sliderDays.value = state.days;
+
+    elements.valLatitude.textContent = state.latitude === 0 ? `0° (적도)` : `${state.latitude}°`;
+    elements.sliderLatitude.value = state.latitude;
+
+    const physics = calculatePhysics(state.latitude);
+    elements.valOmega.textContent = `${physics.omega.toFixed(2)} °/day`;
+    elements.valPeriodP.textContent = `${physics.siderealP.toFixed(2)} 일`;
+    elements.valPeriodS.textContent = `${physics.synodicS.toFixed(2)} 일`;
+    elements.valCrossTime.textContent = `${physics.crossTime.toFixed(2)} 일`;
+
+    drawSun();
+    updateChartHighlight();
+}
+
+function updateScale() {
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement || state.isPseudoFullscreen);
+    currentScale = isFullscreen ? Math.min(scaleX, scaleY) : Math.min(scaleX, scaleY, 1);
+    elements.container.style.transform = `scale(${currentScale})`;
+}
+
+function updateFullscreenButton() {
+    const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement || state.isPseudoFullscreen);
+    elements.btnFullscreen.innerHTML = isFullscreen ? '<span>✕ 전체화면 해제</span>' : '<span>⛶ 전체화면</span>';
+}
+
+function setLatitudeLock(locked) {
+    elements.sliderLatitude.disabled = locked;
+    if (locked) {
+        elements.latLockBadge.classList.remove('hidden');
+    } else {
+        elements.latLockBadge.classList.add('hidden');
+    }
+}
+
+function togglePlay() {
+    state.isPlaying = !state.isPlaying;
+    if (state.isPlaying) {
+        if (state.days >= 30) {
+            state.days = 0;
+        }
+        setLatitudeLock(true);
+        elements.playIcon.textContent = '⏸';
+        elements.playText.textContent = '시뮬레이션 일시정지';
+        elements.btnPlay.classList.replace('from-amber-500', 'from-rose-500');
+        elements.btnPlay.classList.replace('to-orange-500', 'to-red-600');
+        elements.btnPlay.classList.replace('text-slate-950', 'text-white');
+        lastTimestamp = performance.now();
+        state.animFrameId = requestAnimationFrame(animateLoop);
+    } else {
+        setLatitudeLock(false);
+        elements.playIcon.textContent = '▶';
+        elements.playText.textContent = '자전 시뮬레이션 재생';
+        elements.btnPlay.classList.replace('from-rose-500', 'from-amber-500');
+        elements.btnPlay.classList.replace('to-red-600', 'to-orange-500');
+        elements.btnPlay.classList.replace('text-white', 'text-slate-950');
+        if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
+    }
+}
+
+let lastTimestamp = 0;
+function animateLoop(timestamp) {
+    if (!state.isPlaying) return;
+    const dt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+
+    state.days += dt * 2.5; 
+    if (state.days >= 30) {
+        state.days = 30;
+        updateUI();
+        togglePlay(); // 30일(한 바퀴) 도달 시 자동 정지
+        return;
+    }
+
+    updateUI();
+    state.animFrameId = requestAnimationFrame(animateLoop);
+}
+
+/* ==================== 탐구 문제 로직 ==================== */
+function renderQuiz() {
+    const total = QUIZ_DATA.length;
+
+    if (!quizState.hasStarted) {
+        elements.quizIntroArea.classList.remove('hidden');
+        elements.quizQuestionArea.classList.add('hidden');
+        elements.quizSummaryArea.classList.add('hidden');
+        elements.quizFooter.classList.add('hidden');
+        elements.quizBadge.textContent = '안내';
+        return;
+    }
+
+    elements.quizIntroArea.classList.add('hidden');
+    elements.quizFooter.classList.remove('hidden');
+
+    if (quizState.isFinished) {
+        elements.quizQuestionArea.classList.add('hidden');
+        elements.quizSummaryArea.classList.remove('hidden');
+        elements.quizBadge.textContent = '결과 요약';
+        elements.quizProgressText.textContent = '완료';
+        elements.btnPrevQuiz.disabled = false;
+        elements.btnNextQuiz.disabled = true;
+
+        const correctCount = QUIZ_DATA.reduce((acc, q, idx) => {
+            return acc + (quizState.userAnswers[idx] === q.answer ? 1 : 0);
+        }, 0);
+        elements.quizScoreText.textContent = `총 ${total}문제 중 ${correctCount}문제를 맞혔습니다!`;
+        return;
+    }
+
+    elements.quizQuestionArea.classList.remove('hidden');
+    elements.quizSummaryArea.classList.add('hidden');
+
+    const idx = quizState.currentIndex;
+    const q = QUIZ_DATA[idx];
+    const selectedVal = quizState.userAnswers[idx];
+    const isChecked = quizState.checked[idx];
+
+    elements.quizBadge.textContent = `문제 ${q.id} · ${q.level}`;
+    elements.quizProgressText.textContent = `${idx + 1} / ${total}`;
+    elements.quizQuestionText.textContent = q.question;
+
+    // 이전/다음 버튼 상태
+    elements.btnPrevQuiz.disabled = (idx === 0);
+    elements.btnNextQuiz.disabled = false;
+    elements.btnNextQuiz.textContent = (idx === total - 1 && isChecked) ? '결과 보기 ▶' : '다음 ▶';
+
+    // 보기 렌더링
+    elements.quizOptions.innerHTML = '';
+    q.options.forEach(opt => {
+        const btn = document.createElement('button');
+        const isSelected = (selectedVal === opt.value);
+        let styleClass = 'bg-slate-900/80 hover:bg-slate-800 border-slate-700/80 text-slate-200';
+        
+        if (isChecked) {
+            if (opt.value === q.answer) {
+                styleClass = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold';
+            } else if (isSelected && opt.value !== q.answer) {
+                styleClass = 'bg-rose-950/80 border-rose-500 text-rose-200';
+            } else {
+                styleClass = 'bg-slate-900/40 border-slate-800 text-slate-400';
+            }
+        } else if (isSelected) {
+            styleClass = 'bg-amber-500/20 border-amber-400 text-amber-200 font-bold';
+        }
+
+        btn.className = `w-full text-left px-3 py-2 rounded-lg border text-xs transition flex items-center justify-between ${styleClass}`;
+        btn.innerHTML = `<span>${opt.label}</span>` + (isChecked && opt.value === q.answer ? '<span class="text-emerald-400 text-[11px] font-extrabold">✔ 정답</span>' : '');
+        
+        if (!isChecked) {
+            btn.addEventListener('click', () => {
+                quizState.userAnswers[idx] = opt.value;
+                renderQuiz();
+            });
+        }
+        elements.quizOptions.appendChild(btn);
+    });
+
+    // 정답 확인 버튼
+    elements.btnCheckAnswer.disabled = (selectedVal === null || isChecked);
+    elements.btnCheckAnswer.textContent = isChecked ? '확인 완료' : '정답 확인';
+
+    // 피드백 및 해설
+    if (isChecked) {
+        const isCorrect = (selectedVal === q.answer);
+        elements.quizFeedback.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'bg-rose-950/60', 'border-rose-500/40');
+        if (isCorrect) {
+            elements.quizFeedback.classList.add('bg-emerald-950/60', 'border-emerald-500/40');
+            elements.quizResultStatus.className = 'font-extrabold text-emerald-400';
+            elements.quizResultStatus.textContent = '⭕ 정답입니다!';
+        } else {
+            elements.quizFeedback.classList.add('bg-rose-950/60', 'border-rose-500/40');
+            elements.quizResultStatus.className = 'font-extrabold text-rose-400';
+            elements.quizResultStatus.textContent = `❌ 틀렸습니다. (정답: ${q.answer})`;
+        }
+        elements.quizExplanationText.innerHTML = `<b>해설:</b> ${q.explanation}`;
+    } else {
+        elements.quizFeedback.classList.add('hidden');
+    }
+
+    // 수식 렌더링
+    if (typeof renderMathInElement !== 'undefined') {
+        try {
+            renderMathInElement(elements.quizWindow, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false}
+                ],
+                throwOnError: false
+            });
+        } catch (e) {}
+    }
+}
+
+function initQuizDrag() {
+    let isDragging = false;
+    let startMouseX = 0;
+    let startMouseY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+
+    const onStart = (clientX, clientY, target) => {
+        if (target.closest('button')) return;
+        isDragging = true;
+        startMouseX = clientX;
+        startMouseY = clientY;
+        startLeft = elements.quizWindow.offsetLeft;
+        startTop = elements.quizWindow.offsetTop;
+    };
+
+    const onMove = (clientX, clientY) => {
+        if (!isDragging) return;
+        const dx = (clientX - startMouseX) / currentScale;
+        const dy = (clientY - startMouseY) / currentScale;
+        const maxLeft = 1280 - elements.quizWindow.offsetWidth;
+        const maxTop = 720 - elements.quizWindow.offsetHeight;
+        const newLeft = Math.max(0, Math.min(maxLeft, startLeft + dx));
+        const newTop = Math.max(0, Math.min(maxTop, startTop + dy));
+        elements.quizWindow.style.left = `${newLeft}px`;
+        elements.quizWindow.style.top = `${newTop}px`;
+    };
+
+    elements.quizHeader.addEventListener('mousedown', (e) => {
+        onStart(e.clientX, e.clientY, e.target);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        onMove(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+
+    elements.quizHeader.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+        }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches.length === 1) {
+            onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => {
+        isDragging = false;
+    });
+}
+
+function setupEventListeners() {
+    elements.sliderDays.addEventListener('input', (e) => {
+        if (state.isPlaying) togglePlay();
+        state.days = parseFloat(e.target.value);
+        updateUI();
+    });
+
+    elements.sliderLatitude.addEventListener('input', (e) => {
+        if (state.isPlaying) return;
+        state.latitude = parseInt(e.target.value, 10);
+        updateUI();
+    });
+
+    elements.checkMultiSpots.addEventListener('change', (e) => {
+        state.showMultiSpots = e.target.checked;
+        drawSun();
+    });
+
+    elements.btnPlay.addEventListener('click', togglePlay);
+
+    elements.btnReset.addEventListener('click', () => {
+        if (state.isPlaying) togglePlay();
+        state.days = 0;
+        state.latitude = 0;
+        state.showMultiSpots = true;
+        elements.checkMultiSpots.checked = true;
+        elements.quizWindow.style.left = '340px';
+        elements.quizWindow.style.top = '76px';
+        updateUI();
+    });
+
+    elements.btnInfo.addEventListener('click', () => {
+        elements.infoModal.classList.remove('hidden');
+        if (typeof renderMathInElement !== 'undefined') {
+            try {
+                renderMathInElement(elements.infoModal, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false}
+                    ],
+                    throwOnError: false
+                });
+            } catch (e) {}
+        }
+    });
+    elements.btnCloseModal.addEventListener('click', () => {
+        elements.infoModal.classList.add('hidden');
+    });
+    const btnCloseModalTop = document.getElementById('btn-close-modal-top');
+    if (btnCloseModalTop) {
+        btnCloseModalTop.addEventListener('click', () => {
+            elements.infoModal.classList.add('hidden');
+        });
+    }
+
+    // 전체화면 버튼 이벤트 연결
+    elements.btnFullscreen.addEventListener('click', () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+            const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exitFs) exitFs.call(document).catch(() => {});
+            return;
+        }
+
+        if (state.isPseudoFullscreen) {
+            state.isPseudoFullscreen = false;
+            elements.container.style.borderRadius = '16px';
+            updateFullscreenButton();
+            updateScale();
+            return;
+        }
+
+        const reqFs = elements.container.requestFullscreen || elements.container.webkitRequestFullscreen;
+        if (reqFs) {
+            reqFs.call(elements.container).then(() => {
+                elements.container.style.borderRadius = '0px';
+                updateFullscreenButton();
+                updateScale();
+            }).catch(() => {
+                // iframe 보안 정책 등으로 차단된 경우 창 꽉 채우기(가상 전체화면)로 전환
+                state.isPseudoFullscreen = true;
+                elements.container.style.borderRadius = '0px';
+                updateFullscreenButton();
+                updateScale();
+            });
+        } else {
+            state.isPseudoFullscreen = true;
+            elements.container.style.borderRadius = '0px';
+            updateFullscreenButton();
+            updateScale();
+        }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement) {
+            state.isPseudoFullscreen = false;
+            elements.container.style.borderRadius = '16px';
+        }
+        updateFullscreenButton();
+        updateScale();
+    });
+
+    // 탐구 문제 창 이벤트
+    elements.btnQuiz.addEventListener('click', () => {
+        elements.quizWindow.classList.toggle('hidden');
+        if (!elements.quizWindow.classList.contains('hidden')) {
+            renderQuiz();
+        }
+    });
+
+    elements.btnStartQuiz.addEventListener('click', () => {
+        quizState.hasStarted = true;
+        renderQuiz();
+    });
+
+    elements.btnCloseQuiz.addEventListener('click', () => {
+        elements.quizWindow.classList.add('hidden');
+    });
+
+    elements.btnCheckAnswer.addEventListener('click', () => {
+        const idx = quizState.currentIndex;
+        if (quizState.userAnswers[idx] === null) return;
+        quizState.checked[idx] = true;
+        renderQuiz();
+    });
+
+    elements.btnPrevQuiz.addEventListener('click', () => {
+        if (quizState.isFinished) {
+            quizState.isFinished = false;
+            quizState.currentIndex = QUIZ_DATA.length - 1;
+            renderQuiz();
+            return;
+        }
+        if (quizState.currentIndex > 0) {
+            quizState.currentIndex--;
+            renderQuiz();
+        }
+    });
+
+    elements.btnNextQuiz.addEventListener('click', () => {
+        if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+            quizState.currentIndex++;
+            renderQuiz();
+        } else {
+            quizState.isFinished = true;
+            renderQuiz();
+        }
+    });
+
+    elements.btnRestartQuiz.addEventListener('click', () => {
+        quizState.currentIndex = 0;
+        quizState.userAnswers = [null, null, null];
+        quizState.checked = [false, false, false];
+        quizState.isFinished = false;
+        renderQuiz();
+    });
+
+    window.addEventListener('resize', updateScale);
+}
+
+window.onload = function() {
+    updateScale();
+    renderKaTeX();
+    initChart();
+    initQuizDrag();
+    setupEventListeners();
+    updateUI();
+};
+</script>
+
+</body>
+</html>

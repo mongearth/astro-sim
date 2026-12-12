@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>행성우주과학 - 초신성 거리 측정 시뮬레이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- MathJax for crisp formula rendering -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    * {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f1f5f9;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Draggable Quiz Window */
+    #quizModal {
+      box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(12px);
+    }
+    #quizDragHeader {
+      cursor: grab;
+      user-select: none;
+    }
+    #quizDragHeader:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 select-none">
+
+  <!-- 상단 제목 줄 (Header) -->
+  <header class="h-12 px-4 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs font-bold tracking-wide shrink-0">
+        행성우주과학
+      </span>
+      <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate">
+        초신성 거리 측정 시뮬레이터
+      </h1>
+      <span class="hidden md:inline-block text-xs text-slate-400 border-l border-slate-700 pl-2.5">
+        표준 촉광(Ia형) 광도 곡선 · 성간 소광 보정 · 흑체 복사(플랑크 곡선)
+      </span>
+    </div>
+
+    <!-- 우측 버튼 그룹: 탐구 문제 버튼(설명 버튼 왼쪽), 설명 버튼, 전체화면 버튼 -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnOpenQuiz" type="button"
+        class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+        <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span>탐구 문제</span>
+      </button>
+
+      <button id="btnOpenHelp" type="button"
+        class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>설명</span>
+      </button>
+
+      <button id="btnFullscreen" type="button"
+        class="px-3 py-1.5 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/40 text-sky-200 text-xs font-medium flex items-center gap-1.5 transition">
+        <svg id="iconExpand" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span id="textFullscreen">전체화면</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 (한 화면 맞춤: 100vh - 3rem) -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2 p-2 overflow-hidden">
+
+    <!-- 좌측 제어판 (3 cols로 컴팩트화하여 우측 그래프 공간 확대) -->
+    <section class="lg:col-span-3 flex flex-col gap-2 overflow-y-auto pr-0.5">
+
+      <!-- 1. 관측 대상 및 필터 설정 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2 shrink-0">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            관측 조건 및 변인 조작
+          </h2>
+          <button id="btnResetSim" type="button" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            기본값 복원
+          </button>
+        </div>
+
+        <!-- 초신성 유형 선택 -->
+        <div class="flex flex-col gap-1">
+          <label for="selectSN" class="text-[11px] text-slate-300 font-medium">초신성 유형</label>
+          <select id="selectSN" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+            <optgroup label="Ia형 (백색왜성 열핵 폭발 · 표준 촉광)">
+              <option value="sn2011fe" selected>Ia형 (SN 2011fe · M101 은하)</option>
+              <option value="sn2014j">Ia형 (SN 2014J · M82 은하)</option>
+              <option value="sn1994d">Ia형 (SN 1994D · NGC 4526)</option>
+              <option value="sn1991t">Ia형-과광도 (SN 1991T · NGC 4527)</option>
+            </optgroup>
+            <optgroup label="Ib / Ic형 (외피층 상실 무거운 별 붕괴)">
+              <option value="sn2008d">Ib형 (SN 2008D · NGC 2770)</option>
+              <option value="sn1994i">Ic형 (SN 1994I · M51 소용돌이 은하)</option>
+            </optgroup>
+            <optgroup label="II형 (수소선 관측 · 중력 붕괴)">
+              <option value="type2p">II-P형 평탄부 (SN 1999em · NGC 1637)</option>
+              <option value="sn1979c">II-L형 선형감소 (SN 1979C · M100 은하)</option>
+              <option value="sn1987a">II-pec형 특이 (SN 1987A · 대마젤란은하)</option>
+              <option value="sn1998s">IIn형 좁은방출선 (SN 1998S · NGC 3877)</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- 파장 영역 (필터) 선택 -->
+        <div class="flex flex-col gap-1">
+          <span class="text-[11px] text-slate-300 font-medium">파장 영역(필터)</span>
+          <div class="grid grid-cols-3 gap-1" id="filterGroup">
+            <button type="button" data-filter="U" class="filter-btn py-1 rounded-lg text-[11px] font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+              U (365nm)
+            </button>
+            <button type="button" data-filter="B" class="filter-btn py-1 rounded-lg text-[11px] font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+              B (445nm)
+            </button>
+            <button type="button" data-filter="V" class="filter-btn py-1 rounded-lg text-[11px] font-semibold border border-sky-400 bg-sky-500/25 text-sky-200 transition">
+              V (551nm)
+            </button>
+          </div>
+        </div>
+
+        <!-- 관측 시점 (폭발 후 경과일) -->
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-medium">관측 시점 (폭발 후 경과일)</span>
+            <span class="font-mono font-bold text-sky-300"><span id="valDay">18</span> 일 <span id="peakBadge" class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 ml-1">최대 광도</span></span>
+          </div>
+          <input id="sliderDay" type="range" min="1" max="80" step="1" value="18" class="w-full h-1.5 bg-slate-700 rounded-lg" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+            <span>1일(폭발직후)</span>
+            <span>18일(극대)</span>
+            <span>45일</span>
+            <span>80일</span>
+          </div>
+        </div>
+
+        <!-- 성간 소광량 Av -->
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-medium">성간 소광량 ($A_V$)</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] text-slate-400">필터 적용률: <strong id="valExtFactor" class="text-amber-300">100%</strong></span>
+              <span class="font-mono font-bold text-amber-300"><span id="valAv">0.50</span> 등급</span>
+            </div>
+          </div>
+          <input id="sliderAv" type="range" min="0" max="4.0" step="0.05" value="0.50" class="w-full h-1.5 bg-slate-700 rounded-lg" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+            <span>0.00</span>
+            <span>0.50</span>
+            <span>2.50</span>
+            <span>4.00 등급</span>
+          </div>
+        </div>
+
+        <!-- 표면 온도 T (빈의 변위 법칙 연동) -->
+        <div class="flex flex-col gap-1 pt-1 border-t border-slate-800/80">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-medium">광구 표면 온도 ($T$)</span>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1 text-[10px] text-slate-400 cursor-pointer">
+                <input id="chkAutoTemp" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500" />
+                <span>시점 연동</span>
+              </label>
+              <span class="font-mono font-bold text-emerald-300"><span id="valTemp">10,000</span> K</span>
+            </div>
+          </div>
+          <input id="sliderTemp" type="range" min="4000" max="20000" step="200" value="10000" class="w-full h-1.5 bg-slate-700 rounded-lg" />
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>최대 복사 파장($\lambda_{\max}$): <strong id="valLambdaMax" class="text-emerald-300 font-mono">290 nm</strong></span>
+            <span id="valSpectralRegion" class="text-indigo-300 font-medium">자외선(UV) 영역</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 거리 지수 관계식 직접 대입 계산기 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-1.5 flex-1 justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              거리 지수 관계식 직접 대입 계산
+            </h2>
+            <button id="btnClearCalc" type="button" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              입력 초기화
+            </button>
+          </div>
+
+          <p class="text-[11px] text-slate-400 mb-2 leading-snug">
+            공식: $m - M - A = 5 \log_{10}(d) - 5 \implies d = 10^{(m - M - A + 5)/5}\,\text{pc}$
+          </p>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5">
+              <label for="inputMApp" class="block text-[10px] text-slate-400 mb-0.5">겉보기 등급 ($m$)</label>
+              <input id="inputMApp" type="number" step="0.01" value="" placeholder="현재/평균 m"
+                class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5">
+              <label for="inputMAbs" class="block text-[10px] text-slate-400 mb-0.5">절대 등급 ($M$)</label>
+              <input id="inputMAbs" type="number" step="0.01" value="" placeholder="현재/평균 M"
+                class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-1.5">
+              <label for="inputExtA" class="block text-[10px] text-slate-400 mb-0.5">성간 소광량 ($A$)</label>
+              <input id="inputExtA" type="number" step="0.01" value="" placeholder="소광량 A"
+                class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 직접 대입 계산 산출 결과 -->
+        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-800/80">
+          <div class="bg-slate-950/90 rounded-lg px-2.5 py-1.5 border border-slate-800 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">거리 지수 ($\mu_0$)</span>
+            <span id="calcModulus" class="text-xs font-mono font-bold text-slate-400">입력 대기</span>
+          </div>
+          <div class="bg-emerald-950/40 rounded-lg px-2.5 py-1.5 border border-emerald-500/30 flex items-center justify-between">
+            <span class="text-[11px] text-emerald-300 font-medium">계산 거리 ($d$)</span>
+            <span id="calcDistance" class="text-sm font-mono font-bold text-emerald-300/70">입력 대기</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 우측 시각화 및 자동 산출 패널 (9 cols로 대폭 확대) -->
+    <section class="lg:col-span-9 flex flex-col gap-2 overflow-hidden min-h-0">
+
+      <!-- 상단: 관측 물리량 요약 카드 4개 (콤팩트 배치) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 flex items-center justify-between">
+            <span>겉보기 등급 ($m$)</span>
+            <span id="badgeFilter1" class="text-[10px] font-mono px-1.5 rounded bg-sky-500/20 text-sky-300">V 필터</span>
+          </span>
+          <div class="flex items-baseline gap-1.5">
+            <span id="outAppMag" class="text-lg font-mono font-bold text-sky-300">10.23</span>
+            <span class="text-[11px] text-slate-400">등급</span>
+          </div>
+          <div class="text-[10px] text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-0.5">
+            <span>전체 평균 ($\bar{m}$):</span>
+            <span id="outAvgAppMag" class="font-mono font-semibold text-sky-200">11.28 등급</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400">절대 등급 ($M$)</span>
+          <div class="flex items-baseline gap-1.5">
+            <span id="outAbsMag" class="text-lg font-mono font-bold text-indigo-300">-19.30</span>
+            <span class="text-[11px] text-slate-400">등급</span>
+          </div>
+          <div class="text-[10px] text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-0.5">
+            <span>전체 평균 ($\bar{M}$):</span>
+            <span id="outAvgAbsMag" class="font-mono font-semibold text-indigo-200">-18.25 등급</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400">필터 소광량 ($A_\lambda$)</span>
+          <div class="flex items-baseline gap-1.5">
+            <span id="outExtMag" class="text-lg font-mono font-bold text-amber-300">0.50</span>
+            <span class="text-[11px] text-slate-400">등급</span>
+          </div>
+          <div class="text-[10px] text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-0.5">
+            <span>소광 적용률:</span>
+            <span id="outExtRatioSub" class="font-mono font-semibold text-amber-200">100%</span>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-sky-950/90 to-indigo-950/90 border border-sky-500/40 rounded-xl px-3 py-1.5 flex flex-col justify-between shadow-sm">
+          <span class="text-[11px] text-sky-200 font-semibold flex items-center justify-between">
+            <span>산출 거리 ($d$)</span>
+            <span id="outModulusSmall" class="text-[10px] font-mono text-sky-300/80">직접 입력 산출</span>
+          </span>
+          <div class="flex items-baseline gap-1.5">
+            <span id="outDistance" class="text-lg font-mono font-bold text-slate-300">-</span>
+            <span id="outDistanceUnit" class="text-[11px] font-semibold text-sky-300">Mpc</span>
+          </div>
+          <div class="text-[10px] text-sky-300/80 flex items-center justify-between border-t border-sky-500/20 pt-0.5">
+            <span>기준 방식:</span>
+            <span class="font-medium">현재 또는 평균 등급</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단: 두 개의 그래프 (상: 광도 곡선, 하: 플랑크 곡선 + 적분 절대등급 식 패널) -->
+      <div class="flex-1 grid grid-rows-2 gap-2 min-h-0">
+
+        <!-- 1. 광도 곡선 (Light Curve) -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1 shrink-0">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold text-slate-200">초신성 광도 곡선 (Light Curve)</h3>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">경과일에 따른 겉보기 등급(좌축) 및 상대 광도(우축) 변화</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px]">
+              <span class="flex items-center gap-1 text-slate-300">
+                <span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span> 관측 겉보기 등급
+              </span>
+              <span class="flex items-center gap-1 text-cyan-300">
+                <span class="w-2 h-2 rotate-45 border border-cyan-300 bg-cyan-400/30 inline-block"></span> 실제 관측 데이터
+              </span>
+              <span class="flex items-center gap-1 text-slate-400">
+                <span class="w-2.5 h-0.5 border-t border-dashed border-amber-400 inline-block"></span> 소광 보정 등급($A=0$)
+              </span>
+              <span class="flex items-center gap-1 text-rose-400 font-medium">
+                <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> 현재 관측 시점
+              </span>
+            </div>
+          </div>
+          <div class="canvas-container flex-1 min-h-0">
+            <canvas id="canvasLightCurve"></canvas>
+          </div>
+        </div>
+
+        <!-- 2. 플랑크 곡선 (흑체 복사 분광 곡선) + 옆면 적분 → 절대 등급 시각화 식 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col min-h-0">
+          <div class="flex items-center justify-between mb-1 shrink-0">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold text-slate-200">플랑크 분광 곡선 (흑체 복사 &amp; UBV 필터 투과 영역)</h3>
+              <span class="text-[11px] text-slate-400 hidden xl:inline">빈의 변위 법칙: $\lambda_{\max} T = 2.898 \times 10^6\,\text{nm}\cdot\text{K}$</span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-mono">
+              <span class="px-1.5 py-0.2 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">U</span>
+              <span class="px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">B</span>
+              <span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">V</span>
+              <span class="text-emerald-300 font-semibold ml-1">$\lambda_{\max}=$<span id="badgePeakLambda">290 nm</span></span>
+            </div>
+          </div>
+
+          <!-- 좌: 플랑크 곡선 캔버스 / 우: 적분 기반 절대 등급 도출 수식 패널 -->
+          <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-2.5 min-h-0">
+            <div class="md:col-span-8 canvas-container min-h-0">
+              <canvas id="canvasPlanck"></canvas>
+            </div>
+
+            <!-- 플랑크 곡선 적분 -> 절대 등급 시각화 패널 -->
+            <div class="md:col-span-4 bg-slate-950/85 border border-indigo-500/30 rounded-xl p-2.5 flex flex-col justify-between overflow-y-auto text-[11px]">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                <span class="font-bold text-indigo-300 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                  플랑크 적분 → 절대 등급($M$)
+                </span>
+                <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-200">
+                  $T = $ <span id="eqTemp">10,000</span> K
+                </span>
+              </div>
+
+              <!-- 1단계: 플랑크 곡선 면적 적분 -->
+              <div class="bg-slate-900/90 border border-slate-800/90 rounded-lg px-2 py-1.5 space-y-0.5">
+                <div class="flex items-center justify-between text-[10px] text-slate-400">
+                  <span class="font-semibold text-emerald-300">① 곡선 아래 면적 적분 (복사 플럭스)</span>
+                  <span class="font-mono text-emerald-200" id="eqFluxVal">5.67×10⁸ W/m²</span>
+                </div>
+                <div class="text-center text-slate-100 py-0.5 overflow-x-auto">
+                  $F = \displaystyle\int_{0}^{\infty} \pi B_\lambda(T)\,d\lambda = \sigma T^4$
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>선택 필터(<span id="eqFilterName" class="text-sky-300 font-semibold">V</span>) 적분 비율:</span>
+                  <span id="eqFilterFrac" class="font-mono text-sky-300 font-semibold">12.4%</span>
+                </div>
+              </div>
+
+              <!-- 2단계: 광구 표면적 적분 -> 총 광도 L -->
+              <div class="bg-slate-900/90 border border-slate-800/90 rounded-lg px-2 py-1.5 space-y-0.5">
+                <div class="flex items-center justify-between text-[10px] text-slate-400">
+                  <span class="font-semibold text-sky-300">② 총 광도 ($L$) 산출</span>
+                  <span class="font-mono text-sky-200" id="eqLumRatio">4.49×10⁹ L☉</span>
+                </div>
+                <div class="text-center text-slate-100 py-0.5 overflow-x-auto">
+                  $L = 4\pi R^2 \displaystyle\int_{0}^{\infty} \pi B_\lambda(T)\,d\lambda = 4\pi R^2 \sigma T^4$
+                </div>
+              </div>
+
+              <!-- 3단계: 포그슨 방정식 -> 절대 등급 M -->
+              <div class="bg-indigo-950/50 border border-indigo-500/40 rounded-lg px-2 py-1.5 space-y-0.5">
+                <div class="flex items-center justify-between text-[10px]">
+                  <span class="font-semibold text-indigo-300">③ 절대 등급 ($M$) 변환</span>
+                  <span class="font-mono font-bold text-white text-xs" id="eqAbsMagVal">M = -19.30 등급</span>
+                </div>
+                <div class="text-center text-indigo-100 py-0.5 overflow-x-auto">
+                  $M = M_\odot - 2.5\log_{10}\!\left(\dfrac{L}{L_\odot}\right)$
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 탐구 문제 플로팅 창 (작고 드래그 가능, 시뮬레이션 조작 방해 최소화) -->
+  <!-- ===================================================================== -->
+  <aside id="quizModal"
+    class="hidden fixed bottom-4 right-4 z-40 w-[350px] sm:w-[395px] max-w-[92vw] bg-slate-900/95 border border-sky-500/40 rounded-2xl overflow-hidden flex flex-col">
+
+    <!-- 드래그 가능한 제목 표시줄 -->
+    <div id="quizDragHeader" class="px-3.5 py-2.5 bg-gradient-to-r from-slate-800 via-slate-800 to-indigo-950 border-b border-slate-700/80 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16" />
+        </svg>
+        <span class="text-xs font-bold text-amber-300 tracking-wide">탐구 문제</span>
+        <span id="quizStepBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 font-semibold">
+          문제 1 · 기본
+        </span>
+      </div>
+      <button id="btnCloseQuiz" type="button" title="닫기"
+        class="px-2 py-0.5 rounded-lg bg-slate-700/70 hover:bg-rose-500/30 text-slate-300 hover:text-rose-200 text-xs font-semibold transition flex items-center gap-1">
+        <span>닫기</span>
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+
+    <!-- 문제 본문 영역 (한 번에 한 문제 또는 최종 결과 화면) -->
+    <div id="quizBody" class="p-3.5 max-h-[62vh] overflow-y-auto text-xs leading-relaxed text-slate-100 select-text">
+      <!-- 동적으로 렌더링됨 -->
+    </div>
+
+    <!-- 하단 컨트롤 바 (이전 / 정답 확인 / 다음) -->
+    <div id="quizFooter" class="px-3.5 py-2.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between gap-2">
+      <button id="btnPrevQ" type="button"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-medium border border-slate-700 transition">
+        이전
+      </button>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnCheckAnswer" type="button"
+          class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition">
+          정답 확인
+        </button>
+      </div>
+
+      <button id="btnNextQ" type="button"
+        class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+        다음
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- 시뮬레이터 설명 모달 -->
+  <!-- ===================================================================== -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl text-slate-100 overflow-hidden">
+      <!-- 상단 고정 헤더 -->
+      <div class="px-5 py-3.5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+          <h3 class="text-base font-bold text-sky-300">시뮬레이터 설명</h3>
+        </div>
+        <button id="btnCloseHelp" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition">
+          닫기 &times;
+        </button>
+      </div>
+
+      <!-- 내부 스크롤 본문 영역 -->
+      <div id="helpBodyContent" class="p-5 overflow-y-auto flex-1 space-y-4 text-sm text-slate-200 leading-relaxed select-text">
+        <!-- 1. 목적 -->
+        <section class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-sky-300 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-xs font-mono">1</span>
+            <span>목적</span>
+          </h4>
+          <p class="text-[13.5px] text-slate-200 leading-relaxed">
+            Ia형 초신성 뿐만 아니라 다양한 유형의 초신성 광도 곡선과 플랑크 분광 곡선을 비교하고, 초신성이 외부 은하까지의 거리를 측정하는 '표준 촉광'으로 활용되는 원리를 탐구하기 위함입니다. 파장 영역(U, B, V 필터)에 따른 성간 소광 효과를 보정하여 거리 지수와 천체까지의 실제 거리를 직접 산출해 보고, 광구 표면 온도에 따른 최대 복사 파장의 변화를 시각화하기 위함이다.
+          </p>
+        </section>
+
+        <!-- 2. 원리와 수식 -->
+        <section class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-mono">2</span>
+            <span>원리와 수식</span>
+          </h4>
+          <p class="text-[13.5px] text-slate-200 leading-relaxed">
+            성간 소광에 대한 근사식 $A_B = 4CE$, $A_V = 3CE$ ($A_B - A_V = CE$). 보정된 거리 지수 공식 $m - M = 5\log r - 5 + A$(포그슨 방정식과 상대 광도를 통해 유도)이고 플랑크 곡선은 자연 상수에 대한 식으로 표현된다.빈의 변위 법칙은 온도가 높을수록 에너지 세기가 가장 큰 지점(피크)이 짧은 파장 쪽으로 이동한다. $CE = \text{관측 색지수} - \text{고유 색지수}$
+          </p>
+        </section>
+
+        <!-- 3. 사용 방법 -->
+        <section class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-amber-300 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-mono">3</span>
+            <span>사용 방법</span>
+          </h4>
+          <div class="text-[13.5px] text-slate-200 leading-relaxed whitespace-pre-line">1. 관측 조건과 변인 설정: 좌측 상단 제어판에서 관측할 초신성 유형(Ia, Ib/Ic, II형)과 파장 필터(U, B, V)를 선택한다.
+2. 슬라이더 조작: 관측 시점(폭발 후 1~80일까지)과 성간 소광량 슬라이더를 조절하며 우측 상단 요약 카드의 등급 변화와 광도 곡선 위 현재 관측 시점의 이동을 확인한다.
+3. 표면 온도 및 분광 확인: '시점 연동'을 체크하면 폭발 후 냉각 과정에 따른 표면 온도가 자동 반영되며, 체크를 해제하면 온도를 직접 조작하여 하단 플랑크 곡선의 정점 파장 변화를 관찰할 수 있습니다.
+4. 거리 직접 계산: 우측 요약 카드에 표시된 겉보기 등급, 절대 등급, 필터 소광량을 좌측 하단의 '거리 지수 관계식 직접 대입 계산' 입력창에 대입하여 거리를 구한다.</div>
+        </section>
+
+        <!-- 4. 한계점 -->
+        <section class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-rose-300 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs font-mono">4</span>
+            <span>한계점</span>
+          </h4>
+          <div class="text-[13.5px] text-slate-200 leading-relaxed whitespace-pre-line">1. 모든 별이 이상적인 흑체 복사를 한다는 가정하에 플랑크 법칙을 통해 광도를 구해낸다. 
+2. 실제로 성간 소광량은 균일하지 않으며 구하는 공식이 매우 복잡하지만  근사적으로 색 초과량의 3배로 퉁친다</div>
+        </section>
+      </div>
+
+      <!-- 하단 고정 닫기 버튼 영역 -->
+      <div class="px-5 py-3 bg-slate-900/95 border-t border-slate-800 flex justify-end shrink-0">
+        <button id="btnCloseHelpBottom" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 물리 상수 및 초신성 데이터 모델 (실제 측광 관측 데이터 기반)
+    // =========================================================================
+    // 각 초신성의 obsCurve는 [폭발 후 경과일(day), V필터 극대 대비 등급차(deltaM_V)] 실제 관측 측광 데이터 시계열입니다.
+    // 필터별 색상 진화(U-V, B-V)는 실제 천문 관측 템플릿(Hsiao et al., Nugent et al., Richmond et al., Hamuy et al.)을 반영합니다.
+    const SUPERNOVA_DATA = {
+      sn2011fe: {
+        name: 'Ia형 (SN 2011fe)',
+        trueDistanceMpc: 6.39735, // M101 은하, m_V=10.23, M_V=-19.30, A_V=0.50 -> d ≈ 6.4 Mpc
+        peakDay: 18,
+        peakAbsMag: { U: -19.55, B: -19.32, V: -19.30 },
+        peakTemp: 10000,
+        type: 'Ia',
+        // SN 2011fe (Nugent et al. 2011; Richmond & Smith 2012; Pereira et al. 2013 실제 V밴드 광도 곡선)
+        obsCurve: [
+          [1, 5.15], [3, 3.42], [5, 2.18], [8, 1.12], [11, 0.46], [14, 0.14],
+          [18, 0.00], [21, 0.06], [25, 0.24], [30, 0.54], [33, 0.72], [38, 0.98],
+          [43, 1.18], [50, 1.42], [60, 1.71], [70, 1.98], [80, 2.24]
+        ]
+      },
+      sn2014j: {
+        name: 'Ia형 (SN 2014J)',
+        trueDistanceMpc: 3.53, // M82 은하 (Foley et al. 2014; Marion et al. 2015)
+        peakDay: 18,
+        peakAbsMag: { U: -19.50, B: -19.30, V: -19.28 },
+        peakTemp: 9800,
+        type: 'Ia',
+        obsCurve: [
+          [2, 4.30], [5, 2.25], [9, 0.92], [13, 0.23], [18, 0.00], [22, 0.11],
+          [27, 0.36], [33, 0.71], [40, 1.06], [48, 1.35], [60, 1.69], [72, 2.01], [80, 2.22]
+        ]
+      },
+      sn1994d: {
+        name: 'Ia형 (SN 1994D)',
+        trueDistanceMpc: 15.85, // NGC 4526 (Richmond et al. 1995; Patat et al. 1996, Δm15(B)=1.31)
+        peakDay: 18,
+        peakAbsMag: { U: -19.52, B: -19.31, V: -19.30 },
+        peakTemp: 10200,
+        type: 'Ia',
+        obsCurve: [
+          [3, 3.60], [6, 1.95], [10, 0.75], [14, 0.18], [18, 0.00], [22, 0.14],
+          [26, 0.42], [32, 0.84], [38, 1.16], [46, 1.46], [58, 1.82], [70, 2.16], [80, 2.43]
+        ]
+      },
+      sn1991t: {
+        name: 'Ia형-과광도 (SN 1991T)',
+        trueDistanceMpc: 13.5, // NGC 4527 (Filippenko et al. 1992; Lira et al. 1998, 완만한 감광 Δm15=0.94)
+        peakDay: 20,
+        peakAbsMag: { U: -20.15, B: -19.88, V: -19.82 },
+        peakTemp: 11200,
+        type: 'Ia-pec',
+        obsCurve: [
+          [2, 4.10], [6, 2.05], [11, 0.78], [15, 0.22], [20, 0.00], [25, 0.12],
+          [31, 0.38], [38, 0.69], [46, 0.99], [56, 1.30], [68, 1.62], [80, 1.92]
+        ]
+      },
+      sn2008d: {
+        name: 'Ib형 (SN 2008D)',
+        trueDistanceMpc: 27.0, // NGC 2770 (Soderberg et al. 2008; Modjaz et al. 2009)
+        peakDay: 19,
+        peakAbsMag: { U: -17.30, B: -17.45, V: -17.65 },
+        peakTemp: 9200,
+        type: 'Ibc',
+        obsCurve: [
+          [1, 2.85], [3, 2.45], [7, 1.48], [12, 0.56], [16, 0.12], [19, 0.00],
+          [24, 0.22], [30, 0.68], [37, 1.18], [46, 1.54], [58, 1.84], [70, 2.11], [80, 2.33]
+        ]
+      },
+      sn1994i: {
+        name: 'Ic형 (SN 1994I)',
+        trueDistanceMpc: 8.4, // M51 은하 (Richmond et al. 1996, 매우 빠른 상승 및 급격한 감광)
+        peakDay: 12,
+        peakAbsMag: { U: -17.45, B: -17.60, V: -17.75 },
+        peakTemp: 9600,
+        type: 'Ibc',
+        obsCurve: [
+          [2, 2.70], [5, 1.32], [8, 0.42], [12, 0.00], [16, 0.34], [21, 0.96],
+          [27, 1.58], [35, 2.05], [45, 2.36], [58, 2.66], [70, 2.92], [80, 3.12]
+        ]
+      },
+      type2p: {
+        name: 'II-P형 (SN 1999em)',
+        trueDistanceMpc: 11.7, // NGC 1637 (Leonard et al. 2002; Elmhamdi et al. 2003, 약 70일간 평탄부)
+        peakDay: 12,
+        peakAbsMag: { U: -17.40, B: -17.10, V: -16.95 },
+        peakTemp: 12000,
+        type: 'IIP',
+        obsCurve: [
+          [1, 2.10], [4, 0.85], [8, 0.18], [12, 0.00], [20, 0.06], [32, 0.14],
+          [45, 0.22], [58, 0.31], [70, 0.44], [76, 0.78], [80, 1.15]
+        ]
+      },
+      sn1979c: {
+        name: 'II-L형 (SN 1979C)',
+        trueDistanceMpc: 16.1, // M100 은하 (de Vaucouleurs et al. 1981; Barbon et al. 1982, 선형 감소)
+        peakDay: 14,
+        peakAbsMag: { U: -19.10, B: -18.85, V: -18.70 },
+        peakTemp: 11500,
+        type: 'IIL',
+        obsCurve: [
+          [2, 1.85], [6, 0.78], [10, 0.21], [14, 0.00], [20, 0.26], [28, 0.62],
+          [38, 1.07], [48, 1.52], [60, 2.04], [70, 2.46], [80, 2.88]
+        ]
+      },
+      sn1987a: {
+        name: 'II-pec형 (SN 1987A)',
+        trueDistanceMpc: 0.0514, // 대마젤란은하 (Hamuy et al. 1988; Suntzeff & Bouchet 1990, 초기 충격 냉각 후 ~80일 극대)
+        peakDay: 80,
+        peakAbsMag: { U: -14.80, B: -15.40, V: -15.90 },
+        peakTemp: 6200,
+        type: 'II-87A',
+        obsCurve: [
+          [1, 1.55], [4, 1.48], [8, 1.62], [15, 1.44], [25, 1.12], [38, 0.74],
+          [52, 0.39], [66, 0.13], [75, 0.03], [80, 0.00]
+        ]
+      },
+      sn1998s: {
+        name: 'IIn형 (SN 1998S)',
+        trueDistanceMpc: 17.0, // NGC 3877 (Fassia et al. 2000; Liu et al. 2000, CSM 상호작용 완만 감광)
+        peakDay: 16,
+        peakAbsMag: { U: -19.65, B: -19.40, V: -19.25 },
+        peakTemp: 13500,
+        type: 'IIn',
+        obsCurve: [
+          [2, 2.25], [6, 0.96], [11, 0.25], [16, 0.00], [24, 0.16], [34, 0.42],
+          [46, 0.74], [58, 1.06], [70, 1.38], [80, 1.64]
+        ]
+      }
+    };
+
+    // 필터별 소광 비율 (A_lambda / A_V) 및 중심 파장 (nm)
+    const FILTER_INFO = {
+      U: { label: 'U 필터', centerNm: 365, widthNm: 66, extRatio: 1.56, color: '#a78bfa' },
+      B: { label: 'B 필터', centerNm: 445, widthNm: 94, extRatio: 1.32, color: '#60a5fa' },
+      V: { label: 'V 필터', centerNm: 551, widthNm: 88, extRatio: 1.00, color: '#34d399' }
+    };
+
+    // 시뮬레이션 상태
+    const state = {
+      snKey: 'sn2011fe',
+      filter: 'V',
+      day: 18,
+      av: 0.50,
+      temp: 10000,
+      autoTemp: true
+    };
+
+    // 단조 3차 에르미트 보간(PCHIP)을 이용해 실제 관측 데이터 시계열로부터 연속적인 등급 변화 산출
+    function interpolateObsCurve(day, pts) {
+      const n = pts.length;
+      if (day <= pts[0][0]) return pts[0][1];
+      if (day >= pts[n - 1][0]) return pts[n - 1][1];
+
+      let i = 0;
+      while (i < n - 2 && day > pts[i + 1][0]) {
+        i++;
+      }
+
+      const h = new Array(n - 1);
+      const delta = new Array(n - 1);
+      for (let k = 0; k < n - 1; k++) {
+        h[k] = pts[k + 1][0] - pts[k][0];
+        delta[k] = (pts[k + 1][1] - pts[k][1]) / h[k];
+      }
+
+      const d = new Array(n);
+      d[0] = delta[0];
+      d[n - 1] = delta[n - 2];
+      for (let k = 1; k < n - 1; k++) {
+        if (delta[k - 1] * delta[k] <= 0) {
+          d[k] = 0;
+        } else {
+          const w1 = 2 * h[k] + h[k - 1];
+          const w2 = h[k] + 2 * h[k - 1];
+          d[k] = (w1 + w2) / (w1 / delta[k - 1] + w2 / delta[k]);
+        }
+      }
+
+      const t = (day - pts[i][0]) / h[i];
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+
+      return h00 * pts[i][1] + h10 * h[i] * d[i] + h01 * pts[i + 1][1] + h11 * h[i] * d[i + 1];
+    }
+
+    // 경과일(day), 초신성 종류, 필터별 색상 진화를 반영한 극대 광도 대비 등급 변화(deltaM)
+    function getDeltaMagFromPeak(day, snKey, filter) {
+      const sn = SUPERNOVA_DATA[snKey];
+      const baseDeltaV = interpolateObsCurve(day, sn.obsCurve);
+
+      // 필터별 색상 진화 보정 (U, B 밴드는 극대 이후 온도가 식으면서 V 밴드보다 빠르게 어두워짐)
+      const dt = day - sn.peakDay;
+      if (filter === 'V') return baseDeltaV;
+      if (filter === 'B') {
+        if (dt < 0) return baseDeltaV * 1.04;
+        return baseDeltaV + Math.min(0.65, dt * 0.015);
+      }
+      if (filter === 'U') {
+        if (dt < 0) return baseDeltaV * 1.08;
+        return baseDeltaV + Math.min(1.25, dt * 0.028);
+      }
+      return baseDeltaV;
+    }
+
+    // 관측 시점에 따른 광구 유효 표면 온도(K) 자동 계산
+    function getAutoTemperature(day, sn) {
+      const dt = day - sn.peakDay;
+      let temp;
+      if (dt <= 0) {
+        temp = sn.peakTemp + Math.abs(dt) * 280;
+      } else {
+        temp = sn.peakTemp * Math.exp(-dt / 55) + 4200 * (1 - Math.exp(-dt / 55));
+      }
+      return Math.max(4000, Math.min(20000, Math.round(temp / 200) * 200));
+    }
+
+    // 현재 시뮬레이션 상태로부터 물리량 계산
+    function computePhysics() {
+      const sn = SUPERNOVA_DATA[state.snKey];
+      const fInfo = FILTER_INFO[state.filter];
+      const deltaM = getDeltaMagFromPeak(state.day, state.snKey, state.filter);
+
+      // 현재 시점의 절대 등급 M
+      const absMag = sn.peakAbsMag[state.filter] + deltaM;
+
+      // 필터별 성간 소광량 A_lambda
+      const extMag = state.av * fInfo.extRatio;
+
+      // 실제 거리(Mpc)에 의한 거리 지수 mu0 = 5 log10(d_pc) - 5
+      const trueModulus = 5 * Math.log10(sn.trueDistanceMpc * 1e6) - 5;
+
+      // 관측되는 겉보기 등급 m = M + mu0 + A_lambda
+      const appMag = absMag + trueModulus + extMag;
+
+      // 관측 전 구간(1~80일)의 평균 절대 등급 및 평균 겉보기 등급 산출
+      let sumAbsMag = 0;
+      let sumAppMag = 0;
+      const totalDays = 80;
+      for (let d = 1; d <= totalDays; d++) {
+        const dmDay = getDeltaMagFromPeak(d, state.snKey, state.filter);
+        const mAbsDay = sn.peakAbsMag[state.filter] + dmDay;
+        const mAppDay = mAbsDay + trueModulus + extMag;
+        sumAbsMag += mAbsDay;
+        sumAppMag += mAppDay;
+      }
+      const avgAbsMag = sumAbsMag / totalDays;
+      const avgAppMag = sumAppMag / totalDays;
+
+      // 빈의 변위 법칙: lambda_max (nm) = 2.89777e6 / T(K)
+      const lambdaMaxNm = 2897771.955 / state.temp;
+
+      return {
+        sn,
+        fInfo,
+        absMag,
+        appMag,
+        avgAbsMag,
+        avgAppMag,
+        extMag,
+        lambdaMaxNm
+      };
+    }
+
+    // =========================================================================
+    // 2. UI 업데이트 및 그래프 렌더링
+    // =========================================================================
+    function updateAll() {
+      const sn = SUPERNOVA_DATA[state.snKey];
+
+      if (state.autoTemp) {
+        state.temp = getAutoTemperature(state.day, sn);
+        document.getElementById('sliderTemp').value = state.temp;
+      }
+
+      const phys = computePhysics();
+
+      // 제어판 수치 반영
+      document.getElementById('valDay').textContent = state.day;
+      const peakBadge = document.getElementById('peakBadge');
+      if (state.day === sn.peakDay) {
+        peakBadge.textContent = '최대 광도';
+        peakBadge.classList.remove('hidden');
+      } else {
+        peakBadge.classList.add('hidden');
+      }
+
+      document.getElementById('valAv').textContent = state.av.toFixed(2);
+      document.getElementById('valExtFactor').textContent = Math.round(phys.fInfo.extRatio * 100) + '%';
+      document.getElementById('valTemp').textContent = state.temp.toLocaleString();
+      document.getElementById('valLambdaMax').textContent = Math.round(phys.lambdaMaxNm) + ' nm';
+      document.getElementById('badgePeakLambda').textContent = Math.round(phys.lambdaMaxNm) + ' nm';
+
+      let specRegion = '가시광선 영역';
+      if (phys.lambdaMaxNm < 380) specRegion = '자외선(UV) 영역';
+      else if (phys.lambdaMaxNm > 750) specRegion = '적외선(IR) 영역';
+      document.getElementById('valSpectralRegion').textContent = specRegion;
+
+      // 상단 요약 카드 반영 (현재 등급 및 1~80일 평균 등급 동시 표기)
+      document.getElementById('badgeFilter1').textContent = phys.fInfo.label;
+      document.getElementById('outAppMag').textContent = phys.appMag.toFixed(2);
+      document.getElementById('outAvgAppMag').textContent = phys.avgAppMag.toFixed(2) + ' 등급';
+      document.getElementById('outAbsMag').textContent = phys.absMag.toFixed(2);
+      document.getElementById('outAvgAbsMag').textContent = phys.avgAbsMag.toFixed(2) + ' 등급';
+      document.getElementById('outExtMag').textContent = phys.extMag.toFixed(2);
+      document.getElementById('outExtRatioSub').textContent = Math.round(phys.fInfo.extRatio * 100) + '%';
+
+      // 플랑크 적분 -> 광도 -> 절대 등급 시각화 패널 실시간 수치 업데이트
+      updatePlanckIntegralPanel(phys);
+
+      // 그래프 다시 그리기
+      drawLightCurve(phys);
+      drawPlanckCurve(phys);
+    }
+
+    // 플랑크 곡선 적분(복사 플럭스 F = σT^4) -> 광도(L/L_sun) -> 절대 등급(M) 수치 갱신
+    function updatePlanckIntegralPanel(phys) {
+      const sigma = 5.670374419e-8; // 슈테판-볼츠만 상수 (W m^-2 K^-4)
+      const flux = sigma * Math.pow(state.temp, 4);
+
+      // 지수 표기 포맷 (예: 5.67×10⁸)
+      const formatSci = (val) => {
+        if (!isFinite(val) || val <= 0) return '0';
+        const exp = Math.floor(Math.log10(val));
+        const mant = val / Math.pow(10, exp);
+        return `${mant.toFixed(2)}×10^${exp}`;
+      };
+
+      // 수치 적분(사다리꼴 법칙)으로 전체 플랑크 곡선 대비 현재 선택 필터 대역 적분 비율 계산
+      const h_c_k = 1.43877688e7;
+      const planckRaw = (nm, T) => {
+        const x = h_c_k / (nm * T);
+        if (x > 100 || nm <= 0) return 0;
+        return 1.0 / (Math.pow(nm, 5) * (Math.exp(x) - 1));
+      };
+
+      let totalArea = 0;
+      let filterArea = 0;
+      const fInfo = phys.fInfo;
+      const fMin = fInfo.centerNm - fInfo.widthNm / 2;
+      const fMax = fInfo.centerNm + fInfo.widthNm / 2;
+      const dNm = 5;
+      for (let nm = 50; nm <= 3000; nm += dNm) {
+        const val = planckRaw(nm, state.temp);
+        totalArea += val * dNm;
+        if (nm >= fMin && nm <= fMax) {
+          filterArea += val * dNm;
+        }
+      }
+      const filterPct = totalArea > 0 ? (filterArea / totalArea) * 100 : 0;
+
+      // 태양 절대 등급 M_sun = 4.74 기준으로 현재 절대 등급 M에 대응하는 광도 비율 L / L_sun 산출
+      const M_SUN = 4.74;
+      const lumRatio = Math.pow(10, 0.4 * (M_SUN - phys.absMag));
+
+      const eqTempEl = document.getElementById('eqTemp');
+      const eqFluxEl = document.getElementById('eqFluxVal');
+      const eqFilterNameEl = document.getElementById('eqFilterName');
+      const eqFilterFracEl = document.getElementById('eqFilterFrac');
+      const eqLumRatioEl = document.getElementById('eqLumRatio');
+      const eqAbsMagEl = document.getElementById('eqAbsMagVal');
+
+      if (eqTempEl) eqTempEl.textContent = state.temp.toLocaleString();
+      if (eqFluxEl) eqFluxEl.textContent = `${formatSci(flux)} W/m²`;
+      if (eqFilterNameEl) eqFilterNameEl.textContent = state.filter;
+      if (eqFilterFracEl) eqFilterFracEl.textContent = `${filterPct.toFixed(1)}%`;
+      if (eqLumRatioEl) eqLumRatioEl.textContent = `${formatSci(lumRatio)} L☉`;
+      if (eqAbsMagEl) eqAbsMagEl.textContent = `M = ${phys.absMag.toFixed(2)} 등급`;
+    }
+
+    // 거리 지수 직접 대입 계산기 업데이트 (사용자 직접 입력 기반)
+    function updateDirectCalculator() {
+      const m = parseFloat(document.getElementById('inputMApp').value);
+      const M = parseFloat(document.getElementById('inputMAbs').value);
+      const A = parseFloat(document.getElementById('inputExtA').value);
+
+      const calcModEl = document.getElementById('calcModulus');
+      const calcDistEl = document.getElementById('calcDistance');
+      const outModSmallEl = document.getElementById('outModulusSmall');
+      const outDistEl = document.getElementById('outDistance');
+      const outDistUnitEl = document.getElementById('outDistanceUnit');
+
+      if (isNaN(m) || isNaN(M) || isNaN(A)) {
+        calcModEl.textContent = '입력 대기';
+        calcModEl.className = 'text-xs font-mono font-bold text-slate-400';
+        calcDistEl.textContent = '입력 대기';
+        calcDistEl.className = 'text-sm font-mono font-bold text-emerald-300/70';
+
+        outModSmallEl.textContent = '직접 입력 산출';
+        outDistEl.textContent = '-';
+        outDistEl.className = 'text-lg sm:text-xl font-mono font-bold text-slate-300';
+        outDistUnitEl.textContent = 'Mpc';
+        return;
+      }
+
+      const mu0 = m - M - A;
+      const dPc = Math.pow(10, (mu0 + 5) / 5);
+      const dMpc = dPc / 1e6;
+
+      calcModEl.textContent = mu0.toFixed(2);
+      calcModEl.className = 'text-xs font-mono font-bold text-slate-200';
+
+      const formattedDist = dMpc >= 0.1
+        ? dMpc.toFixed(2) + ' Mpc'
+        : (dPc / 1e3).toFixed(2) + ' kpc';
+
+      calcDistEl.textContent = formattedDist;
+      calcDistEl.className = 'text-sm font-mono font-bold text-emerald-300';
+
+      // 상단 산출 거리 요약 카드에도 사용자가 직접 입력하여 계산한 결과를 동기화 표시
+      outModSmallEl.textContent = `μ₀=${mu0.toFixed(2)}`;
+      outDistEl.className = 'text-lg sm:text-xl font-mono font-bold text-white';
+      if (dMpc >= 0.1) {
+        outDistEl.textContent = dMpc >= 1 ? dMpc.toFixed(1) : dMpc.toFixed(3);
+        outDistUnitEl.textContent = 'Mpc';
+      } else {
+        outDistEl.textContent = (dPc / 1e3).toFixed(2);
+        outDistUnitEl.textContent = 'kpc';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 광도 곡선 캔버스 그리기 (좌측 Y축: 겉보기 등급, 우측 Y축: 상대 광도 L/L_max)
+    // -------------------------------------------------------------------------
+    function drawLightCurve(phys) {
+      const canvas = document.getElementById('canvasLightCurve');
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 우측 Y축(상대 광도) 표시를 위해 right 여백 확보
+      const pad = { top: 14, right: 54, bottom: 26, left: 46 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const sn = phys.sn;
+      const trueModulus = 5 * Math.log10(sn.trueDistanceMpc * 1e6) - 5;
+
+      // 등급 범위 자동 산정 (위쪽이 밝음 = 작은 등급, 아래쪽이 어두움 = 큰 등급)
+      const peakAppMagObs = sn.peakAbsMag[state.filter] + trueModulus + phys.extMag;
+      const minMag = Math.floor(sn.peakAbsMag[state.filter] + trueModulus - 0.6);
+      const maxMag = Math.ceil(peakAppMagObs + 4.0);
+
+      const xToPx = (day) => pad.left + ((day - 1) / 79) * plotW;
+      const magToPy = (mag) => pad.top + ((mag - minMag) / (maxMag - minMag)) * plotH;
+
+      // 배경 격자 및 좌측 Y축 (겉보기 등급 m)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+
+      const magStep = (maxMag - minMag) > 8 ? 2 : 1;
+      for (let m = minMag; m <= maxMag; m += magStep) {
+        const y = magToPy(m);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(m.toFixed(1), pad.left - 6, y);
+      }
+
+      // 우측 Y축 눈금 (상대 광도 L / L_max: 관측 극대 광도 대비 비율)
+      // 포그슨 방정식: L / L_max = 10^(-0.4 * (m - peakAppMagObs))
+      const lumTicks = [1.0, 0.5, 0.25, 0.1, 0.05];
+      ctx.fillStyle = '#34d399';
+      ctx.font = '10px Inter, sans-serif';
+      lumTicks.forEach(ratio => {
+        const magAtRatio = peakAppMagObs - 2.5 * Math.log10(ratio);
+        if (magAtRatio >= minMag && magAtRatio <= maxMag) {
+          const y = magToPy(magAtRatio);
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(w - pad.right, y);
+          ctx.lineTo(w - pad.right + 4, y);
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const label = ratio === 1.0 ? '1.00' : ratio.toFixed(2);
+          ctx.fillText(label, w - pad.right + 6, y);
+        }
+      });
+
+      // 우측 Y축 수직 경계선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(w - pad.right, pad.top);
+      ctx.lineTo(w - pad.right, h - pad.bottom);
+      ctx.stroke();
+
+      // X축 격자 및 눈금
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.fillStyle = '#94a3b8';
+      const dayTicks = [1, 10, 18, 30, 45, 60, 80];
+      dayTicks.forEach(d => {
+        const x = xToPx(d);
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, h - pad.bottom);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(d + '일', x, h - pad.bottom + 5);
+      });
+
+      // 좌측 Y축 라벨 (겉보기 등급)
+      ctx.save();
+      ctx.translate(12, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      ctx.fillText('겉보기 등급 (m)', 0, 0);
+      ctx.restore();
+
+      // 우측 Y축 라벨 (상대 광도)
+      ctx.save();
+      ctx.translate(w - 10, pad.top + plotH / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      ctx.fillText('상대 광도 (L/Lmax)', 0, 0);
+      ctx.restore();
+
+      // 1) 소광 보정 곡선 (A = 0, 점선)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let d = 1; d <= 80; d++) {
+        const dm = getDeltaMagFromPeak(d, state.snKey, state.filter);
+        const mUnext = sn.peakAbsMag[state.filter] + dm + trueModulus;
+        const x = xToPx(d);
+        const y = magToPy(mUnext);
+        if (d === 1) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) 관측 겉보기 등급 곡선 (실선)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let d = 1; d <= 80; d++) {
+        const dm = getDeltaMagFromPeak(d, state.snKey, state.filter);
+        const mObs = sn.peakAbsMag[state.filter] + dm + trueModulus + phys.extMag;
+        const x = xToPx(d);
+        const y = magToPy(mObs);
+        if (d === 1) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 2-1) 실제 천문 관측 측광 데이터 포인트 마커 표시 (다이아몬드 마커)
+      sn.obsCurve.forEach(([obsDay]) => {
+        const dm = getDeltaMagFromPeak(obsDay, state.snKey, state.filter);
+        const mObsPoint = sn.peakAbsMag[state.filter] + dm + trueModulus + phys.extMag;
+        const px = xToPx(obsDay);
+        const py = magToPy(mObsPoint);
+        if (py >= pad.top && py <= h - pad.bottom) {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+          ctx.strokeRect(-2.6, -2.6, 5.2, 5.2);
+          ctx.restore();
+        }
+      });
+
+      // 3) 현재 관측 시점 수직 보조선 및 붉은 점
+      const curX = xToPx(state.day);
+      const curY = magToPy(phys.appMag);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(curX, pad.top);
+      ctx.lineTo(curX, h - pad.bottom);
+      ctx.stroke();
+      ctx.restore();
+
+      // 붉은 점 글로우 및 포인트
+      ctx.beginPath();
+      ctx.arc(curX, curY, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.28)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(curX, curY, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 붉은 점 옆 수치 라벨 (겉보기 등급 및 상대 광도 동시 표기)
+      const relLum = Math.pow(10, -0.4 * (phys.appMag - peakAppMagObs));
+      const labelText = `m=${phys.appMag.toFixed(2)} (${(relLum * 100).toFixed(0)}%)`;
+      ctx.font = 'bold 10.5px Inter, sans-serif';
+      const labelX = curX > w - 135 ? curX - 10 : curX + 10;
+      ctx.textAlign = curX > w - 135 ? 'right' : 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#fda4af';
+      ctx.fillText(labelText, labelX, curY - 6);
+    }
+
+    // -------------------------------------------------------------------------
+    // 플랑크 곡선 캔버스 그리기
+    // -------------------------------------------------------------------------
+    function drawPlanckCurve(phys) {
+      const canvas = document.getElementById('canvasPlanck');
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { top: 14, right: 18, bottom: 26, left: 46 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const minNm = 100;
+      const maxNm = 1200;
+      const nmToPx = (nm) => pad.left + ((nm - minNm) / (maxNm - minNm)) * plotW;
+
+      // 플랑크 복사 법칙 상대 세기 계산 B(lambda, T)
+      const h_c_k = 1.43877688e7; // hc/k in nm*K
+      function planckRaw(nm, T) {
+        const x = h_c_k / (nm * T);
+        if (x > 100) return 0;
+        return 1.0 / (Math.pow(nm, 5) * (Math.exp(x) - 1));
+      }
+
+      const peakNm = phys.lambdaMaxNm;
+      const normPeak = planckRaw(Math.max(minNm, Math.min(maxNm, peakNm)), state.temp) || planckRaw(peakNm, state.temp);
+
+      // U, B, V 필터 투과 대역 음영 표시
+      Object.entries(FILTER_INFO).forEach(([key, info]) => {
+        const x1 = nmToPx(info.centerNm - info.widthNm / 2);
+        const x2 = nmToPx(info.centerNm + info.widthNm / 2);
+        const isSelected = state.filter === key;
+
+        ctx.fillStyle = isSelected
+          ? (key === 'U' ? 'rgba(167, 139, 250, 0.24)' : key === 'B' ? 'rgba(96, 165, 250, 0.24)' : 'rgba(52, 211, 153, 0.24)')
+          : 'rgba(148, 163, 184, 0.07)';
+        ctx.fillRect(x1, pad.top, x2 - x1, plotH);
+
+        if (isSelected) {
+          ctx.strokeStyle = info.color;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(x1, pad.top, x2 - x1, plotH);
+        }
+
+        ctx.fillStyle = isSelected ? info.color : '#64748b';
+        ctx.font = isSelected ? 'bold 10px Inter, sans-serif' : '10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(key, (x1 + x2) / 2, pad.top + 3);
+      });
+
+      // 격자 및 X축 눈금
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px Inter, sans-serif';
+
+      const nmTicks = [100, 242, 365, 445, 551, 750, 1000, 1200];
+      nmTicks.forEach(nm => {
+        const x = nmToPx(nm);
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top);
+        ctx.lineTo(x, h - pad.bottom);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(nm + 'nm', x, h - pad.bottom + 5);
+      });
+
+      // Y축 눈금 (상대 복사 세기)
+      [0, 0.5, 1.0].forEach(val => {
+        const y = pad.top + (1 - val) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val.toFixed(1), pad.left - 6, y);
+      });
+
+      // Y축 라벨
+      ctx.save();
+      ctx.translate(12, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      ctx.fillText('상대 복사 세기', 0, 0);
+      ctx.restore();
+
+      // 플랑크 곡선 그리기
+      const grad = ctx.createLinearGradient(pad.left, 0, w - pad.right, 0);
+      grad.addColorStop(0.0, '#c084fc');
+      grad.addColorStop(0.28, '#60a5fa');
+      grad.addColorStop(0.45, '#34d399');
+      grad.addColorStop(0.65, '#fbbf24');
+      grad.addColorStop(1.0, '#f87171');
+
+      // 플랑크 곡선 아래 적분 면적(∫ B_λ(T) dλ) 음영 채우기
+      const areaGrad = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
+      areaGrad.addColorStop(0.0, 'rgba(99, 102, 241, 0.34)');
+      areaGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.14)');
+      areaGrad.addColorStop(1.0, 'rgba(15, 23, 42, 0.02)');
+
+      ctx.beginPath();
+      const steps = 220;
+      const baseLineY = h - pad.bottom;
+      ctx.moveTo(nmToPx(minNm), baseLineY);
+      for (let i = 0; i <= steps; i++) {
+        const nm = minNm + (i / steps) * (maxNm - minNm);
+        const rel = Math.min(1.0, planckRaw(nm, state.temp) / normPeak);
+        const x = nmToPx(nm);
+        const y = pad.top + (1 - rel) * plotH;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(nmToPx(maxNm), baseLineY);
+      ctx.closePath();
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+
+      // 플랑크 곡선 외곽선 그리기
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const nm = minNm + (i / steps) * (maxNm - minNm);
+        const rel = Math.min(1.0, planckRaw(nm, state.temp) / normPeak);
+        const x = nmToPx(nm);
+        const y = pad.top + (1 - rel) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 곡선 아래 적분 기호 라벨 표시
+      ctx.fillStyle = 'rgba(199, 210, 254, 0.85)';
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('∫ Bλ(T) dλ  →  L  →  M', w - pad.right - 8, baseLineY - 6);
+    }
+
+    // =========================================================================
+    // 3. 탐구 문제 데이터 및 인터랙티브 로직
+    // =========================================================================
+    const QUIZ_QUESTIONS = [
+      {
+        number: 1,
+        stage: '기본',
+        prompt: '초신성 유형을 Ia형, 구체적으로는 SN 2011fe이고, 최대 절대 등급 -19.30 (폭발 후 18일 시점)이고 성간 소광량은(Av) 0.50 등급이며 최대 겉보기 등급 (mv)이 약 10.23등급일 때 파장 영역은 V 필터, 관측 시점은 최대 광도 시점인 18일, 성간 소광 계수(Av)는 0.5로 맞추었을 때, 시뮬레이션 화면에 자동으로 산출되는 이 초신성까지의 거리(d)는 얼마일까?',
+        choices: [
+          '1. 2.1Mpc',
+          '2. 3.2Mpc',
+          '3. 4.2Mpc',
+          '4. 6.4Mpc'
+        ],
+        correctIndex: 3,
+        correctLabel: '4. 6.4Mpc',
+        explanation: '거리 지수가 $m - M$이 $10.3 - (-19.3)$이고 성광 소광량이 $A_V = 0.50$등급이므로 소광 보정 거리 지수 $\\mu_0 = 29.03$이 되어 거리 $d \\approx 6.4\\,\\text{Mpc}$로 산출됩니다.'
+      },
+      {
+        number: 2,
+        stage: '변화',
+        prompt: 'Ia형 (SN 2011fe) 초신성, V 필터, 관측 시점 18일 상태에서 성간 소광량을 0.5 등급에서 2.5등급으로 증가시켰을 때, 시뮬레이션에서 나타나는 물리량의 변화로 옳은 것은?',
+        choices: [
+          '1. 현재 겉보기 등급 값이 2.00 등급만큼 커진다.',
+          '2. 절대 등급 값이 2.00등급만큼 작아진다.',
+          '3. 현재 광도가 증가하여 광도 곡선의 붉은 점이 위로 이동한다.',
+          '4. 초신성의 표면 온도가 낮아져 플랑크 곡선의 최대 파장이 길어진다.'
+        ],
+        correctIndex: 0,
+        correctLabel: '1',
+        explanation: '성간 소광량이 증가하면 지구로 오는 빛이 성간 물질에 의해 더 많이 흡수, 산란되므로 관측되는 겉보기 등급이 그만큼 커져. V 필터의 소광 계수 적용률은 100%이니까 $A_V$가 2.0등급 증가하면 $m_V$도 정확히 2.00 등급 증가해. 한편 초신성 자체의 고유한 밝기인 절대 등급, 광도, 온도는 소광의 영향을 받지 않으므로 변하지 않아.'
+      },
+      {
+        number: 3,
+        stage: '적용',
+        prompt: "초신성의 폭발 직후 고온 상태를 연구하기 위해 파장 영역을 U 필터로 플랑크 분광 곡선을 분석하였다. 이때 시뮬레이션 하단의 플랑크 곡선에서 최대 복사 세기를 나타내는 파장($\\lambda_{\\max}$)이 약 242 nm로 관측되었으며, 성간 소광 보정 후 U 필터의 겉보기 등급 $m_V = 14.00$, 절대 등급 $M_V = -17.00$등급이고, 성간 소광량 $A = 0.00$등급을 얻었다. 이 초신성의 표면 온도와 '거리 지수 관계식 직접 대입 계산'을 통해 구한 거리를 바르게 짝지은 것은?",
+        choices: [
+          '1. 표면 온도: 8,000 K / 거리: 10Mpc',
+          '2. 표면 온도: 12,000 K / 거리: 16 Mpc',
+          '3. 표면 온도: 15,000 K / 거리: 16 Mpc',
+          '4. 표면 온도: 12,000 K / 거리: 25. Mpc'
+        ],
+        correctIndex: 1,
+        correctLabel: '2.',
+        explanation: "빈의 변위 법칙($\\lambda_{\\max} T \\approx 2.898 \\times 10^6\\,\\text{nm}\\cdot\\text{K}$)에 따라 표면 온도가 $12,000\\,\\text{K}$일 때 플랑크 곡선의 정점이 약 $242\\,\\text{nm}$(자외선 영역)에 위치하게 됩니다.\n거리 지수 직접 대입 계산: 시뮬레이션의 '거리 지수 관계식 직접 대입 계산' 칸에 등급, 소광량을 각각 입력하면 거리 지수가 $31.00$이 됩니다. 이를 거리 공식에 적용하면 초신성까지의 거리는 약 $15.85\\,\\text{Mpc}$($\\approx 16\\,\\text{Mpc}$)로 계산된다."
+      }
+    ];
+
+    const quizState = {
+      currentIndex: 0,
+      selectedChoices: [null, null, null],
+      checked: [false, false, false],
+      showSummary: false
+    };
+
+    function renderQuiz() {
+      const stepBadge = document.getElementById('quizStepBadge');
+      const quizBody = document.getElementById('quizBody');
+      const quizFooter = document.getElementById('quizFooter');
+      const btnPrevQ = document.getElementById('btnPrevQ');
+      const btnNextQ = document.getElementById('btnNextQ');
+      const btnCheckAnswer = document.getElementById('btnCheckAnswer');
+
+      if (quizState.showSummary) {
+        stepBadge.textContent = '결과 요약';
+        let correctCount = 0;
+        QUIZ_QUESTIONS.forEach((q, idx) => {
+          if (quizState.selectedChoices[idx] === q.correctIndex) correctCount++;
+        });
+
+        quizBody.innerHTML = `
+          <div class="flex flex-col items-center text-center py-3 space-y-3">
+            <div class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 font-bold text-lg">
+              ${correctCount} / ${QUIZ_QUESTIONS.length}
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-white mb-1">탐구 문제 풀이 완료!</h4>
+              <p class="text-xs text-slate-300">
+                총 <strong class="text-amber-300">${QUIZ_QUESTIONS.length}문제</strong> 중 <strong class="text-emerald-400">${correctCount}문제</strong>를 맞혔습니다.
+              </p>
+            </div>
+            <div class="w-full space-y-1.5 text-left bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+              ${QUIZ_QUESTIONS.map((q, idx) => {
+                const isOk = quizState.selectedChoices[idx] === q.correctIndex;
+                return `
+                  <div class="flex items-center justify-between text-[11px] py-1 border-b last:border-none border-slate-800/80">
+                    <span class="text-slate-300">문제 ${q.number} (${q.stage})</span>
+                    <span class="font-bold ${isOk ? 'text-emerald-400' : 'text-rose-400'}">
+                      ${isOk ? '정답 (O)' : '오답 (X)'}
+                    </span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <button id="btnRetryQuiz" type="button"
+              class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow transition">
+              다시 풀기
+            </button>
+          </div>
+        `;
+
+        quizFooter.classList.add('hidden');
+        const btnRetry = document.getElementById('btnRetryQuiz');
+        if (btnRetry) {
+          btnRetry.addEventListener('click', () => {
+            quizState.currentIndex = 0;
+            quizState.selectedChoices = [null, null, null];
+            quizState.checked = [false, false, false];
+            quizState.showSummary = false;
+            renderQuiz();
+          });
+        }
+        return;
+      }
+
+      quizFooter.classList.remove('hidden');
+      const idx = quizState.currentIndex;
+      const q = QUIZ_QUESTIONS[idx];
+      const selected = quizState.selectedChoices[idx];
+      const isChecked = quizState.checked[idx];
+      const isCorrect = selected === q.correctIndex;
+
+      stepBadge.textContent = `문제 ${q.number} · ${q.stage}`;
+
+      const choicesHtml = q.choices.map((choiceText, cIdx) => {
+        const isSel = selected === cIdx;
+        let btnStyle = 'border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200';
+        if (isChecked) {
+          if (cIdx === q.correctIndex) {
+            btnStyle = 'border-emerald-400 bg-emerald-500/20 text-emerald-200 font-semibold';
+          } else if (isSel && cIdx !== q.correctIndex) {
+            btnStyle = 'border-rose-400 bg-rose-500/20 text-rose-200';
+          }
+        } else if (isSel) {
+          btnStyle = 'border-sky-400 bg-sky-500/25 text-sky-100 font-semibold';
+        }
+
+        return `
+          <button type="button" data-choice="${cIdx}"
+            class="quiz-choice-btn w-full text-left px-3 py-2 rounded-xl border ${btnStyle} text-xs transition flex items-start gap-2">
+            <span class="mt-0.5 w-3.5 h-3.5 rounded-full border ${isSel ? 'border-sky-300 bg-sky-400' : 'border-slate-500'} shrink-0 inline-block"></span>
+            <span>${choiceText}</span>
+          </button>
+        `;
+      }).join('');
+
+      let feedbackHtml = '';
+      if (isChecked) {
+        feedbackHtml = `
+          <div class="mt-3 p-2.5 rounded-xl border ${isCorrect ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/50 border-rose-500/40 text-rose-200'} space-y-1.5">
+            <div class="font-bold text-xs flex items-center justify-between">
+              <span>${isCorrect ? '정답입니다!' : '오답입니다. 다시 확인해 보세요.'}</span>
+              <span class="text-[11px] font-mono">정답: ${q.correctLabel}</span>
+            </div>
+            <p class="text-[11.5px] text-slate-200 whitespace-pre-line leading-relaxed border-t border-slate-700/60 pt-1.5">
+              <strong>[해설]</strong> ${q.explanation}
+            </p>
+          </div>
+        `;
+      } else if (quizState.warnSelect) {
+        feedbackHtml = `
+          <div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px]">
+            보기를 먼저 선택한 뒤 [정답 확인]을 눌러 주세요.
+          </div>
+        `;
+      }
+
+      quizBody.innerHTML = `
+        <div class="space-y-2.5">
+          <p class="text-xs font-medium text-slate-100 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            ${q.prompt}
+          </p>
+          <div class="space-y-1.5">
+            ${choicesHtml}
+          </div>
+          ${feedbackHtml}
+        </div>
+      `;
+
+      // 보기 선택 이벤트 연결
+      quizBody.querySelectorAll('.quiz-choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (quizState.checked[idx]) return; // 정답 확인 후에는 변경 잠금
+          quizState.selectedChoices[idx] = parseInt(btn.getAttribute('data-choice'), 10);
+          quizState.warnSelect = false;
+          renderQuiz();
+        });
+      });
+
+      btnPrevQ.disabled = idx === 0;
+      btnNextQ.textContent = idx === QUIZ_QUESTIONS.length - 1 ? '결과 보기' : '다음';
+      btnCheckAnswer.disabled = isChecked;
+      btnCheckAnswer.classList.toggle('opacity-50', isChecked);
+
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([quizBody]).catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // 4. 탐구 문제 창 드래그 이동 기능
+    // =========================================================================
+    function initDraggableQuiz() {
+      const modal = document.getElementById('quizModal');
+      const header = document.getElementById('quizDragHeader');
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origLeft = 0;
+      let origTop = 0;
+
+      header.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        const rect = modal.getBoundingClientRect();
+        modal.style.bottom = 'auto';
+        modal.style.right = 'auto';
+        modal.style.left = rect.left + 'px';
+        modal.style.top = rect.top + 'px';
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const maxLeft = window.innerWidth - modal.offsetWidth - 8;
+        const maxTop = window.innerHeight - modal.offsetHeight - 8;
+        const nextLeft = Math.max(8, Math.min(maxLeft, origLeft + dx));
+        const nextTop = Math.max(8, Math.min(maxTop, origTop + dy));
+        modal.style.left = nextLeft + 'px';
+        modal.style.top = nextTop + 'px';
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      // 터치 드래그 지원
+      header.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        const touch = e.touches[0];
+        isDragging = true;
+        const rect = modal.getBoundingClientRect();
+        modal.style.bottom = 'auto';
+        modal.style.right = 'auto';
+        modal.style.left = rect.left + 'px';
+        modal.style.top = rect.top + 'px';
+        startX = touch.clientX;
+        startY = touch.clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
+        const maxLeft = window.innerWidth - modal.offsetWidth - 8;
+        const maxTop = window.innerHeight - modal.offsetHeight - 8;
+        modal.style.left = Math.max(8, Math.min(maxLeft, origLeft + dx)) + 'px';
+        modal.style.top = Math.max(8, Math.min(maxTop, origTop + dy)) + 'px';
+      }, { passive: true });
+
+      window.addEventListener('touchend', () => {
+        isDragging = false;
+      });
+    }
+
+    // =========================================================================
+    // 5. 이벤트 리스너 초기화
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // 초신성 유형 변경
+      document.getElementById('selectSN').addEventListener('change', (e) => {
+        state.snKey = e.target.value;
+        const sn = SUPERNOVA_DATA[state.snKey];
+        state.day = sn.peakDay;
+        document.getElementById('sliderDay').value = state.day;
+        updateAll();
+      });
+
+      // U, B, V 필터 버튼
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            const active = b.getAttribute('data-filter') === state.filter;
+            b.className = active
+              ? 'filter-btn py-1 rounded-lg text-xs font-semibold border border-sky-400 bg-sky-500/25 text-sky-200 transition'
+              : 'filter-btn py-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+          });
+          updateAll();
+        });
+      });
+
+      // 관측 시점 슬라이더
+      document.getElementById('sliderDay').addEventListener('input', (e) => {
+        state.day = parseInt(e.target.value, 10);
+        updateAll();
+      });
+
+      // 성간 소광량 Av 슬라이더
+      document.getElementById('sliderAv').addEventListener('input', (e) => {
+        state.av = parseFloat(e.target.value);
+        updateAll();
+      });
+
+      // 표면 온도 T 슬라이더
+      document.getElementById('sliderTemp').addEventListener('input', (e) => {
+        state.temp = parseInt(e.target.value, 10);
+        state.autoTemp = false;
+        document.getElementById('chkAutoTemp').checked = false;
+        updateAll();
+      });
+
+      // 시점 연동 체크박스
+      document.getElementById('chkAutoTemp').addEventListener('change', (e) => {
+        state.autoTemp = e.target.checked;
+        updateAll();
+      });
+
+      // 기본값 복원 버튼
+      document.getElementById('btnResetSim').addEventListener('click', () => {
+        state.snKey = 'sn2011fe';
+        state.filter = 'V';
+        state.day = 18;
+        state.av = 0.50;
+        state.temp = 10000;
+        state.autoTemp = true;
+
+        document.getElementById('selectSN').value = 'sn2011fe';
+        document.getElementById('sliderDay').value = 18;
+        document.getElementById('sliderAv').value = 0.50;
+        document.getElementById('sliderTemp').value = 10000;
+        document.getElementById('chkAutoTemp').checked = true;
+
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const active = b.getAttribute('data-filter') === 'V';
+          b.className = active
+            ? 'filter-btn py-1 rounded-lg text-xs font-semibold border border-sky-400 bg-sky-500/25 text-sky-200 transition'
+            : 'filter-btn py-1 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+
+        updateAll();
+      });
+
+      // 거리 지수 직접 대입 계산기 입력 이벤트
+      ['inputMApp', 'inputMAbs', 'inputExtA'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateDirectCalculator);
+      });
+
+      // 거리 지수 계산기 입력 초기화 버튼
+      document.getElementById('btnClearCalc').addEventListener('click', () => {
+        document.getElementById('inputMApp').value = '';
+        document.getElementById('inputMAbs').value = '';
+        document.getElementById('inputExtA').value = '';
+        updateDirectCalculator();
+      });
+
+      // 탐구 문제 창 열기/닫기 및 문제 이동
+      const quizModal = document.getElementById('quizModal');
+      document.getElementById('btnOpenQuiz').addEventListener('click', () => {
+        quizModal.classList.remove('hidden');
+        renderQuiz();
+      });
+      document.getElementById('btnCloseQuiz').addEventListener('click', () => {
+        quizModal.classList.add('hidden');
+      });
+
+      document.getElementById('btnPrevQ').addEventListener('click', () => {
+        if (quizState.currentIndex > 0) {
+          quizState.currentIndex--;
+          quizState.warnSelect = false;
+          renderQuiz();
+        }
+      });
+
+      document.getElementById('btnNextQ').addEventListener('click', () => {
+        if (quizState.currentIndex < QUIZ_QUESTIONS.length - 1) {
+          quizState.currentIndex++;
+          quizState.warnSelect = false;
+          renderQuiz();
+        } else {
+          quizState.showSummary = true;
+          renderQuiz();
+        }
+      });
+
+      document.getElementById('btnCheckAnswer').addEventListener('click', () => {
+        const idx = quizState.currentIndex;
+        if (quizState.selectedChoices[idx] === null) {
+          quizState.warnSelect = true;
+          renderQuiz();
+          return;
+        }
+        quizState.checked[idx] = true;
+        quizState.warnSelect = false;
+        renderQuiz();
+      });
+
+      initDraggableQuiz();
+
+      // 설명 모달 열기/닫기
+      const helpModal = document.getElementById('helpModal');
+      document.getElementById('btnOpenHelp').addEventListener('click', () => {
+        helpModal.classList.remove('hidden');
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          window.MathJax.typesetPromise([helpModal]).catch(() => {});
+        }
+      });
+      document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.add('hidden'));
+      document.getElementById('btnCloseHelpBottom').addEventListener('click', () => helpModal.classList.add('hidden'));
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) helpModal.classList.add('hidden');
+      });
+
+      // 전체화면 토글
+      document.getElementById('btnFullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        const isFs = !!document.fullscreenElement;
+        document.getElementById('textFullscreen').textContent = isFs ? '화면복원' : '전체화면';
+        setTimeout(updateAll, 100);
+      });
+
+      // 창 크기 변경 시 캔버스 반응형 리렌더링
+      window.addEventListener('resize', () => {
+        updateAll();
+      });
+
+      // 초기 렌더링 실행
+      updateAll();
+      updateDirectCalculator();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>케플러 제1·2법칙&만류인력 궤도 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #030712;
+            color: #f3f4f6;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            user-select: none;
+        }
+
+        /* 1280x720 Fixed Viewport Wrapper */
+        #viewport-wrapper {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #020617;
+        }
+
+        #app-viewport {
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            background-color: #0b0f19;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            transform-origin: center center;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="viewport-wrapper">
+    <div id="app-viewport">
+        <!-- Top Header Navigation -->
+        <header class="h-12 bg-slate-900/90 border-b border-slate-800 px-4 flex items-center justify-between z-10 shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-3 h-3 rounded-full bg-blue-500 animate-pulse"></div>
+                <h1 class="font-bold text-base tracking-wide text-slate-100">케플러 제1·2법칙&만류인력 궤도 시뮬레이션 <span class="text-xs font-normal text-slate-400">| 행성우주과학</span></h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="mode-badge" class="text-xs px-2.5 py-1 rounded-full bg-blue-950 text-blue-400 border border-blue-800/50 font-medium">케플러 모드</span>
+                <button id="btn-quiz" class="text-xs px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium transition shadow">탐구 문제</button>
+                <button id="btn-info" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition border border-slate-700">설명</button>
+                <button id="btn-reset" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition border border-slate-700">초기화</button>
+                <button id="btn-fullscreen" class="text-xs px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium transition shadow">전체화면</button>
+            </div>
+        </header>
+
+        <!-- Main Workspace Layout -->
+        <div class="flex-1 flex overflow-hidden">
+            
+            <!-- Left Control Panel -->
+            <aside class="w-80 bg-slate-900/60 border-r border-slate-800/80 p-3.5 flex flex-col gap-3 overflow-y-auto shrink-0 z-10">
+                
+                <!-- Preset Options -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5">
+                    <div class="text-xs font-semibold text-slate-400 mb-2">시뮬레이션 프리셋</div>
+                    <div class="grid grid-cols-3 gap-1.5 text-xs">
+                        <button id="preset-solar" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 transition text-center">기본 태양계</button>
+                        <button id="preset-halley" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 transition text-center">타원 혜성</button>
+                        <button id="preset-binary" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 transition text-center">중력 섭동</button>
+                    </div>
+                </div>
+
+                <!-- Simulation Mode Selection -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5">
+                    <div class="text-xs font-semibold text-slate-400 mb-2">시뮬레이션 모드</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs">
+                        <button id="mode-kepler" class="py-1.5 rounded font-medium text-center bg-blue-600 text-white shadow">케플러 모드</button>
+                        <button id="mode-nbody" class="py-1.5 rounded font-medium text-center text-slate-400 hover:text-slate-200">중력 상호작용</button>
+                    </div>
+                </div>
+
+                <!-- Planet Control Box -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-300">행성 선택 & 조작</span>
+                        <select id="planet-select" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 outline-none focus:border-blue-500">
+                            <option value="Mercury">수성 (Mercury)</option>
+                            <option value="Venus">금성 (Venus)</option>
+                            <option value="Earth" selected>지구 (Earth)</option>
+                            <option value="Mars">화성 (Mars)</option>
+                            <option value="Jupiter">목성 (Jupiter)</option>
+                        </select>
+                    </div>
+
+                    <!-- Slider: Semi-major Axis (a) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">장반경 (a)</span>
+                            <span id="val-a" class="text-blue-400 font-mono">1.00 AU</span>
+                        </div>
+                        <input type="range" id="slider-a" min="0.3" max="6.0" step="0.05" value="1.0" class="w-full accent-blue-500 bg-slate-800 h-1.5 rounded cursor-pointer">
+                    </div>
+
+                    <!-- Slider: Eccentricity (e) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">이심률 (e)</span>
+                            <span id="val-e" class="text-blue-400 font-mono">0.017</span>
+                        </div>
+                        <input type="range" id="slider-e" min="0.0" max="0.85" step="0.005" value="0.017" class="w-full accent-blue-500 bg-slate-800 h-1.5 rounded cursor-pointer">
+                    </div>
+
+                    <!-- Slider: Mass (m) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400">질량 (상대값)</span>
+                            <span id="val-m" class="text-blue-400 font-mono">1.00 M⊕</span>
+                        </div>
+                        <input type="range" id="slider-m" min="0.1" max="5000.0" step="1.0" value="1.0" class="w-full accent-blue-500 bg-slate-800 h-1.5 rounded cursor-pointer">
+                    </div>
+
+                    <!-- N-Body Gravity Observation Tip Box -->
+                    <div id="nbody-tip-box" class="hidden bg-indigo-950/70 border border-indigo-700/60 rounded-lg p-2 text-[11px] leading-relaxed text-indigo-200">
+                        <div class="font-semibold text-indigo-300 mb-0.5">💡 중력 상호작용 확실히 확인하는 법</div>
+                        <div>• <strong>목성</strong>을 선택해 질량을 <strong>1,000~5,000 M⊕</strong>로 키우고 장반경을 <strong>2.0 AU</strong> 근처로 줄여 보세요.</div>
+                        <div>• 또는 위쪽 프리셋의 <strong>[중력 섭동]</strong> 버튼을 누르면 다른 행성 궤도가 흔들리는 모습을 바로 볼 수 있습니다.</div>
+                    </div>
+                </div>
+
+                <!-- Simulation Visual Options -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400">시각 옵션</span>
+                        <button id="btn-clear-sectors" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">면적 구간 초기화</button>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="check-area" checked class="accent-blue-500 rounded">
+                        케플러 제2법칙 (다중 구간 면적 비교)
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="check-vectors" class="accent-blue-500 rounded">
+                        속도·가속도 벡터 표시
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="check-camfollow" class="accent-blue-500 rounded">
+                        선택 행성 카메라 추적
+                    </label>
+                </div>
+
+                <!-- Execution Control Buttons -->
+                <div class="flex gap-2">
+                    <button id="btn-play" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded-lg text-xs transition flex items-center justify-center gap-1 shadow">
+                        <span id="play-icon">⏸</span> <span id="play-text">정지</span>
+                    </button>
+                    <button id="btn-speed" class="px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-lg text-xs transition border border-slate-700">
+                        속도: 1x
+                    </button>
+                </div>
+
+                <!-- LaTeX Formulas View -->
+                <div class="mt-auto bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 text-slate-300">
+                    <div class="text-xs font-semibold text-slate-400 mb-1">핵심 수식</div>
+                    <div class="text-[11px] leading-relaxed flex flex-col gap-1 text-slate-300">
+                        <div id="math-kepler1" class="text-center py-0.5"></div>
+                        <div id="math-gravity" class="text-center py-0.5"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Interactive Simulation Canvas -->
+            <main class="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
+                <canvas id="simCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+                <!-- Canvas Top Left Overlay Controls -->
+                <div class="absolute top-3 left-3 bg-slate-900/80 border border-slate-800 rounded-lg p-2 text-[11px] text-slate-400 backdrop-blur pointer-events-none flex flex-wrap gap-x-3 gap-y-1">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> 태양</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 현재 궤도</span>
+                    <span class="flex items-center gap-1"><span class="w-3 border-t border-dashed border-slate-400"></span> 변경 전 궤도</span>
+                    <span id="legend-vectors" class="hidden flex items-center gap-2">
+                        <span class="text-emerald-400 font-semibold">→ 속도(v)</span>
+                        <span class="text-rose-400 font-semibold">→ 가속도(a)</span>
+                    </span>
+                    <span>드래그: 이동 | 휠: 확대/축소</span>
+                </div>
+            </main>
+
+            <!-- Right Real-time Physics Dashboard -->
+            <aside class="w-80 bg-slate-900/60 border-l border-slate-800/80 p-3.5 flex flex-col gap-2.5 overflow-y-auto shrink-0 z-10">
+                
+                <!-- Real-time Metrics Dashboard -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 flex flex-col gap-2.5">
+                    <div class="text-xs font-semibold text-slate-300 border-b border-slate-800 pb-1.5 flex justify-between items-center">
+                        <span>실시간 물리 측정값</span>
+                        <span id="target-planet-label" class="text-blue-400 text-[11px]">지구</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">공전 속도</div>
+                            <div id="metric-speed" class="font-mono text-xs text-emerald-400 font-semibold">29.78 km/s</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">공전 주기</div>
+                            <div id="metric-period" class="font-mono text-xs text-cyan-400 font-semibold">1.00 년</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">근일점 거리 (q)</div>
+                            <div id="metric-peri-d" class="font-mono text-xs text-slate-200">0.983 AU</div>
+                            <div id="metric-peri-v" class="font-mono text-[10px] text-slate-400">30.29 km/s</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">원일점 거리 (Q)</div>
+                            <div id="metric-apo-d" class="font-mono text-xs text-slate-200">1.017 AU</div>
+                            <div id="metric-apo-v" class="font-mono text-[10px] text-slate-400">29.29 km/s</div>
+                        </div>
+                    </div>
+
+                    <!-- Before vs After Orbit Comparison Box -->
+                    <div class="bg-slate-900/80 p-2.5 rounded border border-slate-800/90 text-[10px]">
+                        <div class="flex justify-between items-center text-slate-400 mb-1.5">
+                            <span class="font-semibold text-slate-300">궤도 변경 전 ↔ 후 비교</span>
+                            <span id="compare-orbit-params" class="font-mono text-slate-400">기준 궤도</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-center font-mono">
+                            <div class="bg-slate-950/70 rounded py-1.5 px-1">
+                                <div class="text-[9px] text-slate-500">주기 (년)</div>
+                                <div id="cmp-period" class="text-cyan-300">1.00 → 1.00</div>
+                            </div>
+                            <div class="bg-slate-950/70 rounded py-1.5 px-1">
+                                <div class="text-[9px] text-slate-500">근일점 속도</div>
+                                <div id="cmp-periv" class="text-emerald-300">30.3 → 30.3</div>
+                            </div>
+                            <div class="bg-slate-950/70 rounded py-1.5 px-1">
+                                <div class="text-[9px] text-slate-500">원일점 속도</div>
+                                <div id="cmp-apov" class="text-amber-300">29.3 → 29.3</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Area Comparison & Sun Distance -->
+                    <div class="bg-slate-900/80 p-2.5 rounded border border-slate-800 flex flex-col gap-1.5">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-[10px] text-slate-400">단위 시간(Δt) 쓸고 간 면적</div>
+                                <div id="metric-area" class="font-mono text-xs text-amber-400 font-semibold">0.042 AU²</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[10px] text-slate-400">태양과의 거리</div>
+                                <div id="metric-dist-sun" class="font-mono text-xs text-blue-300">1.000 AU</div>
+                            </div>
+                        </div>
+                        <div id="area-compare-list" class="text-[10px] text-slate-300 font-mono border-t border-slate-800/80 pt-1.5 flex flex-wrap gap-1.5">
+                            <span class="text-slate-500">구간 면적 기록 중...</span>
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+        </div>
+
+        <!-- Floating Inquiry Quiz Window -->
+        <div id="quiz-window" class="hidden absolute top-14 left-[332px] w-[360px] bg-slate-900/95 border border-slate-700 rounded-xl shadow-2xl z-30 flex flex-col backdrop-blur-md">
+            <!-- Draggable Header -->
+            <div id="quiz-header" class="bg-slate-800/90 px-3.5 py-2.5 rounded-t-xl border-b border-slate-700 flex items-center justify-between cursor-move select-none">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-indigo-400">탐구 문제</span>
+                    <span id="quiz-step-badge" class="text-[11px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800/60 font-medium">문제 1 · 기본</span>
+                </div>
+                <button id="btn-quiz-close" class="text-slate-400 hover:text-white text-sm font-bold px-1">✕</button>
+            </div>
+
+            <!-- Quiz Body -->
+            <div id="quiz-body" class="p-3.5 text-xs text-slate-200 flex flex-col gap-3 max-h-[540px] overflow-y-auto">
+                <div id="quiz-question" class="leading-relaxed font-medium text-slate-100"></div>
+                <div id="quiz-options" class="flex flex-col gap-1.5"></div>
+                
+                <!-- Check Answer Button -->
+                <div class="flex justify-end">
+                    <button id="btn-quiz-check" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg transition shadow">정답 확인</button>
+                </div>
+
+                <!-- Feedback & Explanation Box (Hidden until checked) -->
+                <div id="quiz-feedback" class="hidden rounded-lg p-3 border text-xs leading-relaxed">
+                    <div id="quiz-result-text" class="font-bold mb-1.5"></div>
+                    <div id="quiz-explanation" class="text-slate-300 whitespace-pre-line"></div>
+                </div>
+            </div>
+
+            <!-- Summary View (Hidden until all 3 solved) -->
+            <div id="quiz-summary" class="hidden p-5 text-center flex flex-col items-center gap-3">
+                <div class="text-sm font-bold text-white">탐구 문제 완료</div>
+                <div id="quiz-score-text" class="text-base font-bold text-indigo-400"></div>
+                <button id="btn-quiz-retry" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow">다시 풀기</button>
+            </div>
+
+            <!-- Navigation Footer -->
+            <div id="quiz-footer" class="px-3.5 py-2.5 bg-slate-950/60 border-t border-slate-800 rounded-b-xl flex items-center justify-between">
+                <button id="btn-quiz-prev" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 rounded text-xs font-medium transition">이전</button>
+                <span id="quiz-progress-text" class="text-[11px] text-slate-400">1 / 3</span>
+                <button id="btn-quiz-next" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-medium transition">다음</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Information Modal Box -->
+<div id="info-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl text-slate-200">
+        <!-- Modal Header -->
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                <span>천문 시뮬레이션 설명</span>
+            </h3>
+            <button id="btn-modal-close" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1 rounded hover:bg-slate-800 transition">닫기 ✕</button>
+        </div>
+
+        <!-- Scrollable Modal Content -->
+        <div id="info-modal-content" class="p-6 overflow-y-auto space-y-5 text-sm leading-relaxed text-slate-200">
+            <!-- 1. 목적 -->
+            <section class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-blue-400 mb-2">목적</h4>
+                <p class="text-slate-200">이 시뮬레이션의 목적은 행성우주과학 단원에서 케플러 법칙과 만류인력을 시각적으로 확인하기 위함이다.</p>
+            </section>
+
+            <!-- 2. 원리와 수식 -->
+            <section class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-blue-400 mb-2">원리와 수식</h4>
+                <div class="space-y-3 text-slate-200">
+                    <div>
+                        <p class="font-medium text-slate-100">1) 케플러 제1·2법칙 및 타원 궤도 관계</p>
+                        <div class="my-2 py-2 px-3 bg-slate-900/90 border border-slate-800 rounded text-center">
+                            <span class="katex-inline" data-tex="r = \frac{a(1-e^2)}{1+e\cos\theta}"></span>
+                        </div>
+                        <ul class="space-y-1 text-slate-300 pl-1">
+                            <li>r: 태양과 행성 사이의 거리(AU 또는 m)</li>
+                            <li>a: 타원의 장반경(AU 또는 m)</li>
+                            <li>e: 궤도 이심률(단위 없음)</li>
+                            <li>θ: 근일점을 기준으로 한 행성의 위치각(라디안)</li>
+                        </ul>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800/80">
+                        <p class="font-medium text-slate-100">2) 뉴턴의 만유인력 법칙과 운동 제2법칙</p>
+                        <div class="my-2 py-2 px-3 bg-slate-900/90 border border-slate-800 rounded flex flex-col gap-1.5 items-center">
+                            <span class="katex-inline" data-tex="F = G\frac{m_1 m_2}{r^2}"></span>
+                            <span class="katex-inline" data-tex="a = \frac{F_{\text{net}}}{m}"></span>
+                        </div>
+                        <ul class="space-y-1 text-slate-300 pl-1">
+                            <li>F: 두 천체 사이의 중력(N)</li>
+                            <li>G: 만유인력 상수(N·m^2/kg@)</li>
+                            <li>m1, m2: 두 천체의 질량(kg)</li>
+                            <li>r: 두 천체 중심 사이의 거리(m)</li>
+                            <li>a: 천체의 가속도(m/s^2)</li>
+                            <li>F_net: 천체에 작용하는 알짜힘(N)</li>
+                            <li>m: 천체의 질량(kg)</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 사용 방법 -->
+            <section class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-blue-400 mb-2">사용 방법</h4>
+                <div class="space-y-2 text-slate-200">
+                    <p>1) 시뮬레이션 프리셋 선택: 왼쪽 상단의 프리셋 버튼으로 원하는 상황을 즉시 불러올 수 있다. [기본 태양계]는 실제 태양계 행성들의 표준 궤도를, [타원 혜성]은 이심률이 큰 길쭉한 타원 궤도 운동을, [중력 섭동]은 질량이 큰 목성에 의해 주변 행성 궤도가 흔들리는 모습을 관찰할 수 있다.</p>
+                    <p>2) 시뮬레이션 모드 선택: [케플러 모드]에서는 케플러 제1법칙(타원 궤도)과 제2법칙(면적 속도 일정 법칙)을 정밀하게 확인할 수 있고, [중력 상호작용] 모드에서는 뉴턴 만유인력 법칙에 따라 태양과 모든 행성이 서로 중력을 주고받으며 궤도가 실시간으로 섭동받는 현상을 관찰할 수 있다.</p>
+                    <p>3) 행성 선택 및 궤도·질량 조작: 행성(수성, 금성, 지구, 화성, 목성)을 선택한 뒤 장반경(a)과 이심률(e) 슬라이더를 조절하면 타원 궤도의 크기와 모양이 변하며, 변경 전후의 궤도와 공전 주기·속도 변화를 오른쪽 패널에서 비교할 수 있다. 또한 행성의 질량을 크게 높이면 중력 상호작용 모드에서 다른 행성에 미치는 중력 변화와 궤도 왜곡을 확인할 수 있다.</p>
+                    <p>4) 시각 옵션 및 물리량 관찰: 시뮬레이션을 실행하면 근일점에서 빠르고 원일점에서 느리게 공전하는 운동을 볼 수 있으며, [케플러 제2법칙(다중 구간 면적 비교)] 옵션을 켜면 일정 시간 동안 쓸고 지나간 여러 구간의 면적이 동일함을 확인할 수 있다. [속도·가속도 벡터 표시]로 운동 방향과 중력 가속도 방향을 화살표로 볼 수 있고, 오른쪽 패널에서 공전 속도, 주기, 근일점·원일점 거리 및 태양과의 거리를 실시간으로 확인할 수 있다.</p>
+                    <p>5) 탐구 문제 풀이: 위쪽 제목 줄의 [탐구 문제] 버튼을 누르면 시뮬레이션을 직접 조작하며 풀 수 있는 3단계 탐구 문제가 열리며, 보기를 선택한 뒤 정답과 해설을 확인할 수 있다.</p>
+                </div>
+            </section>
+
+            <!-- 4. 한계점 -->
+            <section class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-blue-400 mb-2">한계점</h4>
+                <div class="space-y-2 text-slate-200">
+                    <p>1) 태양과 행성을 질량만 가진 점질량으로 가정하여 천체의 실제 크기와 질량 분포에 따른 영향을 반영하지 못한다.</p>
+                    <p>2) 케플러 법칙 모드에서는 태양을 고정하고 행성 간 중력을 무시하므로 실제로 발생하는 행성 간 중력 섭동과 태양의 위치 변화를 재현할 수 없다</p>
+                    <p>3) 중력 상호작용 모드에서는 위성이나 소행성 등 일부 천체의 중력은 고려하지 않기 때문에 실제 태양계의 복잡한 중력 상호작용을 완벽하게 나타내기 어렵다.</p>
+                    <p>4) 모든 행성이 동일한 2차원 평면에서 운동한다고 가정하여 실제 행성들의 궤도 경사와 3차원적인 운동을 표현하지 못한다.</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-6 py-3.5 border-t border-slate-800 flex justify-end shrink-0 bg-slate-900/90 rounded-b-xl">
+            <button id="btn-modal-confirm" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition shadow">닫기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Physical Constants & Simulation Configuration
+const G = 4 * Math.PI * Math.PI; // AU^3 / (M_sun * year^2)
+const KM_PER_SEC_PER_AU_YR = 4.74057; // 1 AU/yr = ~4.74 km/s
+
+// Initial Celestial Body Data
+const defaultPlanetsData = [
+    { name: 'Mercury', krName: '수성', a: 0.387, e: 0.2056, mass: 0.055, color: '#a1a1aa', radius: 4 },
+    { name: 'Venus', krName: '금성', a: 0.723, e: 0.0067, mass: 0.815, color: '#fde047', radius: 6 },
+    { name: 'Earth', krName: '지구', a: 1.000, e: 0.0167, mass: 1.000, color: '#38bdf8', radius: 6.5 },
+    { name: 'Mars', krName: '화성', a: 1.524, e: 0.0934, mass: 0.107, color: '#f87171', radius: 5 },
+    { name: 'Jupiter', krName: '목성', a: 5.204, e: 0.0485, mass: 317.8, color: '#fb923c', radius: 12 }
+];
+
+// Planet Class Definition
+class Planet {
+    constructor(data) {
+        this.name = data.name;
+        this.krName = data.krName;
+        this.a = data.a;
+        this.e = data.e;
+        this.mass = data.mass; // Relative Earth Mass
+        this.color = data.color;
+        this.baseRadius = data.radius;
+        this.radius = data.radius;
+
+        this.x = 0;
+        this.y = 0;
+        this.vx = 0;
+        this.vy = 0;
+
+        // Previous orbit snapshot for before/after comparison
+        this.prevA = data.a;
+        this.prevE = data.e;
+
+        // Latest acceleration vector components
+        this.ax = 0;
+        this.ay = 0;
+
+        // Mean anomaly for exact analytical Kepler solver
+        this.meanAnomaly = 0;
+
+        this.trail = [];
+        this.currentSector = [];
+        this.savedSectors = [];
+        this.sectorTimer = 0;
+
+        this.updateRadiusFromMass();
+        this.resetPosition();
+    }
+
+    updateRadiusFromMass() {
+        const defaultMass = defaultPlanetsData.find(d => d.name === this.name)?.mass || 1;
+        const ratio = Math.max(0.1, this.mass / defaultMass);
+        this.radius = Math.min(22, Math.max(3, this.baseRadius * Math.cbrt(ratio)));
+    }
+
+    resetPosition() {
+        this.meanAnomaly = 0;
+        const q = this.a * (1 - this.e);
+        this.x = q;
+        this.y = 0;
+
+        // Perihelion velocity from Kepler equation: v_peri = sqrt(G*M_sun/a * (1+e)/(1-e))
+        const v_peri = Math.sqrt(G * (1 + this.e) / (this.a * (1 - this.e)));
+        this.vx = 0;
+        this.vy = v_peri;
+
+        const r = Math.hypot(this.x, this.y);
+        const a_mag = G / (r * r);
+        this.ax = -a_mag * (this.x / r);
+        this.ay = -a_mag * (this.y / r);
+
+        this.trail = [];
+        this.currentSector = [{ x: this.x, y: this.y }];
+        this.savedSectors = [];
+        this.sectorTimer = 0;
+    }
+}
+
+// Global Simulation State & DOM References
+let mode = 'kepler';
+let selectedPlanetName = 'Earth';
+let isRunning = true;
+let timeSpeed = 1;
+let simTime = 0;
+
+let zoomScale = 120;
+let panOffsetX = 0;
+let panOffsetY = 0;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+
+const sun = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    ax: 0,
+    ay: 0,
+    mass: 333000,
+    color: '#facc15',
+    radius: 14
+};
+
+let planets = [];
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const canvasContainer = canvas.parentElement;
+
+const sliderA = document.getElementById('slider-a');
+const sliderE = document.getElementById('slider-e');
+const sliderM = document.getElementById('slider-m');
+const valA = document.getElementById('val-a');
+const valE = document.getElementById('val-e');
+const valM = document.getElementById('val-m');
+
+const checkArea = document.getElementById('check-area');
+const checkVectors = document.getElementById('check-vectors');
+const checkCamFollow = document.getElementById('check-camfollow');
+const legendVectors = document.getElementById('legend-vectors');
+
+const btnPlay = document.getElementById('btn-play');
+const playIcon = document.getElementById('play-icon');
+const playText = document.getElementById('play-text');
+const btnSpeed = document.getElementById('btn-speed');
+const btnReset = document.getElementById('btn-reset');
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnInfo = document.getElementById('btn-info');
+const infoModal = document.getElementById('info-modal');
+
+const modeKeplerBtn = document.getElementById('mode-kepler');
+const modeNBodyBtn = document.getElementById('mode-nbody');
+
+const metricSpeed = document.getElementById('metric-speed');
+const metricPeriod = document.getElementById('metric-period');
+const metricPeriD = document.getElementById('metric-peri-d');
+const metricPeriV = document.getElementById('metric-peri-v');
+const metricApoD = document.getElementById('metric-apo-d');
+const metricApoV = document.getElementById('metric-apo-v');
+const metricArea = document.getElementById('metric-area');
+const metricDistSun = document.getElementById('metric-dist-sun');
+
+// Orbit Analytical Metrics Helper
+function calcOrbitMetrics(a, e) {
+    const period = Math.sqrt(Math.pow(a, 3));
+    const q = a * (1 - e);
+    const Q = a * (1 + e);
+    const vPeri = Math.sqrt(G * (1 + e) / (a * (1 - e))) * KM_PER_SEC_PER_AU_YR;
+    const vApo = Math.sqrt(G * (1 - e) / (a * (1 + e))) * KM_PER_SEC_PER_AU_YR;
+    return { period, q, Q, vPeri, vApo };
+}
+
+// Compute Polygon Area of Swept Sector
+function computePolygonArea(points, sx, sy) {
+    if (!points || points.length < 2) return 0;
+    let area = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+        const x1 = points[i].x - sx;
+        const y1 = points[i].y - sy;
+        const x2 = points[i + 1].x - sx;
+        const y2 = points[i + 1].y - sy;
+        area += Math.abs(x1 * y2 - x2 * y1) * 0.5;
+    }
+    return area;
+}
+
+// Update Before vs After Orbit Comparison Panel
+function updateComparisonPanel(p) {
+    const before = calcOrbitMetrics(p.prevA, p.prevE);
+    const after = calcOrbitMetrics(p.a, p.e);
+
+    const isSame = Math.abs(p.prevA - p.a) < 0.001 && Math.abs(p.prevE - p.e) < 0.001;
+    document.getElementById('compare-orbit-params').innerText = isSame
+        ? `a=${p.a.toFixed(2)}, e=${p.e.toFixed(3)}`
+        : `(${p.prevA.toFixed(2)}, ${p.prevE.toFixed(2)}) → (${p.a.toFixed(2)}, ${p.e.toFixed(2)})`;
+
+    document.getElementById('cmp-period').innerText = `${before.period.toFixed(2)} → ${after.period.toFixed(2)}`;
+    document.getElementById('cmp-periv').innerText = `${before.vPeri.toFixed(1)} → ${after.vPeri.toFixed(1)}`;
+    document.getElementById('cmp-apov').innerText = `${before.vApo.toFixed(1)} → ${after.vApo.toFixed(1)}`;
+}
+
+// Update Multi-Sector Area Comparison List
+function updateAreaComparisonUI(p) {
+    const listEl = document.getElementById('area-compare-list');
+    if (!p || !p.savedSectors || p.savedSectors.length === 0) {
+        listEl.innerHTML = '<span class="text-slate-500">구간 면적 기록 중...</span>';
+        return;
+    }
+    const colors = ['text-amber-300', 'text-emerald-300', 'text-cyan-300'];
+    listEl.innerHTML = p.savedSectors.map((sec, idx) =>
+        `<span class="${colors[idx % colors.length]} bg-slate-950/70 px-1.5 py-0.5 rounded">구간${idx + 1}: ${sec.area.toFixed(4)} AU²</span>`
+    ).join('');
+}
+
+// Initialize Solar System State
+function initSystem() {
+    simTime = 0;
+    panOffsetX = 0;
+    panOffsetY = 0;
+    sun.x = 0;
+    sun.y = 0;
+    sun.vx = 0;
+    sun.vy = 0;
+    planets = defaultPlanetsData.map(data => new Planet(data));
+    updateUIFromSelectedPlanet();
+    renderMathFormulas();
+}
+
+// Update Sliders and Labels from Selected Planet
+function updateUIFromSelectedPlanet() {
+    const p = planets.find(pl => pl.name === selectedPlanetName);
+    if (!p) return;
+
+    sliderA.value = p.a;
+    sliderE.value = p.e;
+    sliderM.value = p.mass;
+
+    valA.innerText = `${p.a.toFixed(2)} AU`;
+    valE.innerText = p.e.toFixed(3);
+    valM.innerText = `${p.mass.toFixed(2)} M⊕`;
+    document.getElementById('target-planet-label').innerText = p.krName;
+
+    updateComparisonPanel(p);
+    updateAreaComparisonUI(p);
+    updateDashboard();
+}
+
+// Apply Control Sliders to Selected Planet
+function applyPlanetControls() {
+    const p = planets.find(pl => pl.name === selectedPlanetName);
+    if (!p) return;
+
+    p.a = parseFloat(sliderA.value);
+    p.e = parseFloat(sliderE.value);
+    p.mass = parseFloat(sliderM.value);
+
+    valA.innerText = `${p.a.toFixed(2)} AU`;
+    valE.innerText = p.e.toFixed(3);
+    valM.innerText = `${p.mass.toFixed(2)} M⊕`;
+
+    p.updateRadiusFromMass();
+    p.resetPosition();
+
+    updateComparisonPanel(p);
+    updateAreaComparisonUI(p);
+    updateDashboard();
+}
+
+// Solve Kepler Equation M = E - e * sin(E) using Newton-Raphson
+function solveKeplerEquation(M, e) {
+    let E = M;
+    for (let i = 0; i < 12; i++) {
+        const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+        E -= dE;
+        if (Math.abs(dE) < 1e-10) break;
+    }
+    return E;
+}
+
+// Compute Gravitational Accelerations for N-Body Mode
+function computeNBodyAccelerations() {
+    const mSun = 1.0; // Solar mass unit
+    const softening = 1e-4;
+
+    sun.ax = 0;
+    sun.ay = 0;
+
+    for (let i = 0; i < planets.length; i++) {
+        const p = planets[i];
+        const dx = sun.x - p.x;
+        const dy = sun.y - p.y;
+        const r2 = dx * dx + dy * dy + softening;
+        const r = Math.sqrt(r2);
+        const r3 = r2 * r;
+
+        const fSun = G * mSun / r3;
+        p.ax = fSun * dx;
+        p.ay = fSun * dy;
+
+        const mPlanet = p.mass / 333000;
+        sun.ax -= (G * mPlanet / r3) * dx;
+        sun.ay -= (G * mPlanet / r3) * dy;
+    }
+
+    for (let i = 0; i < planets.length; i++) {
+        for (let j = i + 1; j < planets.length; j++) {
+            const p1 = planets[i];
+            const p2 = planets[j];
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const r2 = dx * dx + dy * dy + softening;
+            const r = Math.sqrt(r2);
+            const r3 = r2 * r;
+
+            const m1 = p1.mass / 333000;
+            const m2 = p2.mass / 333000;
+
+            p1.ax += (G * m2 / r3) * dx;
+            p1.ay += (G * m2 / r3) * dy;
+            p2.ax -= (G * m1 / r3) * dx;
+            p2.ay -= (G * m1 / r3) * dy;
+        }
+    }
+}
+
+// Step Physics Simulation
+function stepSimulation(dt) {
+    if (!isRunning) return;
+
+    const scaledDt = dt * timeSpeed * 0.25;
+    simTime += scaledDt;
+
+    if (mode === 'kepler') {
+        sun.x = 0;
+        sun.y = 0;
+        sun.vx = 0;
+        sun.vy = 0;
+
+        planets.forEach(p => {
+            const T = Math.sqrt(Math.pow(p.a, 3));
+            const n = (2 * Math.PI) / T;
+            p.meanAnomaly = (p.meanAnomaly + n * scaledDt) % (2 * Math.PI);
+
+            const E = solveKeplerEquation(p.meanAnomaly, p.e);
+            const cosE = Math.cos(E);
+            const sinE = Math.sin(E);
+            const sqrtOneMinusE2 = Math.sqrt(1 - p.e * p.e);
+
+            p.x = p.a * (cosE - p.e);
+            p.y = p.a * sqrtOneMinusE2 * sinE;
+
+            const r = p.a * (1 - p.e * cosE);
+            const velFactor = Math.sqrt(G * p.a) / r;
+            p.vx = -velFactor * sinE;
+            p.vy = velFactor * sqrtOneMinusE2 * cosE;
+
+            const a_mag = G / (r * r);
+            p.ax = -a_mag * (p.x / r);
+            p.ay = -a_mag * (p.y / r);
+
+            recordTrailAndSector(p, scaledDt);
+        });
+    } else {
+        // Velocity Verlet Integration with Sub-stepping for High Eccentricity Stability
+        const subSteps = 16;
+        const subDt = scaledDt / subSteps;
+
+        computeNBodyAccelerations();
+
+        for (let s = 0; s < subSteps; s++) {
+            sun.vx += 0.5 * sun.ax * subDt;
+            sun.vy += 0.5 * sun.ay * subDt;
+            sun.x += sun.vx * subDt;
+            sun.y += sun.vy * subDt;
+
+            for (let i = 0; i < planets.length; i++) {
+                const p = planets[i];
+                p.vx += 0.5 * p.ax * subDt;
+                p.vy += 0.5 * p.ay * subDt;
+                p.x += p.vx * subDt;
+                p.y += p.vy * subDt;
+            }
+
+            computeNBodyAccelerations();
+
+            sun.vx += 0.5 * sun.ax * subDt;
+            sun.vy += 0.5 * sun.ay * subDt;
+
+            for (let i = 0; i < planets.length; i++) {
+                const p = planets[i];
+                p.vx += 0.5 * p.ax * subDt;
+                p.vy += 0.5 * p.ay * subDt;
+            }
+        }
+
+        planets.forEach(p => {
+            recordTrailAndSector(p, scaledDt);
+        });
+    }
+
+    updateDashboard();
+}
+
+// Record Orbit Trail & Swept Area Sectors
+function recordTrailAndSector(p, dt) {
+    p.trail.push({ x: p.x, y: p.y });
+    if (p.trail.length > 260) {
+        p.trail.shift();
+    }
+
+    const T = Math.sqrt(Math.pow(p.a, 3));
+    const sectorDuration = Math.min(0.25, Math.max(0.06, T * 0.12));
+
+    p.sectorTimer += dt;
+    p.currentSector.push({ x: p.x, y: p.y });
+
+    if (p.sectorTimer >= sectorDuration) {
+        const area = computePolygonArea(p.currentSector, sun.x, sun.y);
+        p.savedSectors.push({
+            points: [...p.currentSector],
+            area: area
+        });
+        if (p.savedSectors.length > 3) {
+            p.savedSectors.shift();
+        }
+        p.currentSector = [{ x: p.x, y: p.y }];
+        p.sectorTimer = 0;
+
+        if (p.name === selectedPlanetName) {
+            updateAreaComparisonUI(p);
+        }
+    }
+}
+
+// Draw Analytical Ellipse Helper
+function drawAnalyticalOrbit(a, e, strokeStyle, isDashed) {
+    const b = a * Math.sqrt(1 - e * e);
+    const c = a * e;
+
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = isDashed ? 1.2 : 1.5;
+    if (isDashed) {
+        ctx.setLineDash([5, 5]);
+    }
+
+    ctx.beginPath();
+    const steps = 180;
+    for (let i = 0; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        const wx = sun.x - c + a * Math.cos(theta);
+        const wy = sun.y + b * Math.sin(theta);
+        const sx = worldToScreenX(wx);
+        const sy = worldToScreenY(wy);
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Draw Arrow Helper for Velocity & Acceleration Vectors
+function drawVectorArrow(x1, y1, x2, y2, color) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 4) return;
+
+    const angle = Math.atan2(dy, dx);
+    const headLen = 7;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.8;
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
+// Coordinate Transformations
+function worldToScreenX(wx) {
+    return canvas.width / 2 + panOffsetX + wx * zoomScale;
+}
+
+function worldToScreenY(wy) {
+    return canvas.height / 2 + panOffsetY - wy * zoomScale;
+}
+
+// Render Simulation Canvas
+function renderCanvas() {
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Camera Follow Selected Planet
+    if (checkCamFollow.checked) {
+        const target = planets.find(p => p.name === selectedPlanetName);
+        if (target) {
+            panOffsetX = -target.x * zoomScale;
+            panOffsetY = target.y * zoomScale;
+        }
+    }
+
+    // Subtle Background Coordinate Grid
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+    ctx.lineWidth = 1;
+    const gridStep = zoomScale;
+    const startX = (canvas.width / 2 + panOffsetX) % gridStep;
+    const startY = (canvas.height / 2 + panOffsetY) % gridStep;
+
+    for (let x = startX; x < canvas.width; x += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+    }
+    for (let y = startY; y < canvas.height; y += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+    }
+
+    const selectedPlanet = planets.find(p => p.name === selectedPlanetName);
+
+    // Draw Before vs After Comparison Orbit for Selected Planet
+    if (selectedPlanet) {
+        const hasChanged = Math.abs(selectedPlanet.prevA - selectedPlanet.a) > 0.001 || Math.abs(selectedPlanet.prevE - selectedPlanet.e) > 0.001;
+        if (hasChanged) {
+            drawAnalyticalOrbit(selectedPlanet.prevA, selectedPlanet.prevE, 'rgba(148, 163, 184, 0.45)', true);
+        }
+    }
+
+    // Draw Orbits, Trails, Sectors & Planets
+    planets.forEach(p => {
+        const isSelected = p.name === selectedPlanetName;
+
+        // Theoretical Orbit Ellipse in Kepler mode
+        if (mode === 'kepler') {
+            drawAnalyticalOrbit(p.a, p.e, isSelected ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 163, 184, 0.16)', false);
+        }
+
+        // Orbit Trail in N-Body mode
+        if (mode === 'nbody' && p.trail.length > 1) {
+            ctx.save();
+            ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = isSelected ? 1.8 : 1.1;
+            ctx.beginPath();
+            p.trail.forEach((pt, idx) => {
+                const sx = worldToScreenX(pt.x);
+                const sy = worldToScreenY(pt.y);
+                if (idx === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+            });
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Kepler's 2nd Law Multi-Sector Area Visualization
+        if (isSelected && checkArea.checked) {
+            const sectorColors = [
+                'rgba(251, 191, 36, 0.22)',
+                'rgba(52, 211, 153, 0.22)',
+                'rgba(56, 189, 248, 0.22)'
+            ];
+            const sunSx = worldToScreenX(sun.x);
+            const sunSy = worldToScreenY(sun.y);
+
+            p.savedSectors.forEach((sec, idx) => {
+                if (sec.points.length < 2) return;
+                ctx.save();
+                ctx.fillStyle = sectorColors[idx % sectorColors.length];
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(sunSx, sunSy);
+                sec.points.forEach(pt => {
+                    ctx.lineTo(worldToScreenX(pt.x), worldToScreenY(pt.y));
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            if (p.currentSector.length > 1) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.25)';
+                ctx.beginPath();
+                ctx.moveTo(sunSx, sunSy);
+                p.currentSector.forEach(pt => {
+                    ctx.lineTo(worldToScreenX(pt.x), worldToScreenY(pt.y));
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Planet Body
+        const sx = worldToScreenX(p.x);
+        const sy = worldToScreenY(p.y);
+
+        if (isSelected) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(sx, sy, p.radius + 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(sx, sy, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Planet Name Label
+        ctx.fillStyle = isSelected ? '#f8fafc' : '#94a3b8';
+        ctx.font = isSelected ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
+        ctx.fillText(p.krName, sx + p.radius + 5, sy + 4);
+
+        // Velocity & Acceleration Vectors
+        if (checkVectors.checked) {
+            const vScale = 6.5;
+            drawVectorArrow(sx, sy, sx + p.vx * vScale, sy - p.vy * vScale, '#34d399');
+
+            const aMag = Math.hypot(p.ax, p.ay);
+            if (aMag > 0) {
+                const aScale = Math.min(45, 14 * Math.sqrt(aMag));
+                const ux = p.ax / aMag;
+                const uy = p.ay / aMag;
+                drawVectorArrow(sx, sy, sx + ux * aScale, sy - uy * aScale, '#fb7185');
+            }
+        }
+    });
+
+    // Draw Sun
+    const sunSx = worldToScreenX(sun.x);
+    const sunSy = worldToScreenY(sun.y);
+    const sunGlow = ctx.createRadialGradient(sunSx, sunSy, 4, sunSx, sunSy, sun.radius * 2.4);
+    sunGlow.addColorStop(0, 'rgba(250, 204, 21, 0.95)');
+    sunGlow.addColorStop(0.5, 'rgba(245, 158, 11, 0.35)');
+    sunGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath();
+    ctx.arc(sunSx, sunSy, sun.radius * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = sun.color;
+    ctx.beginPath();
+    ctx.arc(sunSx, sunSy, sun.radius, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// Update Right Dashboard Metrics
+function updateDashboard() {
+    const p = planets.find(planet => planet.name === selectedPlanetName);
+    if (!p) return;
+
+    const r = Math.hypot(p.x - sun.x, p.y - sun.y);
+    const vAuYr = Math.hypot(p.vx, p.vy);
+    const vKmS = vAuYr * KM_PER_SEC_PER_AU_YR;
+    const metrics = calcOrbitMetrics(p.a, p.e);
+
+    // Areal velocity dA/dt = 0.5 * |r x v|
+    const arealVel = 0.5 * Math.abs((p.x - sun.x) * p.vy - (p.y - sun.y) * p.vx);
+    const sampleDt = Math.min(0.25, Math.max(0.06, metrics.period * 0.12));
+    const sweptArea = arealVel * sampleDt;
+
+    metricSpeed.innerText = `${vKmS.toFixed(2)} km/s`;
+    metricPeriod.innerText = `${metrics.period.toFixed(2)} 년`;
+    metricPeriD.innerText = `${metrics.q.toFixed(3)} AU`;
+    metricPeriV.innerText = `${metrics.vPeri.toFixed(2)} km/s`;
+    metricApoD.innerText = `${metrics.Q.toFixed(3)} AU`;
+    metricApoV.innerText = `${metrics.vApo.toFixed(2)} km/s`;
+    metricArea.innerText = `${sweptArea.toFixed(4)} AU²`;
+    metricDistSun.innerText = `${r.toFixed(3)} AU`;
+}
+
+// Render KaTeX Formulas
+function renderMathFormulas() {
+    if (typeof katex !== 'undefined') {
+        katex.render('r = \\frac{a(1-e^2)}{1 + e\\cos\\theta}, \\quad T^2 = a^3', document.getElementById('math-kepler1'), {
+            throwOnError: false
+        });
+        katex.render('F = G\\frac{m_1 m_2}{r^2}, \\quad a = \\frac{F_{\\text{net}}}{m}', document.getElementById('math-gravity'), {
+            throwOnError: false
+        });
+    }
+}
+
+// Responsive Canvas & 1280x720 Viewport Scaling
+function resizeViewportAndCanvas() {
+    const viewport = document.getElementById('app-viewport');
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const scale = Math.min(scaleX, scaleY);
+    viewport.style.transform = `scale(${scale})`;
+
+    canvas.width = canvasContainer.clientWidth;
+    canvas.height = canvasContainer.clientHeight;
+}
+
+// Event Listeners Setup
+document.getElementById('planet-select').addEventListener('change', (e) => {
+    selectedPlanetName = e.target.value;
+    const p = planets.find(pl => pl.name === selectedPlanetName);
+    if (p) {
+        p.prevA = p.a;
+        p.prevE = p.e;
+    }
+    updateUIFromSelectedPlanet();
+});
+
+sliderA.addEventListener('input', applyPlanetControls);
+sliderE.addEventListener('input', applyPlanetControls);
+sliderM.addEventListener('input', applyPlanetControls);
+
+checkVectors.addEventListener('change', () => {
+    if (checkVectors.checked) {
+        legendVectors.classList.remove('hidden');
+    } else {
+        legendVectors.classList.add('hidden');
+    }
+});
+
+document.getElementById('btn-clear-sectors').addEventListener('click', () => {
+    planets.forEach(p => {
+        p.savedSectors = [];
+        p.currentSector = [{ x: p.x, y: p.y }];
+        p.sectorTimer = 0;
+    });
+    const p = planets.find(pl => pl.name === selectedPlanetName);
+    updateAreaComparisonUI(p);
+});
+
+btnPlay.addEventListener('click', () => {
+    isRunning = !isRunning;
+    if (isRunning) {
+        btnPlay.className = 'flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded-lg text-xs transition flex items-center justify-center gap-1 shadow';
+        playIcon.innerText = '⏸';
+        playText.innerText = '정지';
+    } else {
+        btnPlay.className = 'flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-lg text-xs transition flex items-center justify-center gap-1 shadow';
+        playIcon.innerText = '▶';
+        playText.innerText = '시작';
+    }
+});
+
+btnSpeed.addEventListener('click', () => {
+    if (timeSpeed === 1) timeSpeed = 2;
+    else if (timeSpeed === 2) timeSpeed = 5;
+    else if (timeSpeed === 5) timeSpeed = 0.5;
+    else timeSpeed = 1;
+    btnSpeed.innerText = `속도: ${timeSpeed}x`;
+});
+
+modeKeplerBtn.addEventListener('click', () => {
+    mode = 'kepler';
+    modeKeplerBtn.className = 'py-1.5 rounded font-medium text-center bg-blue-600 text-white shadow';
+    modeNBodyBtn.className = 'py-1.5 rounded font-medium text-center text-slate-400 hover:text-slate-200';
+    document.getElementById('mode-badge').innerText = '케플러 모드';
+    document.getElementById('mode-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-blue-950 text-blue-400 border border-blue-800/50 font-medium';
+    document.getElementById('nbody-tip-box').classList.add('hidden');
+    planets.forEach(p => p.resetPosition());
+});
+
+modeNBodyBtn.addEventListener('click', () => {
+    mode = 'nbody';
+    modeNBodyBtn.className = 'py-1.5 rounded font-medium text-center bg-indigo-600 text-white shadow';
+    modeKeplerBtn.className = 'py-1.5 rounded font-medium text-center text-slate-400 hover:text-slate-200';
+    document.getElementById('mode-badge').innerText = '중력 상호작용 모드';
+    document.getElementById('mode-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-indigo-950 text-indigo-400 border border-indigo-800/50 font-medium';
+    document.getElementById('nbody-tip-box').classList.remove('hidden');
+    planets.forEach(p => p.resetPosition());
+});
+
+modeNBodyBtn.addEventListener('click', () => {
+    mode = 'nbody';
+    modeNBodyBtn.className = 'py-1.5 rounded font-medium text-center bg-indigo-600 text-white shadow';
+    modeKeplerBtn.className = 'py-1.5 rounded font-medium text-center text-slate-400 hover:text-slate-200';
+    document.getElementById('mode-badge').innerText = '중력 상호작용 모드';
+    document.getElementById('mode-badge').className = 'text-xs px-2.5 py-1 rounded-full bg-indigo-950 text-indigo-400 border border-indigo-800/50 font-medium';
+    planets.forEach(p => p.resetPosition());
+});
+
+btnReset.addEventListener('click', () => {
+    zoomScale = 120;
+    checkCamFollow.checked = false;
+    initSystem();
+});
+
+// Preset Buttons
+document.getElementById('preset-solar').addEventListener('click', () => {
+    modeKeplerBtn.click();
+    zoomScale = 120;
+    initSystem();
+});
+
+document.getElementById('preset-halley').addEventListener('click', () => {
+    modeKeplerBtn.click();
+    initSystem();
+    selectedPlanetName = 'Mars';
+    document.getElementById('planet-select').value = 'Mars';
+    const mars = planets.find(p => p.name === 'Mars');
+    mars.prevA = mars.a;
+    mars.prevE = mars.e;
+    mars.a = 3.20;
+    mars.e = 0.780;
+    mars.resetPosition();
+    zoomScale = 75;
+    updateUIFromSelectedPlanet();
+});
+
+document.getElementById('preset-binary').addEventListener('click', () => {
+    modeNBodyBtn.click();
+    initSystem();
+    selectedPlanetName = 'Jupiter';
+    document.getElementById('planet-select').value = 'Jupiter';
+    const jup = planets.find(p => p.name === 'Jupiter');
+    jup.prevA = jup.a;
+    jup.prevE = jup.e;
+    jup.mass = 500.0;
+    jup.a = 2.60;
+    jup.e = 0.250;
+    jup.updateRadiusFromMass();
+    jup.resetPosition();
+    zoomScale = 85;
+    updateUIFromSelectedPlanet();
+});
+
+// Canvas Pan & Zoom
+canvas.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const viewport = document.getElementById('app-viewport');
+    const scale = viewport.getBoundingClientRect().width / 1280 || 1;
+    panOffsetX += (e.clientX - dragStartX) / scale;
+    panOffsetY += (e.clientY - dragStartY) / scale;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+});
+
+window.addEventListener('mouseup', () => {
+    isDragging = false;
+});
+
+canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    zoomScale = Math.min(450, Math.max(30, zoomScale * factor));
+}, { passive: false });
+
+// Fullscreen Toggle
+btnFullscreen.addEventListener('click', () => {
+    try {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    } catch (err) {
+        // Ignore in sandboxed iframe
+    }
+});
+
+// Info Modal Controls
+btnInfo.addEventListener('click', () => {
+    infoModal.classList.remove('hidden');
+    renderInlineMath(document.getElementById('info-modal-content'));
+});
+document.getElementById('btn-modal-close').addEventListener('click', () => infoModal.classList.add('hidden'));
+document.getElementById('btn-modal-confirm').addEventListener('click', () => infoModal.classList.add('hidden'));
+
+// Inquiry Quiz Data & Logic
+const quizData = [
+    {
+        step: '문제 1 · 기본',
+        question: '지구를 선택하고 장반경 a=1.00 AU, 이심률 e=0.017로 설정하였다. 시뮬레이션에 표시되는 지구의 공전 주기와 근일점 거리를 각각 구하시오.',
+        options: [
+            '1) 0.50년/ 0.983 AU',
+            '2) 1.00년/ 0.983 AU',
+            '3) 1.00년/ 1.017 AU',
+            '4) 2.00년/ 0.983 AU'
+        ],
+        answerIndex: 1,
+        explanationHtml: '케플러 제3법칙에 따라 공전 주기의 제곱은 장반경의 세제곱에 비례한다. 태양을 중심으로 하는 태양계 시뮬레이션에서는 <span class="katex-inline" data-tex="T^2=a^3"></span>이므로 <span class="katex-inline" data-tex="a=1.00\\,\\text{AU}"></span>일 때 공전 주기는 1.00년이다. 또한 근일점 거리는 <span class="katex-inline" data-tex="q=a(1-e)"></span>이므로 <span class="katex-inline" data-tex="1.00(1-0.017)=0.983\\,\\text{AU}"></span>이다.'
+    },
+    {
+        step: '문제 2 · 변화',
+        question: '지구를 선택한 상태에서 장반경을 1.00 AU에서 2.00 AU로 변경하고 이심률은 0.017로 유지하였다. 이때 공전 주기와 근일점 및 원일점 거리의 변화를 올바르게 설명한 것은?',
+        options: [
+            '1) 공전 주기는 2배가 되고, 근일점과 원일점 거리는 모두 2배가 된다.',
+            '2) 공전 주기는 약 2.83배가 되고, 근일점과 원일점 거리는 모두 2배가 된다.',
+            '3) 공전 주기는 약 2.83배가 되고, 근일점 거리는 감소하며 원일점 거리는 증가한다.',
+            '4) 공전 주기는 4배가 되고, 근일점과 원일점 거리는 변하지 않는다.'
+        ],
+        answerIndex: 1,
+        explanationHtml: '케플러 제 3법칙 <span class="katex-inline" data-tex="T^2 = a^3"></span> 에 따라 공전 주기는 장반경의 <span class="katex-inline" data-tex="3/2"></span>제곱에 비례한다. 따라서 장반경이 2배가 되면 공전 주기는 <span class="katex-inline" data-tex="2^{3/2}"></span>, 약 2.83배가 된다. 또한 근일점 거리 <span class="katex-inline" data-tex="q=a(1-e)"></span>, 원일점 거리 <span class="katex-inline" data-tex="Q=a(1+e)"></span>에서 이심률이 일정하므로 두 거리 모두 장반경에 비례하여 2배가 된다.'
+    },
+    {
+        step: '문제 3 · 적용',
+        question: '어떤 행성을 태양 주위에서 공전시키려고 한다. 기존 지구와 비교하여 장반경을 4.00 AU, 이심률을 0.50으로 설정하였다. 이 행성의 공전 주기, 근일점 거리, 원일점 거리를 구하고, 근일점과 원일점에서의 공전 속도 중 어느 쪽이 더 빠른지 판단하시오.',
+        options: [
+            '1) 공전 주기 4년, 근일점 2 AU, 원일점 6 AU, 원일점에서 속도가 더 빠르다.',
+            '2) 공전 주기 8년, 근일점 6 AU, 원일점 2 AU, 근일점에서 속도가 더 빠르다.',
+            '3) 공전 주기 8년, 근일점 2 AU, 원일점 6 AU, 근일점에서 속도가 더 빠르다.',
+            '4) 공전 주기 16년, 근일점 2 AU, 원일점 6 AU, 두 지점에서 속도가 같다.'
+        ],
+        answerIndex: 2,
+        explanationHtml: '케플러 제3법칙에 따라 공전 주기는 다음과 같다.\n<span class="katex-inline" data-tex="T= \\sqrt{a^3} = \\sqrt{4^3} = 8"></span>년\n근일점 거리는\n<span class="katex-inline" data-tex="q=a(1-e)=4(1-0.5)=2\\,\\text{AU}"></span>\n원일점 거리는\n<span class="katex-inline" data-tex="Q=a(1+e)=4(1+0.5)=6\\,\\text{AU}"></span>\n또한 케플러 제2법칙에 의해 행성은 태양과 가까운 근일점에서 더 빠르게 움직이고, 태양과 먼 원일점에서 더 느리게 움직인다. 따라서 근일점에서의 공전 속도가 더 빠르다.'
+    }
+];
+
+let currentQuizIndex = 0;
+let userSelections = [null, null, null];
+let checkedStates = [false, false, false];
+let showingSummary = false;
+
+const quizWindow = document.getElementById('quiz-window');
+const quizHeader = document.getElementById('quiz-header');
+const quizBody = document.getElementById('quiz-body');
+const quizSummary = document.getElementById('quiz-summary');
+const quizFooter = document.getElementById('quiz-footer');
+
+function renderInlineMath(container) {
+    if (typeof katex === 'undefined') return;
+    container.querySelectorAll('.katex-inline').forEach(el => {
+        const tex = el.getAttribute('data-tex');
+        if (tex) {
+            katex.render(tex, el, { throwOnError: false });
+        }
+    });
+}
+
+function renderQuiz() {
+    if (showingSummary) {
+        quizBody.classList.add('hidden');
+        quizFooter.classList.add('hidden');
+        quizSummary.classList.remove('hidden');
+        document.getElementById('quiz-step-badge').innerText = '결과 요약';
+
+        let score = 0;
+        for (let i = 0; i < quizData.length; i++) {
+            if (userSelections[i] === quizData[i].answerIndex) score++;
+        }
+        document.getElementById('quiz-score-text').innerText = `총 ${quizData.length}문제 중 ${score}문제를 맞혔습니다!`;
+        return;
+    }
+
+    quizSummary.classList.add('hidden');
+    quizBody.classList.remove('hidden');
+    quizFooter.classList.remove('hidden');
+
+    const q = quizData[currentQuizIndex];
+    document.getElementById('quiz-step-badge').innerText = q.step;
+    document.getElementById('quiz-question').innerText = q.question;
+    document.getElementById('quiz-progress-text').innerText = `${currentQuizIndex + 1} / ${quizData.length}`;
+
+    const optionsEl = document.getElementById('quiz-options');
+    optionsEl.innerHTML = '';
+
+    q.options.forEach((optText, idx) => {
+        const isSelected = userSelections[currentQuizIndex] === idx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `text-left p-2 rounded-lg border text-xs transition ${
+            isSelected
+                ? 'bg-indigo-950/90 border-indigo-500 text-white font-medium'
+                : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-600'
+        }`;
+        btn.innerText = optText;
+        btn.addEventListener('click', () => {
+            userSelections[currentQuizIndex] = idx;
+            checkedStates[currentQuizIndex] = false;
+            renderQuiz();
+        });
+        optionsEl.appendChild(btn);
+    });
+
+    const feedbackEl = document.getElementById('quiz-feedback');
+    const resultTextEl = document.getElementById('quiz-result-text');
+    const explanationEl = document.getElementById('quiz-explanation');
+
+    if (checkedStates[currentQuizIndex] && userSelections[currentQuizIndex] !== null) {
+        const isCorrect = userSelections[currentQuizIndex] === q.answerIndex;
+        feedbackEl.classList.remove('hidden');
+        if (isCorrect) {
+            feedbackEl.className = 'rounded-lg p-3 border text-xs leading-relaxed bg-emerald-950/50 border-emerald-700/70';
+            resultTextEl.className = 'font-bold mb-1.5 text-emerald-400';
+            resultTextEl.innerText = '정답입니다!';
+        } else {
+            feedbackEl.className = 'rounded-lg p-3 border text-xs leading-relaxed bg-rose-950/50 border-rose-700/70';
+            resultTextEl.className = 'font-bold mb-1.5 text-rose-400';
+            resultTextEl.innerText = `오답입니다. (정답: ${q.answerIndex + 1}번)`;
+        }
+        explanationEl.innerHTML = q.explanationHtml;
+        renderInlineMath(explanationEl);
+    } else {
+        feedbackEl.classList.add('hidden');
+    }
+
+    document.getElementById('btn-quiz-prev').disabled = currentQuizIndex === 0;
+    document.getElementById('btn-quiz-next').innerText = currentQuizIndex === quizData.length - 1 ? '결과 보기' : '다음';
+}
+
+document.getElementById('btn-quiz').addEventListener('click', () => {
+    quizWindow.classList.toggle('hidden');
+    if (!quizWindow.classList.contains('hidden')) {
+        renderQuiz();
+    }
+});
+
+document.getElementById('btn-quiz-close').addEventListener('click', () => {
+    quizWindow.classList.add('hidden');
+});
+
+document.getElementById('btn-quiz-check').addEventListener('click', () => {
+    if (userSelections[currentQuizIndex] === null) return;
+    checkedStates[currentQuizIndex] = true;
+    renderQuiz();
+});
+
+document.getElementById('btn-quiz-prev').addEventListener('click', () => {
+    if (currentQuizIndex > 0) {
+        currentQuizIndex--;
+        renderQuiz();
+    }
+});
+
+document.getElementById('btn-quiz-next').addEventListener('click', () => {
+    if (currentQuizIndex < quizData.length - 1) {
+        currentQuizIndex++;
+        renderQuiz();
+    } else {
+        showingSummary = true;
+        renderQuiz();
+    }
+});
+
+document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+    currentQuizIndex = 0;
+    userSelections = [null, null, null];
+    checkedStates = [false, false, false];
+    showingSummary = false;
+    renderQuiz();
+});
+
+// Draggable Quiz Window
+let isQuizDragging = false;
+let quizDragStartX = 0;
+let quizDragStartY = 0;
+let quizStartLeft = 0;
+let quizStartTop = 0;
+
+quizHeader.addEventListener('mousedown', (e) => {
+    if (e.target.id === 'btn-quiz-close') return;
+    isQuizDragging = true;
+    quizDragStartX = e.clientX;
+    quizDragStartY = e.clientY;
+    quizStartLeft = quizWindow.offsetLeft;
+    quizStartTop = quizWindow.offsetTop;
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isQuizDragging) return;
+    const viewport = document.getElementById('app-viewport');
+    const scale = viewport.getBoundingClientRect().width / 1280 || 1;
+    const dx = (e.clientX - quizDragStartX) / scale;
+    const dy = (e.clientY - quizDragStartY) / scale;
+
+    const newLeft = Math.max(0, Math.min(1280 - quizWindow.offsetWidth, quizStartLeft + dx));
+    const newTop = Math.max(48, Math.min(720 - quizWindow.offsetHeight, quizStartTop + dy));
+    quizWindow.style.left = `${newLeft}px`;
+    quizWindow.style.top = `${newTop}px`;
+});
+
+window.addEventListener('mouseup', () => {
+    isQuizDragging = false;
+});
+
+// Main Animation Loop
+let lastTimestamp = 0;
+function animate(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+
+    stepSimulation(dt);
+    renderCanvas();
+
+    requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', resizeViewportAndCanvas);
+window.onload = function () {
+    resizeViewportAndCanvas();
+    initSystem();
+    requestAnimationFrame(animate);
+};
+</script>
+</body>
+</html>

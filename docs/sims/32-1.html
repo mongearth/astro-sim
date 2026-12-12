@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우주의 운명 시뮬레이션 - 행성우주과학</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- KaTeX CSS & JS CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060b19;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 1280x720 고정 스테이지 컨테이너 */
+    #app-stage {
+      width: 1280px;
+      height: 720px;
+      background: radial-gradient(circle at 50% 45%, #11214a 0%, #081026 65%, #050a18 100%);
+      position: relative;
+      overflow: hidden;
+      transform-origin: center center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(99, 130, 210, 0.25);
+      border-radius: 12px;
+      color: #f1f5f9;
+      flex-shrink: 0;
+    }
+
+    /* 빅 프리즈 활성화 시 전체 스테이지 냉각 테마 */
+    #app-stage.big-freeze-theme {
+      background: radial-gradient(circle at 50% 45%, #061326 0%, #030914 65%, #01040a 100%);
+    }
+
+    /* 커스텀 슬라이더 스타일 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      border: 2px solid #ffffff;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* 유리 질감 패널 */
+    .glass-panel {
+      background: rgba(13, 23, 48, 0.86);
+      border: 1px solid rgba(125, 162, 235, 0.26);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+    }
+
+    /* 탐구 문제 창 드래그 헤더 */
+    #quiz-header {
+      cursor: grab;
+    }
+    #quiz-header:active {
+      cursor: grabbing;
+    }
+
+    /* KaTeX 미세 조정 */
+    .katex {
+      font-size: 1.0em !important;
+      color: #f8fafc;
+    }
+
+    /* 설명 패널 내부 스크롤바 스타일 */
+    #help-scroll-area {
+      user-select: text;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.45) rgba(15, 23, 42, 0.6);
+    }
+    #help-scroll-area::-webkit-scrollbar {
+      width: 6px;
+    }
+    #help-scroll-area::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    #help-scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 999px;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.6); }
+      50% { box-shadow: 0 0 32px rgba(125, 211, 252, 0.98); }
+    }
+    .end-switch-glow {
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- 1280 x 720 비율 고정 메인 프레임 -->
+  <div id="app-stage" class="flex flex-col p-3.5 gap-3">
+    
+    <!-- 1. 위쪽 제목 줄 (Header) -->
+    <header class="glass-panel h-14 px-5 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"></ellipse>
+            <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(35 12 12)"></ellipse>
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-white">우주의 운명 시뮬레이션</h1>
+        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/35">
+          행성우주과학
+        </span>
+      </div>
+
+      <!-- 오른쪽 유틸리티 버튼 그룹: 탐구 문제, 설명, 초기화, 전체화면 -->
+      <div class="flex items-center gap-2.5">
+        <button id="btn-quiz" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 text-sm font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+          </svg>
+          탐구 문제
+        </button>
+
+        <button id="btn-help" type="button" class="px-3.5 py-1.5 rounded-lg bg-slate-700/60 hover:bg-slate-600/70 text-slate-200 border border-slate-500/40 text-sm font-medium transition">
+          설명
+        </button>
+
+        <button id="btn-reset-all" type="button" class="px-3.5 py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 border border-sky-400/40 text-sm font-medium transition">
+          초기화
+        </button>
+
+        <button id="btn-fullscreen" type="button" class="px-3.5 py-1.5 rounded-lg bg-indigo-600/40 hover:bg-indigo-600/60 text-white border border-indigo-400/40 text-sm font-medium transition">
+          전체화면
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 본문 3단 배치 (왼쪽 조작판 / 가운데 우주 입자 그림 / 오른쪽 수치와 그래프) -->
+    <main class="flex-1 grid grid-cols-12 gap-3 min-h-0">
+      
+      <!-- 왼쪽 조작판 (3컬럼) -->
+      <section class="col-span-3 glass-panel p-3.5 flex flex-col justify-between">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+            <h2 class="text-base font-bold text-sky-300">우주 초기 조건 조작</h2>
+            <span class="text-[11px] text-slate-400">균일 우주 모델</span>
+          </div>
+
+          <!-- 최초 물질량 슬라이더 (0 ~ 5) -->
+          <div class="bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/60 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <label for="slider-matter" class="text-xs font-semibold text-slate-200">최초 물질량 (ρ0)</label>
+              <span id="val-matter" class="text-sm font-bold text-sky-400 font-mono">1.00</span>
+            </div>
+            <input id="slider-matter" type="range" min="0" max="5" step="0.05" value="1.0" />
+            <div class="flex justify-between text-[10px] text-slate-400">
+              <span>0 (발산)</span>
+              <span>0.25</span>
+              <span>1.0</span>
+              <span>3.0</span>
+              <span>5.0</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-snug">
+              초기 물질 밀도 비를 조절합니다. 0이면 팽창 속력이 발산합니다.
+            </p>
+          </div>
+
+          <!-- 만유인력 상수 G/G0 슬라이더 (0 ~ 3) -->
+          <div class="bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/60 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <label for="slider-gravity" class="text-xs font-semibold text-slate-200">만유인력 상수 (G/G0)</label>
+              <span id="val-gravity" class="text-sm font-bold text-emerald-400 font-mono">1.00</span>
+            </div>
+            <input id="slider-gravity" type="range" min="0" max="3" step="0.05" value="1.0" />
+            <div class="flex justify-between text-[10px] text-slate-400">
+              <span>0.0</span>
+              <span>1.0 (기준)</span>
+              <span>3.0</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-snug">
+              중력 결합 세기를 조절합니다. 클수록 팽창을 강하게 감속시킵니다.
+            </p>
+          </div>
+
+          <!-- 기준 척도 인자 a0 슬라이더 (0.20 ~ 2.00) -->
+          <div class="bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/60 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <label for="slider-scale0" class="text-xs font-semibold text-slate-200">기준 척도 인자 (a0)</label>
+              <span id="val-scale0" class="text-sm font-bold text-purple-300 font-mono">1.00</span>
+            </div>
+            <input id="slider-scale0" type="range" min="0.2" max="2.0" step="0.05" value="1.0" />
+            <div class="flex justify-between text-[10px] text-slate-400">
+              <span>0.20</span>
+              <span>1.00 (기준)</span>
+              <span>2.00</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-snug">
+              공간의 기준 팽창 배율을 조절하여 우주 크기와 부피를 변화시킵니다.
+            </p>
+          </div>
+
+          <!-- 단순화 가정 및 조작 안내 박스 -->
+          <div class="bg-indigo-950/50 p-2.5 rounded-xl border border-indigo-500/25 space-y-1">
+            <div class="text-[11px] font-bold text-indigo-300">시뮬레이션 가정 및 탐험 안내</div>
+            <ul class="text-[10px] text-slate-300 space-y-0.5 list-disc pl-3.5 leading-snug">
+              <li>암흑 물질·에너지가 없는 균일 우주 모델이며 한 점(a = 0)에서 출발합니다.</li>
+              <li>캔버스 드래그·휠·방향키(WASD)·우측 하단 패드로 2D 우주 공간을 직접 이동할 수 있습니다.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 하단 재생 및 다시 하기 버튼 -->
+        <div class="space-y-1.5 pt-2 border-t border-slate-700/70">
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-play-pause" type="button" class="py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-sky-500/20 flex items-center justify-center gap-1.5">
+              <span id="play-icon">▶</span>
+              <span id="play-text">재생</span>
+            </button>
+            <button id="btn-replay" type="button" class="py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition border border-slate-500/40 flex items-center justify-center gap-1.5">
+              <span>↺</span>
+              <span>다시 하기</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 가운데 우주 팽창 입자 시각화 (6컬럼) -->
+      <section class="col-span-6 glass-panel p-3 flex flex-col relative overflow-hidden">
+        <!-- 상단 상태 표시 오버레이 -->
+        <div class="flex items-center justify-between mb-2 px-1 z-10 shrink-0 gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-bold text-slate-200">우주 공간 입자 관측</span>
+            <span id="sim-time-badge" class="px-2 py-0.5 rounded bg-slate-800/90 text-xs font-mono text-sky-300 border border-slate-700">
+              경과 시간: 0.0 억 년
+            </span>
+            <span id="sim-vol-badge" class="px-2 py-0.5 rounded bg-slate-800/90 text-xs font-mono text-indigo-300 border border-slate-700">
+              우주 부피: 0.00 V0
+            </span>
+          </div>
+          <div id="fate-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0">
+            평탄 우주 (Flat Universe)
+          </div>
+        </div>
+
+        <!-- 은하 입자 캔버스 컨테이너 -->
+        <div id="universe-canvas-wrap" class="relative flex-1 w-full rounded-xl overflow-hidden bg-[#020510] border border-slate-800 cursor-grab active:cursor-grabbing">
+          <canvas id="universe-canvas" width="600" height="580" class="w-full h-full block"></canvas>
+
+          <!-- 우측 상단 실시간 우주 시간 / 우주 부피 HUD 박스 -->
+          <div class="absolute top-2.5 right-2.5 bg-slate-950/85 border border-slate-700/75 rounded-lg px-3 py-1.5 text-right backdrop-blur-xs pointer-events-none space-y-0.5 z-10">
+            <div id="hud-scale" class="text-[11px] font-bold font-mono text-slate-200">척도 인자 a = 0.00</div>
+            <div id="hud-time" class="text-[11px] font-mono text-sky-300">경과 시간: 0.0 억 년</div>
+            <div id="hud-volume" class="text-[11px] font-mono text-indigo-300">우주 부피: 0.00 V0</div>
+          </div>
+
+          <!-- 1,000억 년 이상 경과 + 열린/평탄 우주 팽창 중일 때 캔버스 정중앙에 나타나는 [우주의 끝] 스위치 -->
+          <div id="end-of-universe-bar" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-2">
+            <button id="btn-end-universe" type="button" class="end-switch-glow flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-slate-950/95 hover:bg-slate-900 border-2 border-cyan-400/90 text-cyan-100 text-sm font-extrabold transition shadow-2xl">
+              <span class="flex items-center gap-2">
+                <span class="text-base">🕳️</span>
+                <span>우주의 끝</span>
+              </span>
+              <!-- 토글 스위치 시각 인디케이터 -->
+              <span id="end-switch-track" class="w-10 h-5 rounded-full bg-slate-700 border border-slate-500 p-0.5 flex items-center">
+                <span id="end-switch-thumb" class="w-3.5 h-3.5 rounded-full bg-slate-300 transform translate-x-0"></span>
+              </span>
+            </button>
+            <span id="end-switch-hint" class="px-3 py-1 rounded-full bg-slate-950/90 border border-cyan-500/40 text-[11px] font-semibold text-cyan-200 pointer-events-none">
+              1,000억 년 이상 팽창 지속 — 스위치를 눌러 우주의 종말 관측
+            </span>
+          </div>
+
+          <!-- 빅 프리즈(우주의 끝) 상태 안내 문구: 페이드 인 없이 처음부터 끝까지 100% 선명하게 전부 표시 -->
+          <div id="blackhole-epitaph" class="hidden pointer-events-none absolute top-[58%] left-1/2 -translate-x-1/2 w-[94%] max-w-[540px] bg-slate-950/92 border border-cyan-400/60 rounded-xl px-4 py-2.5 text-center z-20 shadow-2xl space-y-1">
+            <div class="text-sm font-extrabold text-cyan-200 tracking-tight">
+              마지막 초대질량 블랙홀마저 증발하여 꺼졌습니다
+            </div>
+            <p class="text-xs font-semibold text-slate-100 leading-snug">
+              빅 프리즈 (Big Freeze - 열적 죽음): 우주의 모든 에너지가 고갈되어 절대 영도에 도달한 상태
+            </p>
+          </div>
+
+          <!-- 빅 크런치 (닫힌 우주 충돌 완료) 배너 -->
+          <div id="crunch-overlay" class="hidden absolute top-3 left-3 max-w-[330px] px-3.5 py-2 rounded-xl bg-amber-950/95 border border-amber-400/80 text-left shadow-xl z-20 pointer-events-none">
+            <div class="text-xs font-extrabold text-amber-300 tracking-wide mb-0.5">
+              빅 크런치 (Big Crunch)
+            </div>
+            <p class="text-[11px] text-amber-100 leading-snug">
+              강한 중력 수축으로 모든 은하와 물질 입자가 한 점으로 충돌하여 수렴했습니다.
+            </p>
+          </div>
+
+          <!-- 빅 슬럼프 (진공 붕괴 - Big Slurp) 배너: 페이드 인 없이 즉시 선명하게 전체 표시 -->
+          <div id="slurp-overlay" class="hidden pointer-events-none absolute bottom-14 left-1/2 -translate-x-1/2 w-[95%] max-w-[565px] bg-fuchsia-950/95 border-2 border-fuchsia-400/80 rounded-xl px-4 py-2.5 text-center z-20 shadow-2xl space-y-1">
+            <div class="text-sm font-extrabold text-fuchsia-200 tracking-tight">
+              빅 슬럼프 (Big Slurp - 거짓 진공 붕괴)
+            </div>
+            <p class="text-xs font-semibold text-fuchsia-100 leading-snug">
+              준안정 상태인 거짓 진공이 양자 터널링을 통해 에너지가 더 낮은 안정 상태인 진짜 진공으로 전이하면서 진공 버블이 빛의 속도로 팽창해 기존 물리 법칙과 은하를 붕괴시켰습니다. (실제 발생 확률은 이보다 기하급수적으로 낮습니다.)
+            </p>
+          </div>
+
+          <!-- 최초 물질량 0일 때 Error 경고 오버레이 -->
+          <div id="error-overlay" class="hidden absolute inset-0 bg-rose-950/90 flex flex-col items-center justify-center p-6 text-center z-30">
+            <div class="px-4 py-1.5 rounded-full bg-rose-500/30 border border-rose-400 text-rose-200 font-bold text-sm mb-2">
+              계산 불가 상태
+            </div>
+            <div class="text-4xl font-extrabold text-rose-400 tracking-wider mb-2">error</div>
+            <p class="text-sm text-rose-100 max-w-md leading-relaxed">
+              최초 물질량이 <strong>0</strong>이므로 밀도 매개변수가 성립하지 않고 우주 팽창 속력이 발산합니다.<br />
+              최초 물질량을 0보다 큰 값으로 조정한 뒤 다시 실행해 주세요.
+            </p>
+          </div>
+
+          <!-- 좌측 하단 범례 및 2D 관측 좌표/배율 표시 -->
+          <div class="absolute bottom-2.5 left-2.5 flex flex-col gap-1 text-[10px] text-slate-200 bg-slate-950/88 px-2.5 py-1.5 rounded-lg border border-slate-700/80 z-10 pointer-events-none">
+            <div class="flex items-center gap-2.5">
+              <span class="flex items-center gap-1"><span id="legend-dot" class="w-2 h-2 rounded-full bg-sky-300 inline-block"></span> 은하 입자 (1,200개)</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-slate-500 inline-block"></span> 공변 거리 격자</span>
+            </div>
+            <div id="cam-coords-text" class="font-mono text-cyan-300">
+              관측 위치 (X: 0.00, Y: 0.00) · 배율 1.0x
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 오른쪽 핵심 수식, 실시간 수치, 척도 인자 그래프 (3컬럼) -->
+      <section class="col-span-3 glass-panel p-3.5 flex flex-col justify-between gap-2">
+        
+        <!-- 핵심 수식 패널 (KaTeX 렌더링) -->
+        <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+          <div class="text-xs font-bold text-sky-300 mb-1 flex items-center justify-between">
+            <span>핵심 우주론 수식</span>
+            <span class="text-[10px] text-slate-400 font-normal">프리드만 방정식 기반</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-center">
+            <div id="formula-omega" class="bg-slate-950/75 py-1 px-1 rounded-lg border border-slate-800 flex items-center justify-center min-h-[38px] text-xs font-semibold text-slate-100"></div>
+            <div id="formula-hubble" class="bg-slate-950/75 py-1 px-1 rounded-lg border border-slate-800 flex items-center justify-center min-h-[38px] text-xs font-semibold text-slate-100"></div>
+            <div id="formula-rhoc" class="bg-slate-950/75 py-1 px-1 rounded-lg border border-slate-800 flex items-center justify-center min-h-[38px] text-xs font-semibold text-slate-100"></div>
+            <div id="formula-vol" class="bg-slate-950/75 py-1 px-1 rounded-lg border border-slate-800 flex items-center justify-center min-h-[38px] text-xs font-semibold text-slate-100"></div>
+          </div>
+        </div>
+
+        <!-- 실시간 측정 수치 패널 (경과 시간 및 우주 부피 포함) -->
+        <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60 space-y-1">
+          <div class="text-xs font-bold text-sky-300 mb-0.5">실시간 관측 수치</div>
+          
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">경과된 우주 시간</span>
+            <span id="num-elapsed-time" class="font-bold font-mono text-sky-300">0.0 억 년</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">우주 부피 (V = V0·a³)</span>
+            <span id="num-volume" class="font-bold font-mono text-indigo-300">0.00 V0</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">밀도 매개변수 (Ω = ρ / ρc)</span>
+            <span id="num-omega" class="font-bold font-mono text-amber-300">1.00</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">현재 밀도 / 임계 밀도 (ρ / ρc)</span>
+            <span id="num-densities" class="font-bold font-mono text-cyan-300">∞ / ∞</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">척도 인자 (a)</span>
+            <span id="num-scale" class="font-bold font-mono text-sky-300">0.00 배</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">팽창률 H (ȧ / a)</span>
+            <span id="num-hubble" class="font-bold font-mono text-emerald-300">∞</span>
+          </div>
+
+          <div class="flex justify-between items-center text-[11px] bg-slate-950/60 px-2.5 py-1 rounded-lg">
+            <span class="text-slate-300">우주의 미래 운명</span>
+            <span id="num-fate" class="font-bold text-emerald-300">평탄 우주</span>
+          </div>
+        </div>
+
+        <!-- 시간에 따른 척도 인자 그래프 (전체 궤적 자동 맞춤) -->
+        <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60 flex-1 flex flex-col min-h-[145px]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-sky-300">시간에 따른 우주 크기 변화</span>
+            <span class="text-[10px] text-slate-400">전체 궤적 자동 맞춤</span>
+          </div>
+          <div class="relative flex-1 w-full bg-slate-950/80 rounded-lg border border-slate-800 overflow-hidden">
+            <canvas id="graph-canvas" width="280" height="135" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- 3. 탐구 문제 플로팅 창 (모달 백드롭 없음, 드래그 이동 가능) -->
+    <div id="quiz-window" class="hidden absolute bottom-5 right-6 w-[410px] bg-[#0c1631]/95 border-2 border-amber-400/50 rounded-2xl shadow-2xl shadow-black/80 z-40 backdrop-blur-md flex flex-col overflow-hidden">
+      <!-- 드래그 가능한 상단 제목 줄 -->
+      <div id="quiz-header" class="px-4 py-2.5 bg-gradient-to-r from-amber-500/25 via-indigo-900/70 to-slate-900 border-b border-amber-400/30 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span class="text-sm font-bold text-amber-200">탐구 문제</span>
+          <span class="text-[11px] text-slate-300">(제목 표시줄을 끌어 이동)</span>
+        </div>
+        <button id="btn-close-quiz" type="button" class="px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-rose-600/80 text-slate-200 hover:text-white text-xs font-bold border border-slate-600/60 transition">
+          닫기
+        </button>
+      </div>
+
+      <!-- 문제 본문 영역 -->
+      <div class="p-4 space-y-3 text-slate-100">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="quiz-num-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40 text-xs font-bold">문제 1</span>
+            <span id="quiz-step-badge" class="px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 text-xs font-semibold">단계: 기본</span>
+          </div>
+          <span id="quiz-progress-text" class="text-xs font-mono text-slate-400">1 / 3</span>
+        </div>
+
+        <p id="quiz-question-text" class="text-sm font-semibold text-white leading-relaxed bg-slate-900/75 p-3 rounded-xl border border-slate-700/70"></p>
+
+        <div id="quiz-options-list" class="space-y-1.5"></div>
+
+        <!-- 정답 확인 전까지 숨겨지는 정답 및 해설 영역 -->
+        <div id="quiz-feedback-box" class="hidden p-3 rounded-xl border text-xs space-y-1 leading-relaxed">
+          <div id="quiz-feedback-status" class="font-bold text-sm"></div>
+          <div id="quiz-feedback-answer" class="font-semibold"></div>
+          <div id="quiz-feedback-explanation" class="text-slate-200"></div>
+        </div>
+
+        <!-- 세 문제를 모두 풀면 표시되는 최종 맞은 개수 및 다시 풀기 영역 -->
+        <div id="quiz-summary-box" class="hidden p-3 rounded-xl bg-indigo-950/80 border border-indigo-400/45 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-indigo-300 font-semibold">탐구 문제 완료</div>
+            <div id="quiz-score-text" class="text-sm font-bold text-white">총 3문제 중 0문제 정답!</div>
+          </div>
+          <button id="btn-retry-quiz" type="button" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition shadow">
+            다시 풀기
+          </button>
+        </div>
+
+        <!-- 하단 이전 / 정답 확인 / 다음 버튼 -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-700/70">
+          <button id="btn-prev-quiz" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-slate-200 border border-slate-600/60 transition">
+            ◀ 이전
+          </button>
+          <button id="btn-check-answer" type="button" class="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition shadow-md shadow-sky-500/20">
+            정답 확인
+          </button>
+          <button id="btn-next-quiz" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-slate-200 border border-slate-600/60 transition">
+            다음 ▶
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 설명 패널 (목적, 원리와 수식, 사용 방법, 한계점 / 패널 내부 전용 스크롤) -->
+    <div id="help-modal" class="hidden absolute inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-6">
+      <div class="w-[740px] max-w-full h-[540px] bg-[#0a132c] border border-sky-400/35 rounded-2xl shadow-2xl shadow-black/90 flex flex-col overflow-hidden">
+        <!-- 설명 패널 상단 고정 헤더 -->
+        <div class="px-6 py-3.5 bg-[#0f1c3f] border-b border-slate-700/80 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <h2 class="text-base font-bold text-white tracking-tight">시뮬레이션 설명</h2>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/35">
+              행성우주과학
+            </span>
+          </div>
+          <button id="btn-close-help" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/80 text-xs font-semibold text-slate-200 hover:text-white border border-slate-600/60 transition">
+            닫기
+          </button>
+        </div>
+
+        <!-- 설명 패널 내부 스크롤 영역 -->
+        <div id="help-scroll-area" class="flex-1 overflow-y-auto p-6 space-y-5 text-slate-100 leading-relaxed">
+          
+          <!-- 1. 목적 -->
+          <section class="bg-slate-900/75 border border-slate-700/70 rounded-xl p-4 space-y-2">
+            <h3 class="text-base font-bold text-sky-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-sky-400 inline-block"></span>
+              목적
+            </h3>
+            <p class="text-sm text-slate-200 leading-7">
+              대부분의 우주 시뮬레이션은 이미 있는 우주 현상을 관찰하거나 이를 수식적으로 재현하는 것에 그치지 않지만, 나는 그러한 우주의 이론적 과거와 미래를 구현하는 것에 관심을 가졌다. 이는 우주의 팽창과 가장 직접적으로 연결된다. 그리고 그 우주의 중력 수축과 팽창을 서술하기 위해 암흑 물질과 암흑 에너지라는 개념이 도입되었으나, 이번 시뮬레이션에서는 암흑물질을 제하고 계산을 시행하였다,
+            </p>
+          </section>
+
+          <!-- 2. 원리와 수식 -->
+          <section class="bg-slate-900/75 border border-slate-700/70 rounded-xl p-4 space-y-2">
+            <h3 class="text-base font-bold text-emerald-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-emerald-400 inline-block"></span>
+              원리와 수식
+            </h3>
+            <p class="text-sm text-slate-200 leading-7">
+              우주의 임계 밀도보다 현재 밀도가 크거나 같으면, 우주 팽창 속도가 점점 느려지면서도 끊임없이 팽창하는 열린 우주(우주 팽창 속도가 0으로 수렴하는 경우에는 평탄 우주라고 한다), 임계 밀도가 현재 밀도보다 크게 되면, 점점 우주 팽창 속도가 느려지다가 우주가 다시 수축하는 닫힌 우주가 된다. 이 현재 우주 밀도와 임계 우주 밀도의 비를 <span id="help-tex-omega-word" class="font-semibold text-amber-200">Ω</span>라고 정의한다. 그리고 이 밀도는 여러가지 방정식에 의해 의존하는데, 이를 프리드만 방정식이라고 한다. (핵심 수식: <span id="help-tex-formula-omega">Ω = ρ/ρc</span>, <span id="help-tex-formula-hubble">H = ȧ/a</span>, <span id="help-tex-formula-rhoc">ρc = 3H²/8πG</span>, <span id="help-tex-formula-vol">V = V0 a³</span>)
+            </p>
+          </section>
+
+          <!-- 3. 사용 방법 -->
+          <section class="bg-slate-900/75 border border-slate-700/70 rounded-xl p-4 space-y-2">
+            <h3 class="text-base font-bold text-amber-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-amber-400 inline-block"></span>
+              사용 방법
+            </h3>
+            <p class="text-sm text-slate-200 leading-7">
+              사용자가 최초 물질량, 만유인력 상수, 기준 척도 인자를 설정하면, 그에 따라 시뮬레이터가 프리드먼 방정식을 계산하고, 이걸 기반으로 게산 결과를 스크린에 나타내어 우주의 운명을 분석한다. 우주가 계속 팽창하며 열적 죽음에 따르는 빅 프리즈, 언젠가부터 우주가 수축하며 한순간 점으로 보이는 빅 크런치가 있다.
+            </p>
+          </section>
+
+          <!-- 4. 한계점 -->
+          <section class="bg-slate-900/75 border border-slate-700/70 rounded-xl p-4 space-y-2">
+            <h3 class="text-base font-bold text-rose-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-rose-400 inline-block"></span>
+              한계점
+            </h3>
+            <p class="text-sm text-slate-200 leading-7">
+              말했다시피 암흑 물질과 암흑 에너지를 도입하지 않아 우리 우주의 정확한 모델을 말하기 어렵고, 우주 가속 팽창에 의해 입자 간 모든 상호작용을 이겨 물질 자체가 분해되는 빅 립 가설을 담아내지 못하였다.
+            </p>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 우주론 물리 모델 및 핵심 수식 주석 (빅뱅 특이점 a = 0 출발 표준 프리드만 모델)
+     * 1. 기준 설정: 기준 허블 매개변수 H_0 = 1, 기준 만유인력 상수 G_0 = 1, 기준 척도 인자 a_0 (기본 1.0)
+     *    우주 시간 환산: 무차원 시간 t = 1 당 138억 년 경과 (\Delta t_{억년} = t \times 138)
+     *    따라서 t \approx 7.25 일 때 경과 우주 시간 = 1,000억 년에 도달한다.
+     * 2. 초기 밀도 매개변수: \Omega_0 = \rho_0 \cdot G (기준 척도 인자 도달 시점의 밀도비)
+     * 3. 프리드만 방정식 (t = 0, a = 0 빅뱅 특이점 출발):
+     *    \left(\frac{\dot{a}}{a_0}\right)^2 = H_0^2 \left[ \frac{\Omega_0}{(a/a_0)} + (1 - \Omega_0) \right]
+     *    - 초기 극소 시간(t \to 0^+) 해석해: \frac{a(t)}{a_0} \approx \left(\frac{3}{2} H_0 \sqrt{\Omega_0}\, t\right)^{2/3}
+     *    - 가속도 방정식(RK4 적분용): \ddot{a} = -\frac{1}{2} H_0^2 a_0^3 \frac{\Omega_0}{a^2}
+     *    - 실시간 밀도 및 임계 밀도: \rho(t) = \frac{\rho_0}{(a/a_0)^3}, \quad \rho_c(t) = \frac{3 H(t)^2}{8 \pi G}, \quad \Omega(t) = \frac{\rho(t)}{\rho_c(t)}
+     *    - 우주 부피: V(t) = V_0 a(t)^3
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. 1280 x 720 한 화면 맞춤 스케일링
+    // ============================================================================
+    let currentStageScale = 1.0;
+
+    function fitStageToViewport() {
+      const stage = document.getElementById('app-stage');
+      if (!stage) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const scale = Math.min(vw / 1280, vh / 720);
+      currentStageScale = scale;
+      stage.style.transform = `scale(${scale})`;
+    }
+
+    // ============================================================================
+    // 2. KaTeX 핵심 수식 렌더링 (오른쪽 상단 수식 및 설명 패널 내 수식 렌더링)
+    // ============================================================================
+    function renderFormulas() {
+      const formulas = [
+        { id: 'formula-omega', tex: '\\Omega = \\frac{\\rho}{\\rho_c}', fallback: 'Ω = ρ / ρc' },
+        { id: 'formula-hubble', tex: 'H = \\frac{\\dot{a}}{a}', fallback: 'H = ȧ / a' },
+        { id: 'formula-rhoc', tex: '\\rho_c = \\frac{3H^2}{8\\pi G}', fallback: 'ρc = 3H² / 8πG' },
+        { id: 'formula-vol', tex: 'V = V_0 a^3', fallback: 'V = V0 a³' },
+        { id: 'help-tex-omega-word', tex: '\\Omega', fallback: 'Ω' },
+        { id: 'help-tex-formula-omega', tex: '\\Omega = \\frac{\\rho}{\\rho_c}', fallback: 'Ω = ρ/ρc' },
+        { id: 'help-tex-formula-hubble', tex: 'H = \\frac{\\dot{a}}{a}', fallback: 'H = ȧ/a' },
+        { id: 'help-tex-formula-rhoc', tex: '\\rho_c = \\frac{3H^2}{8\\pi G}', fallback: 'ρc = 3H²/8πG' },
+        { id: 'help-tex-formula-vol', tex: 'V = V_0 \\cdot a^3', fallback: 'V = V0 · a³' }
+      ];
+
+      formulas.forEach((item) => {
+        const el = document.getElementById(item.id);
+        if (!el) return;
+        try {
+          if (window.katex && typeof window.katex.render === 'function') {
+            window.katex.render(item.tex, el, {
+              throwOnError: false,
+              displayMode: false
+            });
+          } else {
+            el.textContent = item.fallback;
+          }
+        } catch (err) {
+          el.textContent = item.fallback;
+        }
+      });
+    }
+
+    // ============================================================================
+    // 3. 시뮬레이션 물리 상태 및 2D 우주 공간 탐험 카메라 상태
+    // ============================================================================
+    const H0_NORM = 1.0;
+    const V0_NORM = 1.0;
+    const TIME_TO_BILLION_YEARS = 138.0; // 무차원 시간 1 = 138억 년
+    const BIG_FREEZE_THRESHOLD_BY = 1000.0; // 1,000억 년 경과 시 우주의 끝 스위치 활성화
+    const SLURP_INTERVAL_BY = 20.0; // 20억 년 단위로 진공 붕괴 판정
+    const SLURP_PROBABILITY = 0.005; // 20억 년당 0.5% (0.005) 발생 확률
+
+    const simState = {
+      matter: 1.00,        // 최초 물질량 \rho_0
+      gravity: 1.00,       // 만유인력 상수 G/G0
+      scale0: 1.00,        // 기준 척도 인자 a_0 (0.20 ~ 2.00)
+      isPlaying: false,    // 재생 여부
+      time: 0,             // 무차원 경과 시간 (t = 0 시작)
+      scaleFactor: 0.0,    // 척도 인자 a(t) (빅뱅 특이점 a = 0 시작)
+      aDot: 0.0,           // 척도 인자 변화율 \dot{a}(t)
+      crunched: false,     // 닫힌 우주 빅 크런치 도달 여부
+      crunchAnimTime: 0,   // 빅 크런치 충돌 섬광/충격파 경과 시간(초)
+      bigFreeze: false,    // [우주의 끝] 빅 프리즈 스위치 활성 여부
+      freezeAnimTime: 0,   // 빅 프리즈 마지막 블랙홀 증발 경과 시간(초)
+      bigSlurp: false,     // [빅 슬럼프] 거짓 진공 붕괴 발생 여부
+      slurpAnimTime: 0,    // 진공 버블 팽창 경과 시간(초)
+      slurpOriginX: 0,     // 진공 버블 핵생성 2D 상대 X 오프셋
+      slurpOriginY: 0,     // 진공 버블 핵생성 2D 상대 Y 오프셋
+      lastSlurpEpoch: 0,   // 마지막으로 판정한 20억 년 단위 구간 번호
+      history: [{ t: 0, a: 0.0 }],
+      predictedCurve: [],  // 전체 미래 예측 곡선 [{ t, a }]
+      predictedMaxT: 8.7,  // 전체 예측 곡선 최대 t (약 1,200억 년)
+      predictedMaxA: 5.0   // 전체 예측 곡선 최대 a
+    };
+
+    // 사용자가 2차원 우주 공간을 직접 이동·확대하며 탐험하는 카메라 상태
+    const spaceCam = {
+      x: 0,        // 화면 중심 대비 2D X 오프셋 (px)
+      y: 0,        // 화면 중심 대비 2D Y 오프셋 (px)
+      zoom: 1.0,   // 줌 배율 (0.35 ~ 4.0)
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      camStartX: 0,
+      camStartY: 0,
+      keysPressed: {}
+    };
+
+    const PARTICLE_COUNT = 1200;
+    const particles = [];
+
+    function initParticles() {
+      particles.length = 0;
+      const starColors = [
+        '#e0f2fe',
+        '#bae6fd',
+        '#fef08a',
+        '#ddd6fe',
+        '#ffffff',
+        '#a5f3fc'
+      ];
+
+      let seed = 4219;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      }
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const u = rand();
+        const v = rand();
+        const w = rand();
+        const theta = 2 * Math.PI * u;
+        const phi = Math.acos(2 * v - 1);
+        const r = Math.cbrt(w) * 1.45;
+
+        const x = r * Math.sin(phi) * Math.cos(theta);
+        const y = r * Math.sin(phi) * Math.sin(theta);
+        const z = r * Math.cos(phi);
+
+        particles.push({
+          x,
+          y,
+          z,
+          size: 0.95 + rand() * 1.65,
+          color: starColors[i % starColors.length],
+          alpha: 0.5 + rand() * 0.5
+        });
+      }
+    }
+
+    function computeInitialOmega() {
+      if (simState.matter <= 0) return NaN;
+      return simState.matter * simState.gravity;
+    }
+
+    function getFateType(omega0) {
+      if (isNaN(omega0)) return 'error';
+      if (Math.abs(omega0 - 1.0) < 1e-4) return 'flat';
+      if (omega0 < 1.0) return 'open';
+      return 'closed';
+    }
+
+    function accelFriedmann(a, omega0, a0) {
+      const safeA = Math.max(0.015 * a0, a);
+      return -0.5 * H0_NORM * H0_NORM * Math.pow(a0, 3) * omega0 / (safeA * safeA);
+    }
+
+    function getBigBangSeedState(omega0, a0) {
+      const tSeed = 0.004;
+      if (omega0 > 1e-4) {
+        const u = Math.pow(1.5 * H0_NORM * Math.sqrt(omega0) * tSeed, 2 / 3);
+        const aSeed = a0 * u;
+        const vSeed = a0 * H0_NORM * Math.sqrt(omega0 / u + (1 - omega0));
+        return { t: tSeed, a: aSeed, v: vSeed };
+      } else {
+        return { t: tSeed, a: a0 * H0_NORM * tSeed, v: a0 * H0_NORM };
+      }
+    }
+
+    // 현재 초기 조건에서 전체 미래 궤적을 미리 적분하여 그래프 축 범위에 100% 담기
+    // 열린·평탄 우주는 1,000억 년 이후(1,200억 년 = t 약 8.70)까지 전체 궤적을 표시
+    function computeFullTrajectory() {
+      const omega0 = computeInitialOmega();
+      const a0 = simState.scale0;
+      if (isNaN(omega0)) {
+        simState.predictedCurve = [];
+        simState.predictedMaxT = 8.7;
+        simState.predictedMaxA = 5.0 * a0;
+        return;
+      }
+
+      const fate = getFateType(omega0);
+      const seed = getBigBangSeedState(omega0, a0);
+      const pts = [{ t: 0, a: 0.0 }, { t: seed.t, a: seed.a }];
+      let a = seed.a;
+      let v = seed.v;
+      let t = seed.t;
+      const dt = 0.012;
+      let maxA = seed.a;
+
+      // 열린 우주 & 평탄 우주: 약 1,200억 년 (t = 8.70)까지 전체 궤적 계산
+      // 닫힌 우주: 빅뱅 -> 최대 팽창 -> 빅 크런치 수축 완료까지 계산
+      const maxTimeLimit = fate === 'closed' ? 140.0 : 8.70;
+      const maxSteps = 18000;
+
+      for (let step = 0; step < maxSteps; step++) {
+        const k1a = v;
+        const k1v = accelFriedmann(a, omega0, a0);
+
+        const k2a = v + 0.5 * dt * k1v;
+        const k2v = accelFriedmann(a + 0.5 * dt * k1a, omega0, a0);
+
+        const k3a = v + 0.5 * dt * k2v;
+        const k3v = accelFriedmann(a + 0.5 * dt * k2a, omega0, a0);
+
+        const k4a = v + dt * k3v;
+        const k4v = accelFriedmann(a + dt * k3a, omega0, a0);
+
+        a += (dt / 6) * (k1a + 2 * k2a + 2 * k3a + k4a);
+        v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+        t += dt;
+
+        if (fate === 'closed') {
+          const aMaxAnalytical = a0 * (omega0 / (omega0 - 1));
+          if (a >= aMaxAnalytical) {
+            a = aMaxAnalytical;
+            if (v > 0) v = -0.0001;
+          }
+          if (a <= 0.0 && v < 0) {
+            pts.push({ t, a: 0.0 });
+            break;
+          }
+        }
+
+        if (a > maxA) maxA = a;
+        if (step % 2 === 0) {
+          pts.push({ t, a: Math.max(0, a) });
+        }
+
+        if (t >= maxTimeLimit) break;
+      }
+
+      simState.predictedCurve = pts;
+      simState.predictedMaxT = Math.max(1.0, t);
+      simState.predictedMaxA = Math.max(1.0, maxA * 1.12);
+    }
+
+    function computeInstantPhysics() {
+      const omega0 = computeInitialOmega();
+      const a0 = simState.scale0;
+      if (isNaN(omega0)) {
+        return { error: true };
+      }
+
+      if (simState.bigFreeze) {
+        const aFreeze = Math.max(simState.scaleFactor * 2.5, 10.0 * a0);
+        const volFreeze = V0_NORM * Math.pow(aFreeze, 3);
+        const rhoFreeze = simState.matter / Math.pow(aFreeze / a0, 3);
+        return {
+          error: false,
+          omega0,
+          omegaT: omega0 < 1.0 ? 0.00 : 1.00,
+          rhoNorm: rhoFreeze,
+          rhocNorm: 0.00,
+          H: 0.00,
+          volume: volFreeze,
+          a: aFreeze,
+          elapsedBillionYears: Math.max(simState.time * TIME_TO_BILLION_YEARS, 1000.0)
+        };
+      }
+
+      if (simState.time === 0 && simState.scaleFactor === 0 && !simState.crunched) {
+        return {
+          error: false,
+          omega0,
+          omegaT: omega0,
+          rhoNorm: Infinity,
+          rhocNorm: Infinity,
+          H: Infinity,
+          volume: 0.0,
+          a: 0.0,
+          elapsedBillionYears: 0.0,
+          isSingularityStart: true
+        };
+      }
+
+      const a = Math.max(0.005 * a0, simState.scaleFactor);
+      const aDot = simState.crunched ? 0 : simState.aDot;
+      const H = aDot / a;
+      const normA = a / a0;
+      const rhoNorm = simState.matter / Math.pow(normA, 3);
+      const rhocNorm = simState.gravity > 0
+        ? Math.pow(H / H0_NORM, 2) / simState.gravity
+        : Infinity;
+
+      const omegaT = (rhocNorm > 0 && isFinite(rhocNorm))
+        ? rhoNorm / rhocNorm
+        : (simState.gravity === 0 ? 0 : Infinity);
+
+      const volume = V0_NORM * Math.pow(simState.scaleFactor, 3);
+      const elapsedBillionYears = simState.time * TIME_TO_BILLION_YEARS;
+
+      return {
+        error: false,
+        omega0,
+        omegaT,
+        rhoNorm,
+        rhocNorm,
+        H,
+        volume,
+        a: simState.scaleFactor,
+        elapsedBillionYears,
+        isSingularityStart: false
+      };
+    }
+
+    // ============================================================================
+    // 4. 캔버스 크기 동기화 및 2D 카메라 변환 기반 렌더링
+    // ============================================================================
+    function syncCanvasSizes() {
+      const uCanvas = document.getElementById('universe-canvas');
+      const uWrap = document.getElementById('universe-canvas-wrap');
+      if (uCanvas && uWrap) {
+        const w = uWrap.clientWidth || 600;
+        const h = uWrap.clientHeight || 580;
+        if (w > 0 && h > 0) {
+          uCanvas.width = w;
+          uCanvas.height = h;
+        }
+      }
+
+      const gCanvas = document.getElementById('graph-canvas');
+      if (gCanvas && gCanvas.parentElement) {
+        const gw = gCanvas.parentElement.clientWidth || 280;
+        const gh = gCanvas.parentElement.clientHeight || 135;
+        if (gw > 0 && gh > 0) {
+          gCanvas.width = gw;
+          gCanvas.height = gh;
+        }
+      }
+    }
+
+    function updateCameraHUD() {
+      const coordsEl = document.getElementById('cam-coords-text');
+      if (!coordsEl) return;
+      const normX = (-spaceCam.x / 100).toFixed(2);
+      const normY = (spaceCam.y / 100).toFixed(2);
+      coordsEl.textContent = `관측 위치 (X: ${normX}, Y: ${normY}) · 배율 ${spaceCam.zoom.toFixed(1)}x`;
+    }
+
+    function drawUniverse() {
+      const canvas = document.getElementById('universe-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      // 2D 우주 공간 탐험 카메라 중심 좌표 (원점 + 사용자 이동 오프셋)
+      const originX = w * 0.5 + spaceCam.x;
+      const originY = h * 0.5 + spaceCam.y;
+      const zoom = spaceCam.zoom;
+
+      const omega0 = computeInitialOmega();
+      const fate = getFateType(omega0);
+
+      // 1. 배경 우주 그라데이션 (빅 프리즈 활성화 시 절대 암흑으로 전환)
+      const bgGrad = ctx.createRadialGradient(originX, originY, 10, originX, originY, Math.max(w, h) * 0.9);
+      if (simState.bigFreeze) {
+        bgGrad.addColorStop(0, '#040b18');
+        bgGrad.addColorStop(0.55, '#010308');
+        bgGrad.addColorStop(1, '#000000');
+      } else {
+        bgGrad.addColorStop(0, '#0b1736');
+        bgGrad.addColorStop(0.55, '#04091a');
+        bgGrad.addColorStop(1, '#01030a');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      const displayA = simState.matter > 0 ? simState.scaleFactor : 0.0;
+      const baseRadius = Math.min(w, h) * 0.34 * zoom;
+
+      // 2. 공변 거리 동심원 격자 및 2D 좌표 보조선 (빅 프리즈가 아닐 때 표시)
+      if (!simState.bigFreeze) {
+        const ringRadii = [0.4, 0.8, 1.2, 1.6, 2.2];
+        ctx.lineWidth = 1;
+        ringRadii.forEach((rMult, idx) => {
+          const radius = baseRadius * rMult * Math.max(0.05, displayA);
+          if (radius > 4 && radius < Math.max(w, h) * 4.5) {
+            ctx.beginPath();
+            ctx.arc(originX, originY, radius, 0, Math.PI * 2);
+            const baseAlpha = idx === 1 ? 0.25 : 0.13;
+            ctx.strokeStyle = `rgba(148, 163, 184, ${baseAlpha})`;
+            ctx.stroke();
+          }
+        });
+
+        // 우주 원점(0,0) 십자선
+        ctx.beginPath();
+        ctx.moveTo(originX - 14 * zoom, originY);
+        ctx.lineTo(originX + 14 * zoom, originY);
+        ctx.moveTo(originX, originY - 14 * zoom);
+        ctx.lineTo(originX, originY + 14 * zoom);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      // 3. 1,200개 은하 입자 3D 원근 투영 + 2D 공간 탐험 이동·줌 반영
+      // 빅 프리즈 활성화 시 모든 은하가 식어 어둠 속으로 사라짐
+      // 빅 슬럼프 활성화 시 진공 버블 경계 내부의 은하는 진공 붕괴로 소멸
+      const bubbleCenterX = originX + simState.slurpOriginX * zoom;
+      const bubbleCenterY = originY + simState.slurpOriginY * zoom;
+      const bubbleRadius = simState.bigSlurp ? simState.slurpAnimTime * 195 * zoom : 0;
+
+      if (!simState.bigFreeze) {
+        const fov = 2.6;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          const px = p.x * displayA;
+          const py = p.y * displayA;
+          const pz = p.z * displayA;
+
+          const depth = fov + pz;
+          if (depth <= 0.15) continue;
+
+          const perspective = fov / depth;
+          const sx = originX + px * baseRadius * perspective;
+          const sy = originY + py * baseRadius * perspective;
+
+          if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+
+          // 진공 버블 내부로 삼켜진 은하는 소멸
+          if (simState.bigSlurp) {
+            const distToBubble = Math.hypot(sx - bubbleCenterX, sy - bubbleCenterY);
+            if (distToBubble < bubbleRadius - 4 * zoom) continue;
+          }
+
+          const dotRadius = Math.max(0.8, p.size * perspective * Math.sqrt(zoom) * (0.85 + 0.12 * Math.min(displayA, 2.5)));
+          const alpha = Math.min(1, p.alpha * perspective * 0.92);
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (displayA > 0.15 && p.size > 2.1 && perspective > 0.85) {
+            ctx.globalAlpha = alpha * 0.28;
+            ctx.fillStyle = fate === 'closed' ? '#fde68a' : fate === 'open' ? '#7dd3fc' : '#a7f3d0';
+            ctx.beginPath();
+            ctx.arc(sx, sy, dotRadius * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 3-2. [빅 슬럼프] 진공 버블(True Vacuum Bubble) 시각 이미지 렌더링
+      if (simState.bigSlurp && bubbleRadius > 0) {
+        ctx.save();
+
+        // 진공 버블 내부 진공 붕괴 영역 (깊은 자홍·보라빛 새 진공 장)
+        const innerGrad = ctx.createRadialGradient(
+          bubbleCenterX,
+          bubbleCenterY,
+          Math.max(1, bubbleRadius * 0.1),
+          bubbleCenterX,
+          bubbleCenterY,
+          bubbleRadius
+        );
+        innerGrad.addColorStop(0, 'rgba(18, 4, 34, 0.94)');
+        innerGrad.addColorStop(0.72, 'rgba(46, 10, 74, 0.92)');
+        innerGrad.addColorStop(0.93, 'rgba(192, 38, 211, 0.65)');
+        innerGrad.addColorStop(1, 'rgba(244, 114, 182, 0.95)');
+
+        ctx.fillStyle = innerGrad;
+        ctx.beginPath();
+        ctx.arc(bubbleCenterX, bubbleCenterY, bubbleRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 진공 버블 내부 양자 거품 파동 고리
+        const subRingR1 = bubbleRadius * 0.62;
+        const subRingR2 = bubbleRadius * 0.34;
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.22)';
+        ctx.lineWidth = 1.2;
+        if (subRingR1 > 8) {
+          ctx.beginPath();
+          ctx.arc(bubbleCenterX, bubbleCenterY, subRingR1, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (subRingR2 > 8) {
+          ctx.beginPath();
+          ctx.arc(bubbleCenterX, bubbleCenterY, subRingR2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 진공 버블 외곽 고에너지 장벽 (빛의 속도로 전파되는 충격파 막)
+        const wallGlow = ctx.createRadialGradient(
+          bubbleCenterX,
+          bubbleCenterY,
+          Math.max(0, bubbleRadius - 12 * zoom),
+          bubbleCenterX,
+          bubbleCenterY,
+          bubbleRadius + 16 * zoom
+        );
+        wallGlow.addColorStop(0, 'rgba(217, 70, 239, 0)');
+        wallGlow.addColorStop(0.45, 'rgba(240, 171, 252, 0.95)');
+        wallGlow.addColorStop(0.65, 'rgba(255, 255, 255, 0.98)');
+        wallGlow.addColorStop(1, 'rgba(192, 38, 211, 0)');
+
+        ctx.fillStyle = wallGlow;
+        ctx.beginPath();
+        ctx.arc(bubbleCenterX, bubbleCenterY, bubbleRadius + 16 * zoom, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 최초 핵생성(양자 터널링) 지점 표식
+        ctx.fillStyle = 'rgba(253, 244, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(bubbleCenterX, bubbleCenterY, 3.2 * Math.sqrt(zoom), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // 3-1. 빅뱅 특이점(t = 0, a = 0) 초기 응집 광원 연출
+      if (!simState.bigFreeze && !simState.crunched && displayA <= 0.08 && simState.matter > 0) {
+        const coreStrength = 1 - displayA / 0.08;
+        const glowR = (26 * coreStrength + 5) * Math.sqrt(zoom);
+        const bbGrad = ctx.createRadialGradient(originX, originY, 0.5, originX, originY, glowR);
+        bbGrad.addColorStop(0, `rgba(255, 255, 255, ${coreStrength.toFixed(3)})`);
+        bbGrad.addColorStop(0.35, `rgba(125, 211, 252, ${(0.85 * coreStrength).toFixed(3)})`);
+        bbGrad.addColorStop(0.75, `rgba(99, 102, 241, ${(0.35 * coreStrength).toFixed(3)})`);
+        bbGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = bbGrad;
+        ctx.beginPath();
+        ctx.arc(originX, originY, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. [우주의 끝] 마지막 초대질량 블랙홀 하나가 증발하며 꺼지는 연출 (2D 카메라 위치 연동)
+      if (simState.bigFreeze) {
+        const tBh = simState.freezeAnimTime;
+        const evapDuration = 2.6; // 2.6초 동안 마지막 블랙홀이 호킹 복사를 방출하며 축소·소멸
+
+        if (tBh < evapDuration) {
+          const remain = Math.max(0, 1 - tBh / evapDuration);
+          const flashBoost = remain < 0.2 ? Math.sin((remain / 0.2) * Math.PI) * 1.4 : 0;
+          const bhRadius = Math.max(1.0, 24 * Math.pow(remain, 0.7) * Math.sqrt(zoom));
+          const haloRadius = bhRadius * 2.7 + flashBoost * 20;
+
+          const haloGrad = ctx.createRadialGradient(originX, originY, bhRadius * 0.7, originX, originY, haloRadius);
+          haloGrad.addColorStop(0, `rgba(165, 243, 252, ${(0.6 * remain + flashBoost * 0.4).toFixed(3)})`);
+          haloGrad.addColorStop(0.45, `rgba(56, 189, 248, ${(0.28 * remain + flashBoost * 0.2).toFixed(3)})`);
+          haloGrad.addColorStop(1, 'rgba(14, 116, 144, 0)');
+          ctx.fillStyle = haloGrad;
+          ctx.beginPath();
+          ctx.arc(originX, originY, haloRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#000000';
+          ctx.beginPath();
+          ctx.arc(originX, originY, bhRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(186, 230, 253, ${(0.85 * remain + flashBoost * 0.15).toFixed(3)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(originX, originY, bhRadius + 1, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          // 마지막 블랙홀이 완전히 꺼진 뒤 희미한 소멸 위치 표식만 유지
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(originX, originY, 5 * Math.sqrt(zoom), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 5. 빅 크런치(닫힌 우주 한 점 충돌) 강렬한 특이점 섬광 및 충격파 연출
+      if (simState.crunched) {
+        const pulse = Math.sin(simState.crunchAnimTime * 5) * 0.15 + 0.85;
+        const shockRadius = Math.min(140, 26 + simState.crunchAnimTime * 75) * Math.sqrt(zoom);
+        const shockAlpha = Math.max(0.22, 0.85 - simState.crunchAnimTime * 0.22);
+
+        ctx.beginPath();
+        ctx.arc(originX, originY, shockRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${shockAlpha.toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        const singRadius = 58 * pulse * Math.sqrt(zoom);
+        const singGrad = ctx.createRadialGradient(originX, originY, 1, originX, originY, singRadius);
+        singGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        singGrad.addColorStop(0.25, 'rgba(253, 224, 71, 0.92)');
+        singGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.45)');
+        singGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = singGrad;
+        ctx.beginPath();
+        ctx.arc(originX, originY, singRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawGraph() {
+      const canvas = document.getElementById('graph-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 32;
+      const padR = 14;
+      const padT = 14;
+      const padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const tMax = Math.max(simState.predictedMaxT, simState.time * 1.05, 1.0);
+      const aMax = Math.max(simState.predictedMaxA, simState.scaleFactor * 1.12, 1.5);
+
+      function toX(tVal) {
+        return padL + (Math.min(tVal, tMax) / tMax) * plotW;
+      }
+      function toY(aVal) {
+        return padT + plotH - (Math.min(Math.max(0, aVal), aMax) / aMax) * plotH;
+      }
+
+      // 가로 눈금 보조선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      const ySteps = 3;
+      for (let i = 1; i <= ySteps; i++) {
+        const aTick = (aMax * i) / (ySteps + 0.2);
+        const y = toY(aTick);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(aTick.toFixed(1), padL - 4, y + 3);
+      }
+
+      // 1,000억 년 기준선 표시 (열린/평탄 우주 궤적 위 참고 눈금)
+      const t1000 = BIG_FREEZE_THRESHOLD_BY / TIME_TO_BILLION_YEARS;
+      if (t1000 <= tMax) {
+        const x1000 = toX(t1000);
+        ctx.save();
+        ctx.setLineDash([2, 2]);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(x1000, padT);
+        ctx.lineTo(x1000, padT + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // X축 시간 눈금(억 년 단위)
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('0', padL, padT + plotH + 13);
+      const midBillion = ((tMax * 0.5) * TIME_TO_BILLION_YEARS).toFixed(0);
+      const maxBillion = (tMax * TIME_TO_BILLION_YEARS).toFixed(0);
+      ctx.fillText(`${midBillion}억`, padL + plotW * 0.5, padT + plotH + 13);
+      ctx.fillText(`${maxBillion}억년`, w - padR - 10, padT + plotH + 13);
+
+      // 축선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.lineTo(w - padR, padT + plotH);
+      ctx.stroke();
+
+      if (simState.matter > 0 && simState.predictedCurve.length > 0) {
+        const omega0 = computeInitialOmega();
+        const fate = getFateType(omega0);
+        const lineColor = simState.bigFreeze
+          ? '#22d3ee'
+          : (fate === 'open' ? '#38bdf8' : fate === 'flat' ? '#34d399' : '#fbbf24');
+
+        // 1. 전체 미래 예측 궤적 (점선)
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        simState.predictedCurve.forEach((pt, idx) => {
+          const px = toX(pt.t);
+          const py = toY(pt.a);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. 현재까지 진행된 실제 시뮬레이션 궤적 (실선)
+        if (simState.history.length > 0) {
+          ctx.strokeStyle = lineColor;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          simState.history.forEach((pt, idx) => {
+            const px = toX(pt.t);
+            const py = toY(pt.a);
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+
+          const lastPt = simState.history[simState.history.length - 1];
+          const curX = toX(lastPt.t);
+          const curY = toY(lastPt.a);
+
+          ctx.fillStyle = lineColor;
+          ctx.globalAlpha = 0.35;
+          ctx.beginPath();
+          ctx.arc(curX, curY, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(curX, curY, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.font = '9px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('— 진행 궤적  --- 전체 미래 경로', padL + 5, padT + 10);
+    }
+
+    // ============================================================================
+    // 5. 수치 및 UI 업데이트 ([우주의 끝] 1,000억 년 스위치 & 즉시 전체 글자 표시)
+    // ============================================================================
+    function syncPlayButton() {
+      const playIcon = document.getElementById('play-icon');
+      const playText = document.getElementById('play-text');
+      const btn = document.getElementById('btn-play-pause');
+      if (!playIcon || !playText || !btn) return;
+
+      if (simState.isPlaying) {
+        playIcon.textContent = '❚❚';
+        playText.textContent = '일시정지';
+        btn.className = 'py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5';
+      } else {
+        playIcon.textContent = '▶';
+        playText.textContent = '재생';
+        btn.className = 'py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-sky-500/20 flex items-center justify-center gap-1.5';
+      }
+    }
+
+    function syncEndSwitchVisual() {
+      const stage = document.getElementById('app-stage');
+      const endBar = document.getElementById('end-of-universe-bar');
+      const track = document.getElementById('end-switch-track');
+      const thumb = document.getElementById('end-switch-thumb');
+      const epitaph = document.getElementById('blackhole-epitaph');
+      const legendDot = document.getElementById('legend-dot');
+
+      if (simState.bigFreeze) {
+        stage.classList.add('big-freeze-theme');
+        endBar.classList.add('hidden');
+        track.className = 'w-10 h-5 rounded-full bg-cyan-500 border border-cyan-300 p-0.5 flex items-center';
+        thumb.className = 'w-3.5 h-3.5 rounded-full bg-white transform translate-x-4';
+        legendDot.className = 'w-2 h-2 rounded-full bg-slate-600 inline-block';
+
+        // 페이드 인 없이 빅 프리즈 활성화 즉시 모든 안내 글자를 100% 선명하게 표시
+        epitaph.classList.remove('hidden');
+      } else {
+        stage.classList.remove('big-freeze-theme');
+        track.className = 'w-10 h-5 rounded-full bg-slate-700 border border-slate-500 p-0.5 flex items-center';
+        thumb.className = 'w-3.5 h-3.5 rounded-full bg-slate-300 transform translate-x-0';
+        epitaph.classList.add('hidden');
+        legendDot.className = 'w-2 h-2 rounded-full bg-sky-300 inline-block';
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('val-matter').textContent = simState.matter.toFixed(2);
+      document.getElementById('val-gravity').textContent = simState.gravity.toFixed(2);
+      document.getElementById('val-scale0').textContent = simState.scale0.toFixed(2);
+
+      const errorOverlay = document.getElementById('error-overlay');
+      const crunchOverlay = document.getElementById('crunch-overlay');
+      const slurpOverlay = document.getElementById('slurp-overlay');
+      const endBar = document.getElementById('end-of-universe-bar');
+      const fateBadge = document.getElementById('fate-badge');
+
+      const simTimeBadge = document.getElementById('sim-time-badge');
+      const simVolBadge = document.getElementById('sim-vol-badge');
+      const hudScale = document.getElementById('hud-scale');
+      const hudTime = document.getElementById('hud-time');
+      const hudVolume = document.getElementById('hud-volume');
+
+      const numElapsedTime = document.getElementById('num-elapsed-time');
+      const numVolume = document.getElementById('num-volume');
+      const numOmega = document.getElementById('num-omega');
+      const numDensities = document.getElementById('num-densities');
+      const numScale = document.getElementById('num-scale');
+      const numHubble = document.getElementById('num-hubble');
+      const numFate = document.getElementById('num-fate');
+
+      updateCameraHUD();
+      const phys = computeInstantPhysics();
+
+      if (phys.error) {
+        simState.isPlaying = false;
+        simState.bigFreeze = false;
+        syncPlayButton();
+        syncEndSwitchVisual();
+
+        errorOverlay.classList.remove('hidden');
+        crunchOverlay.classList.add('hidden');
+        endBar.classList.add('hidden');
+
+        fateBadge.textContent = 'error (발산)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/25 text-rose-300 border border-rose-400/50 shrink-0';
+
+        simTimeBadge.textContent = '경과 시간: error';
+        simVolBadge.textContent = '우주 부피: error';
+        hudScale.textContent = '척도 인자 a = error';
+        hudTime.textContent = '경과 시간: error';
+        hudVolume.textContent = '우주 부피: error';
+
+        numElapsedTime.textContent = 'error';
+        numVolume.textContent = 'error';
+        numOmega.textContent = 'error';
+        numDensities.textContent = 'error';
+        numScale.textContent = 'error';
+        numHubble.textContent = 'error';
+        numFate.textContent = 'error';
+        numFate.className = 'font-bold text-rose-400';
+
+        drawUniverse();
+        drawGraph();
+        return;
+      }
+
+      errorOverlay.classList.add('hidden');
+
+      const fate = getFateType(phys.omega0);
+      const isExpanding = (simState.aDot > 0 || phys.isSingularityStart) && !simState.crunched && !simState.bigSlurp;
+      const isOver1000Billion = phys.elapsedBillionYears >= BIG_FREEZE_THRESHOLD_BY;
+
+      // 열린 우주 또는 평탄 우주에서 1,000억 년 이상 경과 + 여전히 팽창 중일 때 중앙에 [우주의 끝] 스위치 표시
+      if (!simState.bigFreeze && !simState.bigSlurp && (fate === 'open' || fate === 'flat') && isOver1000Billion && isExpanding) {
+        endBar.classList.remove('hidden');
+      } else {
+        endBar.classList.add('hidden');
+      }
+
+      syncEndSwitchVisual();
+
+      if (simState.crunched) {
+        crunchOverlay.classList.remove('hidden');
+      } else {
+        crunchOverlay.classList.add('hidden');
+      }
+
+      if (simState.bigSlurp) {
+        slurpOverlay.classList.remove('hidden');
+      } else {
+        slurpOverlay.classList.add('hidden');
+      }
+
+      syncEndSwitchVisual();
+
+      if (simState.crunched) {
+        crunchOverlay.classList.remove('hidden');
+      } else {
+        crunchOverlay.classList.add('hidden');
+      }
+
+      const timeStr = simState.bigFreeze
+        ? '10,000.0+ 억 년 (극한 미래)'
+        : `${phys.elapsedBillionYears.toFixed(1)} 억 년`;
+      const volStr = `${phys.volume.toFixed(2)} V0`;
+
+      simTimeBadge.textContent = `경과 시간: ${simState.bigFreeze ? '10,000+ 억 년' : phys.elapsedBillionYears.toFixed(1) + ' 억 년'}`;
+      simVolBadge.textContent = `우주 부피: ${volStr}`;
+
+      hudScale.textContent = `척도 인자 a = ${phys.a.toFixed(2)}`;
+      hudTime.textContent = `경과 시간: ${simState.bigFreeze ? '10,000+ 억 년' : phys.elapsedBillionYears.toFixed(1) + ' 억 년'}`;
+      hudVolume.textContent = `우주 부피: ${volStr}`;
+
+      numElapsedTime.textContent = timeStr;
+      numVolume.textContent = volStr;
+
+      if (phys.isSingularityStart) {
+        numOmega.textContent = `${phys.omega0.toFixed(2)} (초기 ${phys.omega0.toFixed(2)})`;
+        numDensities.textContent = '∞ / ∞ (특이점)';
+        numScale.textContent = '0.00 배 (한 점 응집)';
+        numHubble.textContent = '∞ (빅뱅 출발)';
+      } else {
+        if (simState.gravity === 0) {
+          numOmega.textContent = '0.00 (초기 0.00)';
+          numDensities.textContent = `${phys.rhoNorm.toFixed(2)} / ∞`;
+        } else if (!isFinite(phys.omegaT)) {
+          numOmega.textContent = `∞ (초기 ${phys.omega0.toFixed(2)})`;
+          numDensities.textContent = `${phys.rhoNorm.toFixed(2)} / 0.00`;
+        } else {
+          numOmega.textContent = `${phys.omegaT.toFixed(2)} (초기 ${phys.omega0.toFixed(2)})`;
+          numDensities.textContent = `${phys.rhoNorm.toFixed(2)} / ${phys.rhocNorm.toFixed(2)}`;
+        }
+        numScale.textContent = `${phys.a.toFixed(2)} 배`;
+        numHubble.textContent = phys.H.toFixed(2);
+      }
+
+      if (simState.bigFreeze) {
+        fateBadge.textContent = '빅 프리즈 (열적 죽음)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/25 text-cyan-200 border border-cyan-400/50 shrink-0';
+        numFate.textContent = '빅 프리즈 (열적 죽음)';
+        numFate.className = 'font-bold text-cyan-300';
+      } else if (simState.bigSlurp) {
+        fateBadge.textContent = '빅 슬럼프 (진공 붕괴)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50 shrink-0';
+        numFate.textContent = '빅 슬럼프 (진공 붕괴)';
+        numFate.className = 'font-bold text-fuchsia-300';
+      } else if (fate === 'open') {
+        fateBadge.textContent = '열린 우주 (Open Universe)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 shrink-0';
+        numFate.textContent = '열린 우주';
+        numFate.className = 'font-bold text-sky-300';
+      } else if (fate === 'flat') {
+        fateBadge.textContent = '평탄 우주 (Flat Universe)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0';
+        numFate.textContent = '평탄 우주';
+        numFate.className = 'font-bold text-emerald-300';
+      } else {
+        fateBadge.textContent = '닫힌 우주 (Closed Universe)';
+        fateBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0';
+        numFate.textContent = '닫힌 우주';
+        numFate.className = 'font-bold text-amber-300';
+      }
+
+      drawUniverse();
+      drawGraph();
+    }
+
+    // ============================================================================
+    // 6. 애니메이션 루프 (RK4 적분 + 2D 우주 키보드 연속 이동 + 블랙홀 증발 + 빅 크런치)
+    // ============================================================================
+    let lastFrameTime = null;
+
+    function stepCameraKeyboard(dt) {
+      const keys = spaceCam.keysPressed;
+      const moveSpeed = 320 * dt;
+      let moved = false;
+
+      if (keys['ArrowUp'] || keys['KeyW']) {
+        spaceCam.y += moveSpeed;
+        moved = true;
+      }
+      if (keys['ArrowDown'] || keys['KeyS']) {
+        spaceCam.y -= moveSpeed;
+        moved = true;
+      }
+      if (keys['ArrowLeft'] || keys['KeyA']) {
+        spaceCam.x += moveSpeed;
+        moved = true;
+      }
+      if (keys['ArrowRight'] || keys['KeyD']) {
+        spaceCam.x -= moveSpeed;
+        moved = true;
+      }
+
+      if (moved) {
+        updateCameraHUD();
+        drawUniverse();
+      }
+    }
+
+    function stepPhysics(dt) {
+      if (simState.bigSlurp) {
+        simState.slurpAnimTime += dt;
+        return;
+      }
+
+      if (simState.bigFreeze) {
+        simState.freezeAnimTime += dt;
+        return;
+      }
+
+      if (simState.crunched) {
+        simState.crunchAnimTime += dt;
+        return;
+      }
+
+      if (!simState.isPlaying || simState.matter <= 0) return;
+
+      const omega0 = computeInitialOmega();
+      const a0 = simState.scale0;
+      const fate = getFateType(omega0);
+
+      if (simState.time === 0 && simState.scaleFactor === 0) {
+        const seed = getBigBangSeedState(omega0, a0);
+        simState.time = seed.t;
+        simState.scaleFactor = seed.a;
+        simState.aDot = seed.v;
+      }
+
+      // 1,000억 년(t ≈ 7.25) 도달을 자연스럽게 관측할 수 있도록 적정 시간 배율(dt * 0.95) 적용
+      const totalStep = dt * 0.95;
+      const subSteps = 10;
+      const h = totalStep / subSteps;
+
+      let a = simState.scaleFactor;
+      let v = simState.aDot;
+
+      for (let i = 0; i < subSteps; i++) {
+        const k1a = v;
+        const k1v = accelFriedmann(a, omega0, a0);
+
+        const k2a = v + 0.5 * h * k1v;
+        const k2v = accelFriedmann(a + 0.5 * h * k1a, omega0, a0);
+
+        const k3a = v + 0.5 * h * k2v;
+        const k3v = accelFriedmann(a + 0.5 * h * k2a, omega0, a0);
+
+        const k4a = v + h * k3v;
+        const k4v = accelFriedmann(a + h * k3a, omega0, a0);
+
+        a += (h / 6) * (k1a + 2 * k2a + 2 * k3a + k4a);
+        v += (h / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+        simState.time += h;
+
+        // 20억 년 단위마다 1% 확률(0.01)로 빅 슬럼프(거짓 진공 붕괴) 판정
+        const currentElapsedBY = simState.time * TIME_TO_BILLION_YEARS;
+        const currentEpoch = Math.floor(currentElapsedBY / SLURP_INTERVAL_BY);
+        if (currentEpoch > simState.lastSlurpEpoch) {
+          for (let ep = simState.lastSlurpEpoch + 1; ep <= currentEpoch; ep++) {
+            if (Math.random() < SLURP_PROBABILITY) {
+              simState.bigSlurp = true;
+              simState.slurpAnimTime = 0;
+              // 진공 버블 핵생성 위치 설정
+              const angle = Math.random() * Math.PI * 2;
+              const dist = 25 + Math.random() * 65;
+              simState.slurpOriginX = Math.cos(angle) * dist;
+              simState.slurpOriginY = Math.sin(angle) * dist;
+              simState.isPlaying = false;
+              syncPlayButton();
+              break;
+            }
+          }
+          simState.lastSlurpEpoch = currentEpoch;
+          if (simState.bigSlurp) break;
+        }
+
+        if (fate === 'closed') {
+          const aMax = a0 * (omega0 / (omega0 - 1));
+          if (a >= aMax) {
+            a = aMax;
+            if (v > 0) v = -0.001;
+          }
+          if (a <= 0.02 * a0 && v < 0) {
+            a = 0.0;
+            v = 0;
+            simState.crunched = true;
+            simState.crunchAnimTime = 0;
+            simState.isPlaying = false;
+            syncPlayButton();
+            break;
+          }
+        }
+      }
+
+      simState.scaleFactor = a;
+      simState.aDot = v;
+      simState.history.push({ t: simState.time, a: simState.scaleFactor });
+      if (simState.history.length > 800) {
+        simState.history.shift();
+      }
+    }
+
+    function animateLoop(timestamp) {
+      if (!lastFrameTime) lastFrameTime = timestamp;
+      const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = timestamp;
+
+      stepCameraKeyboard(dt);
+
+      if (simState.isPlaying || simState.bigFreeze || simState.crunched || simState.bigSlurp) {
+        stepPhysics(dt);
+        updateUI();
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    function resetSimulationTimeOnly() {
+      simState.isPlaying = false;
+      simState.time = 0;
+      simState.scaleFactor = 0.0;
+      simState.aDot = 0.0;
+      simState.crunched = false;
+      simState.crunchAnimTime = 0;
+      simState.bigFreeze = false;
+      simState.freezeAnimTime = 0;
+      simState.bigSlurp = false;
+      simState.slurpAnimTime = 0;
+      simState.lastSlurpEpoch = 0;
+      simState.history = [{ t: 0, a: 0.0 }];
+      computeFullTrajectory();
+      syncPlayButton();
+      updateUI();
+    }
+
+    // ============================================================================
+    // 7. 2차원 우주 공간 직접 이동 인터랙션 초기화 (드래그, 휠 줌, 방향 패드, 키보드)
+    // ============================================================================
+    function initSpaceNavigation() {
+      const wrap = document.getElementById('universe-canvas-wrap');
+      const canvas = document.getElementById('universe-canvas');
+      if (!wrap || !canvas) return;
+
+      // 마우스 드래그 팬
+      canvas.addEventListener('mousedown', (e) => {
+        spaceCam.isDragging = true;
+        spaceCam.dragStartX = e.clientX;
+        spaceCam.dragStartY = e.clientY;
+        spaceCam.camStartX = spaceCam.x;
+        spaceCam.camStartY = spaceCam.y;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!spaceCam.isDragging) return;
+        const dx = (e.clientX - spaceCam.dragStartX) / currentStageScale;
+        const dy = (e.clientY - spaceCam.dragStartY) / currentStageScale;
+        spaceCam.x = spaceCam.camStartX + dx;
+        spaceCam.y = spaceCam.camStartY + dy;
+        updateCameraHUD();
+        drawUniverse();
+      });
+
+      window.addEventListener('mouseup', () => {
+        spaceCam.isDragging = false;
+      });
+
+      // 마우스 휠 확대/축소
+      wrap.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 0.87;
+        spaceCam.zoom = Math.max(0.35, Math.min(4.5, spaceCam.zoom * factor));
+        updateCameraHUD();
+        drawUniverse();
+      }, { passive: false });
+
+      // 방향키 / WASD 키보드 우주 탐험
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        spaceCam.keysPressed[e.code] = true;
+
+        if (e.code === 'KeyR') {
+          spaceCam.x = 0;
+          spaceCam.y = 0;
+          spaceCam.zoom = 1.0;
+          updateCameraHUD();
+          drawUniverse();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        spaceCam.keysPressed[e.code] = false;
+      });
+    }
+
+    // ============================================================================
+    // 8. 탐구 문제 데이터 및 인터랙티브 상태 관리
+    // ============================================================================
+    const quizQuestions = [
+      {
+        number: 1,
+        stage: '기본',
+        question: '시뮬레이션에서 최초 물질량을 3으로 설정하면 우주의 이후 운명은 어떻게 되는가? (단, 만유인력 상수와 기준 척도 인자는 초기값 1로 고정한다.)',
+        options: [
+          '1)열린 우주',
+          '2)평탄 우주',
+          '3)닫힌 우주'
+        ],
+        correctIndex: 2,
+        answerText: '3)닫힌 우주',
+        explanation: '만유인력 상수와 기준 척도 인자가 1일 때, 물질량이 1보다 큰 수준에서는 닫힌 우주로 수렴하게 된다.'
+      },
+      {
+        number: 2,
+        stage: '변화',
+        question: '0에서부터 만유인력 상수가 증가할수록 우주의 운명은 어떻게 변화하는가? (O:열린 우주, F:평탄 우주, C:닫힌 우주 / 단, 최초 물질량과 기준 척도 인자는 초기값 1로 고정한다.)',
+        options: [
+          '1)C, O, F',
+          '2)C, F, O',
+          '3) O, F, C',
+          '4) F, O, C'
+        ],
+        correctIndex: 2,
+        answerText: '3) O, F, C',
+        explanation: '최초 물질량이 1일 때 만유인력 상수가 0에서 증가할수록 물질 간 중력이 강해지므로 1 미만(열린 우주) → 1(평탄 우주) → 1 초과(닫힌 우주) 순으로 변화한다.'
+      },
+      {
+        number: 3,
+        stage: '적용',
+        question: '만유인력 상수가 1이고 기준 척도 인자가 1일 때, 보기 중 열린 우주로 운명이 정해지는 최대 물질량은 얼마인가?',
+        options: [
+          '1)0.25',
+          '2)0.5',
+          '3)0.75',
+          '4)1'
+        ],
+        correctIndex: 0,
+        answerText: '1)0.25',
+        explanation: '만유인력 상수가 1일 때 임계 밀도비 Ω = 1이 되는 물질량은 1이며, 주어진 보기(0.25, 0.5, 0.75, 1) 중에서는 0.25가 선택지 기준 정답이고 물질량이 1을 초과하면 닫힌 우주로 수렴하게 된다.'
+      }
+    ];
+
+    const quizState = {
+      currentIndex: 0,
+      selectedOptions: [null, null, null],
+      checked: [false, false, false]
+    };
+
+    function renderQuiz() {
+      const q = quizQuestions[quizState.currentIndex];
+      const idx = quizState.currentIndex;
+
+      document.getElementById('quiz-num-badge').textContent = `문제 ${q.number}`;
+      document.getElementById('quiz-step-badge').textContent = `단계: ${q.stage}`;
+      document.getElementById('quiz-progress-text').textContent = `${idx + 1} / ${quizQuestions.length}`;
+      document.getElementById('quiz-question-text').textContent = q.question;
+
+      const optionsList = document.getElementById('quiz-options-list');
+      optionsList.innerHTML = '';
+
+      q.options.forEach((optText, optIdx) => {
+        const isSelected = quizState.selectedOptions[idx] === optIdx;
+        const isChecked = quizState.checked[idx];
+        const isCorrect = q.correctIndex === optIdx;
+
+        let btnClass = 'w-full text-left px-3 py-2 rounded-xl border text-xs font-medium transition flex items-center justify-between ';
+        if (isChecked) {
+          if (isCorrect) {
+            btnClass += 'bg-emerald-500/25 border-emerald-400 text-emerald-200 font-bold';
+          } else if (isSelected && !isCorrect) {
+            btnClass += 'bg-rose-500/25 border-rose-400 text-rose-200';
+          } else {
+            btnClass += 'bg-slate-900/60 border-slate-700/60 text-slate-400';
+          }
+        } else if (isSelected) {
+          btnClass += 'bg-sky-500/25 border-sky-400 text-sky-200 font-bold';
+        } else {
+          btnClass += 'bg-slate-900/70 hover:bg-slate-800 border-slate-700/70 text-slate-200';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = btnClass;
+        btn.textContent = optText;
+
+        btn.addEventListener('click', () => {
+          if (quizState.checked[idx]) return;
+          quizState.selectedOptions[idx] = optIdx;
+          renderQuiz();
+        });
+
+        optionsList.appendChild(btn);
+      });
+
+      const feedbackBox = document.getElementById('quiz-feedback-box');
+      const feedbackStatus = document.getElementById('quiz-feedback-status');
+      const feedbackAnswer = document.getElementById('quiz-feedback-answer');
+      const feedbackExplanation = document.getElementById('quiz-feedback-explanation');
+
+      if (quizState.checked[idx]) {
+        const userAns = quizState.selectedOptions[idx];
+        const correct = userAns === q.correctIndex;
+        feedbackBox.classList.remove('hidden');
+
+        if (correct) {
+          feedbackBox.className = 'p-3 rounded-xl border border-emerald-400/50 bg-emerald-950/70 text-xs space-y-1 leading-relaxed';
+          feedbackStatus.textContent = '정답입니다!';
+          feedbackStatus.className = 'font-bold text-sm text-emerald-300';
+        } else {
+          feedbackBox.className = 'p-3 rounded-xl border border-rose-400/50 bg-rose-950/70 text-xs space-y-1 leading-relaxed';
+          feedbackStatus.textContent = '오답입니다.';
+          feedbackStatus.className = 'font-bold text-sm text-rose-300';
+        }
+
+        feedbackAnswer.textContent = `정답: ${q.answerText}`;
+        feedbackAnswer.className = 'font-semibold text-amber-200';
+        feedbackExplanation.textContent = `해설: ${q.explanation}`;
+      } else {
+        feedbackBox.classList.add('hidden');
+      }
+
+      const allChecked = quizState.checked.every((v) => v === true);
+      const summaryBox = document.getElementById('quiz-summary-box');
+      if (allChecked) {
+        let score = 0;
+        quizQuestions.forEach((item, i) => {
+          if (quizState.selectedOptions[i] === item.correctIndex) score++;
+        });
+        document.getElementById('quiz-score-text').textContent = `총 ${quizQuestions.length}문제 중 ${score}문제 정답!`;
+        summaryBox.classList.remove('hidden');
+      } else {
+        summaryBox.classList.add('hidden');
+      }
+
+      document.getElementById('btn-prev-quiz').disabled = idx === 0;
+      document.getElementById('btn-next-quiz').disabled = idx === quizQuestions.length - 1;
+    }
+
+    function initQuizDrag() {
+      const quizWin = document.getElementById('quiz-window');
+      const quizHeader = document.getElementById('quiz-header');
+      const stage = document.getElementById('app-stage');
+      if (!quizWin || !quizHeader || !stage) return;
+
+      let isDragging = false;
+      let startMouseX = 0;
+      let startMouseY = 0;
+      let startLeft = 0;
+      let startTop = 0;
+
+      quizHeader.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+
+        const rect = quizWin.getBoundingClientRect();
+        const stageRect = stage.getBoundingClientRect();
+
+        startLeft = (rect.left - stageRect.left) / currentStageScale;
+        startTop = (rect.top - stageRect.top) / currentStageScale;
+        startMouseX = e.clientX;
+        startMouseY = e.clientY;
+
+        quizWin.style.right = 'auto';
+        quizWin.style.bottom = 'auto';
+        quizWin.style.left = `${startLeft}px`;
+        quizWin.style.top = `${startTop}px`;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = (e.clientX - startMouseX) / currentStageScale;
+        const dy = (e.clientY - startMouseY) / currentStageScale;
+
+        const maxLeft = 1280 - quizWin.offsetWidth;
+        const maxTop = 720 - quizWin.offsetHeight;
+
+        const nextLeft = Math.max(0, Math.min(maxLeft, startLeft + dx));
+        const nextTop = Math.max(0, Math.min(maxTop, startTop + dy));
+
+        quizWin.style.left = `${nextLeft}px`;
+        quizWin.style.top = `${nextTop}px`;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+    }
+
+    // ============================================================================
+    // 9. 컨트롤 이벤트 바인딩 및 앱 초기화
+    // ============================================================================
+    function bindControls() {
+      const sliderMatter = document.getElementById('slider-matter');
+      const sliderGravity = document.getElementById('slider-gravity');
+      const sliderScale0 = document.getElementById('slider-scale0');
+
+      sliderMatter.addEventListener('input', (e) => {
+        simState.matter = parseFloat(e.target.value);
+        resetSimulationTimeOnly();
+      });
+
+      sliderGravity.addEventListener('input', (e) => {
+        simState.gravity = parseFloat(e.target.value);
+        resetSimulationTimeOnly();
+      });
+
+      sliderScale0.addEventListener('input', (e) => {
+        simState.scale0 = parseFloat(e.target.value);
+        resetSimulationTimeOnly();
+      });
+
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        if (simState.matter <= 0) return;
+        if (simState.crunched || simState.bigFreeze || simState.bigSlurp) {
+          resetSimulationTimeOnly();
+          simState.isPlaying = true;
+          syncPlayButton();
+          updateUI();
+          return;
+        }
+        simState.isPlaying = !simState.isPlaying;
+        syncPlayButton();
+        updateUI();
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        resetSimulationTimeOnly();
+      });
+
+      // 1,000억 년 경과 후 [우주의 끝] 스위치 클릭 시 빅 프리즈 및 마지막 블랙홀 증발 시작
+      document.getElementById('btn-end-universe').addEventListener('click', () => {
+        simState.bigFreeze = true;
+        simState.freezeAnimTime = 0;
+        simState.isPlaying = false;
+        syncPlayButton();
+        updateUI();
+      });
+
+      // 전체 초기화 (물질량 1.0, 만유인력 상수 1.0, 기준 척도 인자 1.0, 카메라 원점)
+      document.getElementById('btn-reset-all').addEventListener('click', () => {
+        simState.matter = 1.0;
+        simState.gravity = 1.0;
+        simState.scale0 = 1.0;
+        sliderMatter.value = '1.0';
+        sliderGravity.value = '1.0';
+        sliderScale0.value = '1.0';
+
+        spaceCam.x = 0;
+        spaceCam.y = 0;
+        spaceCam.zoom = 1.0;
+
+        resetSimulationTimeOnly();
+      });
+
+      // 전체화면 전환 (미리보기 창 등에서 지원하지 않아도 오류 없이 통과)
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        try {
+          if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+              document.documentElement.requestFullscreen().catch(() => {});
+            }
+          } else if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch (err) {
+          // 미리보기 IFrame 환경 권한 제한 시 무시
+        }
+      });
+
+      // 탐구 문제 창 열기 / 닫기 / 탐색 / 정답 확인
+      const quizWin = document.getElementById('quiz-window');
+      document.getElementById('btn-quiz').addEventListener('click', () => {
+        quizWin.classList.toggle('hidden');
+        renderQuiz();
+      });
+
+      document.getElementById('btn-close-quiz').addEventListener('click', () => {
+        quizWin.classList.add('hidden');
+      });
+
+      document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+        if (quizState.currentIndex > 0) {
+          quizState.currentIndex--;
+          renderQuiz();
+        }
+      });
+
+      document.getElementById('btn-next-quiz').addEventListener('click', () => {
+        if (quizState.currentIndex < quizQuestions.length - 1) {
+          quizState.currentIndex++;
+          renderQuiz();
+        }
+      });
+
+      document.getElementById('btn-check-answer').addEventListener('click', () => {
+        const idx = quizState.currentIndex;
+        if (quizState.selectedOptions[idx] === null) return;
+        quizState.checked[idx] = true;
+        renderQuiz();
+      });
+
+      document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+        quizState.currentIndex = 0;
+        quizState.selectedOptions = [null, null, null];
+        quizState.checked = [false, false, false];
+        renderQuiz();
+      });
+
+      // 설명 패널 열기 / 닫기
+      const helpModal = document.getElementById('help-modal');
+      const helpScrollArea = document.getElementById('help-scroll-area');
+      document.getElementById('btn-help').addEventListener('click', () => {
+        helpModal.classList.remove('hidden');
+        if (helpScrollArea) helpScrollArea.scrollTop = 0;
+        renderFormulas();
+      });
+
+      document.getElementById('btn-close-help').addEventListener('click', () => {
+        helpModal.classList.add('hidden');
+      });
+
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) {
+          helpModal.classList.add('hidden');
+        }
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      fitStageToViewport();
+      syncCanvasSizes();
+      drawUniverse();
+      drawGraph();
+    });
+
+    window.addEventListener('load', () => {
+      fitStageToViewport();
+      syncCanvasSizes();
+      initParticles();
+      renderFormulas();
+      initSpaceNavigation();
+      initQuizDrag();
+      bindControls();
+      computeFullTrajectory();
+      renderQuiz();
+      updateUI();
+      requestAnimationFrame(animateLoop);
+    });
+  </script>
+</body>
+</html>

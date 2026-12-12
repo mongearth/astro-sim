@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>성간 소광 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS and JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        /* 1280x720 비율 유지를 위한 래퍼 */
+        #stage-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 1280px;
+            height: 720px;
+            transform: translate(-50%, -50%) scale(1);
+            transform-origin: center center;
+            background-color: #0f172a;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        /* 커스텀 슬라이더 스타일 */
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+        /* 모달 스타일 */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.75);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="stage-wrapper">
+        <!-- 상단 헤더 -->
+        <header class="h-14 bg-slate-900 border-b border-slate-800 px-6 flex items-center justify-between shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="text-xs font-bold px-2.5 py-1 bg-sky-500/20 text-sky-400 border border-sky-500/30 rounded-full">행성우주과학</span>
+                <h1 class="text-lg font-bold text-slate-100">성간 소광 및 적색화 시뮬레이션</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="btn-quiz" class="px-3 py-1.5 bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-medium rounded-lg border border-amber-500/50 transition flex items-center gap-1">
+                    <span>탐구 문제</span>
+                </button>
+                <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition flex items-center gap-1">
+                    <span>설명</span>
+                </button>
+                <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition flex items-center gap-1">
+                    <span>초기화</span>
+                </button>
+                <button id="btn-fullscreen" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium rounded-lg transition flex items-center gap-1">
+                    <span>전체화면</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 -->
+        <div class="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+            
+            <!-- 왼쪽: 조작판 (3 cols) -->
+            <section class="col-span-3 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col space-y-4 overflow-y-auto">
+                <h2 class="text-sm font-bold text-sky-400 border-b border-slate-800 pb-2">별 및 성간물질 설정</h2>
+
+                <!-- 별 표면온도 & 고유 색지수 설정 -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-medium text-slate-300">별 표면 온도 (<span id="lbl-temp">10000</span> K)</span>
+                        <span class="text-slate-400">(고유 <span id="math-bv-intrinsic"></span>)</span>
+                    </div>
+                    <input type="range" id="slider-temp" min="3000" max="30000" step="200" value="10000" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>3000 K (M형)</span>
+                        <span>10000 K (A형)</span>
+                        <span>30000 K (O형)</span>
+                    </div>
+                </div>
+
+                <!-- 전체 거리 설정 -->
+                <div class="space-y-2 bg-slate-950/50 p-2.5 rounded-lg border border-slate-800/80">
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-400">전체 거리 (<span id="math-dist-symbol"></span>):</span>
+                            <span class="font-mono text-sky-300"><span id="lbl-dist">300</span> pc</span>
+                        </div>
+                        <input type="range" id="slider-dist" min="50" max="600" step="10" value="300" class="w-full h-1.5 accent-sky-400">
+                    </div>
+                </div>
+
+                <!-- 구간별 성간 티끌 밀도 조절 -->
+                <div class="space-y-2 pt-2 border-t border-slate-800">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xs font-bold text-slate-200">구간별 성간 티끌 밀도 (<span id="lbl-segment-count">6</span>개 구간)</h3>
+                        <div class="flex gap-1">
+                            <button id="btn-random-density" class="text-[10px] bg-sky-900/60 hover:bg-sky-800 text-sky-300 px-2 py-0.5 rounded border border-sky-700/50 transition" title="우주 실제 성간 난류 분포(Log-Normal) 적용">우주 현실 무작위</button>
+                            <button id="btn-zero-density" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-400 px-2 py-0.5 rounded border border-slate-700">진공(모두 0)</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] bg-slate-950/40 p-2 rounded border border-slate-800/60">
+                        <span class="text-slate-400">한 구간당 고정 간격:</span>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-seg-size" value="50" min="10" max="200" step="10" class="w-14 bg-slate-900 border border-slate-700 rounded text-center text-sky-300 font-mono text-xs py-0.5">
+                            <span class="text-slate-300">pc</span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-tight">거리 조절 시 각 <span id="lbl-seg-dist-info">50</span> pc 크기의 구간 개수가 자동으로 조절됩니다.</p>
+
+                    <!-- 동적 구간 슬라이더 컨테이너 -->
+                    <div id="segment-sliders-container" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        <!-- JS에서 동적 생성됨 -->
+                    </div>
+                </div>
+
+                <!-- 선택 상수 -->
+                <div class="pt-2 border-t border-slate-800 text-xs space-y-2">
+                    <div class="flex justify-between text-slate-400">
+                        <span>성간 비례상수 (<span id="math-const-a"></span>):</span>
+                        <span class="font-mono text-slate-200">0.002 mag/(pc·개/cm³)</span>
+                    </div>
+                    <div class="flex justify-between text-slate-400">
+                        <span>선택적 소광비 (<span id="math-const-r"></span>):</span>
+                        <span class="font-mono text-slate-200">3.1</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 가운데: 시각화 캔버스 (5 cols) -->
+            <section class="col-span-5 flex flex-col space-y-3">
+                <!-- 3D/2D 빛 전달 및 시선방향 캔버스 -->
+                <div class="flex-1 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col relative">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="text-sm font-bold text-sky-400">우주 공간 시선 방향 모식도</h2>
+                        <span class="text-[11px] text-slate-400">별 ➔ 성간 티끌 ➔ 관측자(지구)</span>
+                    </div>
+                    <div class="flex-1 relative rounded-lg overflow-hidden border border-slate-950 bg-slate-950">
+                        <canvas id="spaceCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- 관측된 별의 visual preview -->
+                <div class="h-32 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex items-center justify-around">
+                    <div class="flex flex-col items-center">
+                        <span class="text-xs text-slate-400 mb-1">방출 시 별의 색상 (고유)</span>
+                        <div id="star-emitted" class="w-16 h-16 rounded-full shadow-lg flex items-center justify-center transition-all duration-300">
+                        </div>
+                        <span class="text-[11px] text-slate-300 mt-1 font-mono"><span id="emitted-temp-text">10000</span> K</span>
+                    </div>
+
+                    <div class="flex flex-col items-center text-slate-600">
+                        <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                        </svg>
+                        <span class="text-[10px] text-amber-500/80 mt-1">소광 & 적색화</span>
+                    </div>
+
+                    <div class="flex flex-col items-center">
+                        <span class="text-xs text-slate-400 mb-1">관측되는 별의 색상 (지구)</span>
+                        <div id="star-observed" class="w-16 h-16 rounded-full shadow-lg flex items-center justify-center transition-all duration-300">
+                        </div>
+                        <span class="text-[11px] text-amber-300 mt-1 font-mono">겉보기 (적색화됨)</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 오른쪽: 수치 및 수식 계산결과 & 스펙트럼 비교 (4 cols) -->
+            <section class="col-span-4 flex flex-col space-y-3">
+                
+                <!-- 계산 수식 및 수치 카드 -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+                    <h2 class="text-sm font-bold text-sky-400 border-b border-slate-800 pb-1.5">소광 및 초과색지수 계산</h2>
+                    
+                    <!-- 핵심 수식 렌더링 영역 -->
+                    <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800/80 space-y-1.5">
+                        <div id="math-formula-ebv" class="text-center text-xs py-0.5"></div>
+                        <div id="math-formula-av" class="text-center text-xs py-0.5 border-t border-slate-800/60 pt-1"></div>
+                    </div>
+
+                    <!-- 실제 계산된 수치 표기 -->
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-950/60 p-2 rounded border border-slate-800">
+                            <div class="text-slate-400 text-[11px]">총 색잉여 (초과색지수)</div>
+                            <div class="text-sm font-bold font-mono text-amber-400 mt-0.5">
+                                E(B-V) = <span id="val-ebv">0.80</span> mag
+                            </div>
+                        </div>
+                        <div class="bg-slate-950/60 p-2 rounded border border-slate-800">
+                            <div class="text-slate-400 text-[11px]">V밴드 전소광량</div>
+                            <div class="text-sm font-bold font-mono text-rose-400 mt-0.5">
+                                A_V = <span id="val-av">2.48</span> mag
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-950/60 p-2 rounded border border-slate-800">
+                            <div class="text-slate-400 text-[11px]">고유 색지수 (B-V)₀</div>
+                            <div class="text-sm font-bold font-mono text-sky-300 mt-0.5">
+                                <span id="val-bv-0">0.00</span> mag
+                            </div>
+                        </div>
+                        <div class="bg-slate-950/60 p-2 rounded border border-slate-800">
+                            <div class="text-slate-400 text-[11px]">관측 색지수 (B-V)</div>
+                            <div class="text-sm font-bold font-mono text-amber-300 mt-0.5">
+                                <span id="val-bv-obs">0.80</span> mag
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 흑체 복사 혜성/스펙트럼 곡선 비교 그래프 -->
+                <div class="flex-1 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col">
+                    <div class="flex justify-between items-center mb-1">
+                        <h2 class="text-sm font-bold text-sky-400">플랑크 흑체복사 스펙트럼 & 소광 곡선</h2>
+                        <div class="flex items-center space-x-3 text-[10px]">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span> 방출</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> 관측</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 relative border border-slate-950 bg-slate-950 rounded-lg overflow-hidden">
+                        <canvas id="spectrumCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 탐구 문제 플로팅 창 -->
+        <div id="quiz-window" class="hidden absolute top-16 right-6 w-80 bg-slate-900/95 border border-slate-700 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden backdrop-blur-sm">
+            <!-- 드래그 가능한 헤더 -->
+            <div id="quiz-header" class="bg-slate-800 px-3.5 py-2.5 border-b border-slate-700 flex items-center justify-between cursor-move select-none">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span class="text-xs font-bold text-slate-100">탐구 문제</span>
+                    <span id="quiz-badge" class="text-[10px] px-1.5 py-0.5 bg-sky-500/20 text-sky-300 rounded border border-sky-500/30 font-medium">문제 1. 기본</span>
+                </div>
+                <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-700 transition">닫기</button>
+            </div>
+
+            <!-- 문제 본문 영역 -->
+            <div id="quiz-body" class="p-4 space-y-3 text-xs text-slate-200 max-h-[480px] overflow-y-auto">
+                <!-- 문제 내용 -->
+                <div id="quiz-question" class="leading-relaxed font-medium text-slate-100 min-h-[2.5rem] whitespace-pre-wrap"></div>
+
+                <!-- 보기 목록 (객관식/O,X용) -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- 주관식 입력창 (보기가 없는 문제용) -->
+                <div id="quiz-input-wrap" class="hidden space-y-1">
+                    <input type="text" id="quiz-text-input" placeholder="정답을 입력하세요" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 focus:outline-none focus:border-sky-500">
+                </div>
+
+                <!-- 정답 확인 버튼 -->
+                <div class="pt-1">
+                    <button id="btn-check-answer" class="w-full py-1.5 bg-sky-600 hover:bg-sky-500 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold rounded-lg transition text-xs">정답 확인</button>
+                </div>
+
+                <!-- 결과 및 해설 영역 (정답 확인 전 숨김) -->
+                <div id="quiz-feedback" class="hidden p-2.5 rounded-lg border text-xs space-y-1.5">
+                    <div id="quiz-result-text" class="font-bold"></div>
+                    <div id="quiz-explanation" class="text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
+                </div>
+
+                <!-- 최종 결과 요약 화면 (3문제 모두 완료 시 표시) -->
+                <div id="quiz-summary" class="hidden p-3 bg-slate-950/80 border border-slate-800 rounded-lg text-center space-y-2">
+                    <div class="text-sm font-bold text-amber-400">탐구 문제 완료</div>
+                    <div class="text-xs text-slate-300">총 3문제 중 <span id="quiz-score" class="font-bold text-sky-400 text-sm">0</span>문제를 맞혔습니다.</div>
+                    <button id="btn-retry-quiz" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg transition text-xs">다시 풀기</button>
+                </div>
+            </div>
+
+            <!-- 하단 네비게이션 -->
+            <div class="bg-slate-950/60 px-3.5 py-2 border-t border-slate-800 flex items-center justify-between text-xs">
+                <button id="btn-prev-quiz" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 rounded border border-slate-700 transition">이전</button>
+                <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+                <button id="btn-next-quiz" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 rounded border border-slate-700 transition">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 정보/설명 모달 -->
+    <div id="modal-info" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-[640px] max-h-[620px] flex flex-col shadow-2xl relative overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between shrink-0 bg-slate-900">
+                <h3 class="text-base font-bold text-sky-400">시뮬레이션 설명</h3>
+                <button id="btn-close-modal-top" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded hover:bg-slate-800 transition">닫기</button>
+            </div>
+            <div id="modal-info-body" class="p-6 overflow-y-auto space-y-5 text-sm text-slate-200 leading-relaxed">
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-sky-300 border-b border-slate-800/80 pb-1">목적</h4>
+                    <p class="whitespace-pre-wrap text-slate-200">성간 소광 및 적색화 현상을 이용해 사용자가 직접 별과 지구 사이의 성간 물질의 밀도를 조절하며 방출 시 별의 고유 색상에 따른 지구에서 관측자에 의해 관측되는 별의 색상이 달라지는 것을 알 수 있게 한다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-sky-300 border-b border-slate-800/80 pb-1">원리와 수식</h4>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-1 text-slate-100">
+                        <div>$$A_V = R_V E(B - V)$$</div>
+                        <div>$$E(B - V) = \sum (a \cdot n_i \cdot d_i)$$</div>
+                    </div>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-sky-300 border-b border-slate-800/80 pb-1">사용 방법</h4>
+                    <p class="whitespace-pre-wrap text-slate-200">별의 표면 온도를 조절하여 별의 고유 색지수를 설정하고 지구까지의 거리(50~600 pc)를 조절한다. 별과 지구 사이의 공간을 여러 구간으로 나누고 각 구간의 성간물질 밀도(0~2.0 개/cm³)를 조절하여 균일한 분포나 특정 구간에 집중된 상황을 설정한다. 설정한 값에 따라 색초과지수, V밴드 소광량, 고유 색지수 및 관측 색지수가 자동으로 계산된다. 플랑크 흑체복사 스펙트럼으로 파장에 따른 별빛의 변화와 적색화 현상을 확인하고, 거리와 성간물질 분포를 변경하면서 관측되는 밝기와 색상이 어떻게 달라지는지 비교한다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-sky-300 border-b border-slate-800/80 pb-1">한계점</h4>
+                    <p class="whitespace-pre-wrap text-slate-200">실제 성간물질은 밀도와 성분이 매우 불균일하게 분포하지만, 시뮬레이터에서는 공간을 구간으로 나누어 각 구간의 밀도를 일정하게 설정하므로 실제 성간물질의 복잡한 분포를 완벽하게 재현하기 어렵다. 성간물질의 종류와 입자 크기, 화학적 조성에 따라 소광 정도가 달라질 수 있지만, 시뮬레이터에서는 고정된 값을 사용하므로 다양한 성간 환경을 모두 반영하지 못한다. 또한 거리에 따른 역제곱 법칙($1/d^2$)을 그대로 적용하면 멀리 있는 별이 화면에서 너무 어두워져 색상 변화를 관찰하기 어려우므로, 관측되는 별의 시각화에서는 거리 감쇠와 적색화 발색을 완만하게 보정하여 표현하였다.</p>
+                </section>
+            </div>
+            <div class="px-6 py-3 border-t border-slate-800 flex justify-end shrink-0 bg-slate-900">
+                <button id="btn-close-modal" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 스크립트 작성 -->
+    <script>
+        /* 수식 주석 요약:
+         * 1. 고유 색지수 (B-V)_0 = f(T_eff)
+         * 2. 구간 수 N = ceil(전체 거리 d / 구간당 간격 d_segment)
+         * 3. 초과 색지수 E(B-V) = \sum_{i=1}^{N} a \times n_i \times d_i
+         * 4. 전소광량 A_V = R_V \times E(B-V)  (R_V = 3.1)
+         * 5. 파장별 소광량 A_\lambda = (550 / \lambda) \times A_V
+         * 6. 포그슨 방정식 투과율 F_{obs} / F_0 = 10^{-0.4 A_\lambda}
+         * 7. 관측 색지수 (B-V)_obs = (B-V)_0 + E(B-V)
+         */
+
+        // State 관리
+        const state = {
+            temp: 10000,          // K
+            segmentSize: 50,      // 한 구간당 고정 거리 (pc)
+            rhos: [],             // 각 구간 밀도 배열 (동적 크기)
+            a: 0.002,             // 비례상수 mag/(pc * 개/cm^3)
+            R_V: 3.1,             // 소광비
+            totalDistance: 300    // pc
+        };
+
+        // DOM 요소 획득
+        const stageWrapper = document.getElementById('stage-wrapper');
+        const sliderTemp = document.getElementById('slider-temp');
+        const sliderDist = document.getElementById('slider-dist');
+        const inputSegSize = document.getElementById('input-seg-size');
+        const segmentSlidersContainer = document.getElementById('segment-sliders-container');
+        
+        const lblTemp = document.getElementById('lbl-temp');
+        const lblDist = document.getElementById('lbl-dist');
+        const lblSegDistInfo = document.getElementById('lbl-seg-dist-info');
+        const lblSegmentCount = document.getElementById('lbl-segment-count');
+
+        const valEbv = document.getElementById('val-ebv');
+        const valAv = document.getElementById('val-av');
+        const valBv0 = document.getElementById('val-bv-0');
+        const valBvObs = document.getElementById('val-bv-obs');
+
+        const starEmitted = document.getElementById('star-emitted');
+        const starObserved = document.getElementById('star-observed');
+        const emittedTempText = document.getElementById('emitted-temp-text');
+
+        const spaceCanvas = document.getElementById('spaceCanvas');
+        const spaceCtx = spaceCanvas.getContext('2d');
+        const spectrumCanvas = document.getElementById('spectrumCanvas');
+        const spectrumCtx = spectrumCanvas.getContext('2d');
+
+        // 전체화면 및 리사이징 관련
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const btnReset = document.getElementById('btn-reset');
+        const btnInfo = document.getElementById('btn-info');
+        const btnZeroDensity = document.getElementById('btn-zero-density');
+        const btnRandomDensity = document.getElementById('btn-random-density');
+        const modalInfo = document.getElementById('modal-info');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnCloseModalTop = document.getElementById('btn-close-modal-top');
+
+        // 거리에 따라 밀도 배열 크기 조정 및 슬라이더 UI 동적 동기화
+        function syncSegmentCount() {
+            const segSize = state.segmentSize;
+            const targetCount = Math.max(1, Math.ceil(state.totalDistance / segSize));
+            
+            while (state.rhos.length < targetCount) {
+                const defaultDensity = parseFloat((Math.random() * 1.1 + 0.3).toFixed(1));
+                state.rhos.push(defaultDensity);
+            }
+            if (state.rhos.length > targetCount) {
+                state.rhos = state.rhos.slice(0, targetCount);
+            }
+
+            lblSegmentCount.textContent = targetCount;
+            lblSegDistInfo.textContent = segSize;
+
+            renderSegmentSliders();
+        }
+
+        // 구간 슬라이더 DOM 렌더링
+        function renderSegmentSliders() {
+            segmentSlidersContainer.innerHTML = '';
+            const segSize = state.segmentSize;
+            const totalCount = state.rhos.length;
+
+            for (let i = 0; i < totalCount; i++) {
+                const startDist = i * segSize;
+                const endDist = Math.min(state.totalDistance, (i + 1) * segSize);
+                
+                const item = document.createElement('div');
+                item.className = 'space-y-1 bg-slate-950/30 p-1.5 rounded border border-slate-800/50';
+                item.innerHTML = `
+                    <div class="flex justify-between text-[11px]">
+                        <span class="text-slate-300">구간 ${i+1} (${Math.round(startDist)}~${Math.round(endDist)} pc)</span>
+                        <span class="font-mono text-sky-400"><span id="val-rho-${i}">${state.rhos[i].toFixed(2)}</span> <span class="text-[9px] text-slate-400">개/cm³</span></span>
+                    </div>
+                    <input type="range" id="slider-rho-${i}" min="0" max="2" step="0.05" value="${state.rhos[i]}" class="w-full h-1.5 accent-sky-400">
+                `;
+                segmentSlidersContainer.appendChild(item);
+
+                const slider = item.querySelector(`#slider-rho-${i}`);
+                slider.addEventListener('input', (e) => {
+                    state.rhos[i] = parseFloat(e.target.value);
+                    document.getElementById(`val-rho-${i}`).textContent = state.rhos[i].toFixed(2);
+                    updateSimulation();
+                });
+            }
+        }
+
+        // 1280x720 화면 비율 맞춤 자동 스케일링
+        function resizeStage() {
+            const targetWidth = 1280;
+            const targetHeight = 720;
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const scaleX = windowWidth / targetWidth;
+            const scaleY = windowHeight / targetHeight;
+            const scale = Math.min(scaleX, scaleY);
+
+            stageWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        }
+
+        window.addEventListener('resize', () => {
+            resizeStage();
+            drawSpaceCanvas();
+            drawSpectrumCanvas();
+        });
+
+        // 온도 -> RGB 색상 변환 알고리즘
+        function tempToRGB(kelvin) {
+            let temp = kelvin / 100;
+            let red, green, blue;
+
+            if (temp <= 66) {
+                red = 255;
+                green = temp;
+                green = 99.4708025861 * Math.log(green) - 161.1195681661;
+                if (temp <= 19) {
+                    blue = 0;
+                } else {
+                    blue = temp - 10;
+                    blue = 138.5177312231 * Math.log(blue) - 305.0447927307;
+                }
+            } else {
+                red = temp - 60;
+                red = 329.698727446 * Math.pow(red, -0.1332047592);
+                green = temp - 60;
+                green = 288.1221695283 * Math.pow(green, -0.0755148492);
+                blue = 255;
+            }
+
+            return {
+                r: Math.min(255, Math.max(0, Math.round(red))),
+                g: Math.min(255, Math.max(0, Math.round(green))),
+                b: Math.min(255, Math.max(0, Math.round(blue)))
+            };
+        }
+
+        // 온도로부터 고유 색지수 (B-V)_0 근사
+        function tempToIntrinsicBV(T) {
+            const logT = Math.log10(T);
+            const bv = -3.684 * logT + 14.736;
+            return Math.min(1.6, Math.max(-0.35, bv));
+        }
+
+        // KaTeX 수식 초기화
+        function initKaTeX() {
+            katex.render("(B-V)_0", document.getElementById('math-bv-intrinsic'));
+            katex.render("d", document.getElementById('math-dist-symbol'));
+            katex.render("a", document.getElementById('math-const-a'));
+            katex.render("R_V", document.getElementById('math-const-r'));
+
+            updateFormulaKaTeX(0, 0);
+        }
+
+        function updateFormulaKaTeX(ebv, av) {
+            const count = state.rhos.length;
+            const ebvStr = `E(B-V) = \\sum_{i=1}^{${count}} (a \\times n_i \\times d_i) = ${ebv.toFixed(2)}\\text{ mag}`;
+            const avStr = `A_V = R_V \\times E(B-V) = ${state.R_V.toFixed(1)} \\times ${ebv.toFixed(2)} = ${av.toFixed(2)}\\text{ mag}`;
+
+            katex.render(ebvStr, document.getElementById('math-formula-ebv'), { displayMode: false });
+            katex.render(avStr, document.getElementById('math-formula-av'), { displayMode: false });
+        }
+
+        // 상태 업데이트 및 계산
+        function updateSimulation() {
+            state.temp = parseFloat(sliderTemp.value);
+            state.totalDistance = parseFloat(sliderDist.value);
+            state.segmentSize = Math.max(10, parseFloat(inputSegSize.value) || 50);
+
+            lblTemp.textContent = state.temp.toLocaleString();
+            lblDist.textContent = Math.round(state.totalDistance);
+            emittedTempText.textContent = state.temp.toLocaleString();
+
+            syncSegmentCount();
+
+            let totalDensityDist = 0;
+            const segSize = state.segmentSize;
+            for (let i = 0; i < state.rhos.length; i++) {
+                const startDist = i * segSize;
+                const endDist = Math.min(state.totalDistance, (i + 1) * segSize);
+                const actualLen = Math.max(0, endDist - startDist);
+                totalDensityDist += state.rhos[i] * actualLen;
+            }
+            
+            const ebv = state.a * totalDensityDist;
+            const av = state.R_V * ebv;
+
+            const bv0 = tempToIntrinsicBV(state.temp);
+            const bvObs = bv0 + ebv;
+
+            valEbv.textContent = ebv.toFixed(2);
+            valAv.textContent = av.toFixed(2);
+            valBv0.textContent = bv0.toFixed(2);
+            valBvObs.textContent = bvObs.toFixed(2);
+
+            updateFormulaKaTeX(ebv, av);
+
+            const rgbEmit = tempToRGB(state.temp);
+            starEmitted.style.backgroundColor = `rgb(${rgbEmit.r}, ${rgbEmit.g}, ${rgbEmit.b})`;
+            starEmitted.style.boxShadow = `0 0 20px rgba(${rgbEmit.r}, ${rgbEmit.g}, ${rgbEmit.b}, 0.8)`;
+
+            // 포그슨 방정식(10^-0.4 A_lambda) 및 파장 반비례 소광량 적용
+            const aRed = (550 / 650) * av;
+            const aGreen = (550 / 550) * av;
+            const aBlue = (550 / 440) * av;
+
+            // 거리에 따른 밝기 감쇠(기준 거리 50pc 대비 역제곱 감쇠를 시각적 체감 범위로 완만화)
+            const distDimming = Math.pow(50 / Math.max(50, state.totalDistance), 0.18);
+            const extinctionFactor = Math.pow(10, -0.4 * av);
+            const totalBrightness = extinctionFactor * distDimming;
+
+            // 적색화 색상 차이가 명확히 드러나도록 파란빛·초록빛 감쇠 대비 붉은빛 보존 비율 강화
+            const redFactor = Math.pow(10, -0.10 * aRed) * distDimming;
+            const greenFactor = Math.pow(10, -0.28 * aGreen) * distDimming;
+            const blueFactor = Math.pow(10, -0.48 * aBlue) * distDimming;
+
+            // 적색화가 진행될수록 붉은색 성분이 따뜻하게 유지되어 주황~붉은빛으로 또렷하게 보이도록 최소 발색 보정
+            const reddeningWarmth = Math.min(45, av * 14);
+            const rObs = Math.min(255, Math.max(38, Math.round(rgbEmit.r * redFactor + reddeningWarmth * distDimming)));
+            const gObs = Math.min(255, Math.max(12, Math.round(rgbEmit.g * greenFactor)));
+            const bObs = Math.min(255, Math.max(4, Math.round(rgbEmit.b * blueFactor)));
+
+            starObserved.style.backgroundColor = `rgb(${rObs}, ${gObs}, ${bObs})`;
+            starObserved.style.boxShadow = `0 0 ${Math.max(8, 22 * Math.pow(totalBrightness, 0.5))}px rgba(${rObs}, ${gObs}, ${bObs}, ${Math.max(0.45, Math.pow(totalBrightness, 0.45))})`;
+
+            drawSpaceCanvas();
+            drawSpectrumCanvas();
+        }
+
+        function drawSpaceCanvas() {
+            const width = spaceCanvas.parentElement.clientWidth;
+            const height = spaceCanvas.parentElement.clientHeight;
+            spaceCanvas.width = width;
+            spaceCanvas.height = height;
+
+            spaceCtx.clearRect(0, 0, width, height);
+
+            const startX = 60;
+            const endX = width - 60;
+            const centerY = height / 2;
+            const totalSegCount = state.rhos.length;
+            const totalWidth = endX - startX;
+            const segSize = state.segmentSize;
+
+            for (let i = 0; i < totalSegCount; i++) {
+                const startDist = i * segSize;
+                const endDist = Math.min(state.totalDistance, (i + 1) * segSize);
+                
+                const secStartX = startX + (startDist / state.totalDistance) * totalWidth;
+                const secEndX = startX + (endDist / state.totalDistance) * totalWidth;
+                const sectionWidth = secEndX - secStartX;
+
+                const density = state.rhos[i];
+
+                // 밀도 범위(0~2.0)에 맞춰 성간 구름 배경 농도와 티끌 입자 밀도를 뚜렷하게 표현
+                const normDensity = Math.min(1, density / 2.0);
+                const cloudAlpha = normDensity * 0.52;
+                spaceCtx.fillStyle = `rgba(195, 85, 45, ${cloudAlpha})`;
+                spaceCtx.fillRect(secStartX, centerY - 60, sectionWidth, 120);
+
+                spaceCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+                spaceCtx.setLineDash([2, 2]);
+                spaceCtx.strokeRect(secStartX, centerY - 60, sectionWidth, 120);
+                spaceCtx.setLineDash([]);
+
+                const particleCount = density > 0 ? Math.max(2, Math.floor(normDensity * Math.max(12, sectionWidth / 4.5))) : 0;
+                spaceCtx.fillStyle = `rgba(251, 191, 146, ${Math.min(0.9, 0.35 + normDensity * 0.55)})`;
+                
+                for (let p = 0; p < particleCount; p++) {
+                    const px = secStartX + (Math.sin(p * 99 + i * 17) * 0.5 + 0.5) * sectionWidth;
+                    const py = centerY - 52 + (Math.cos(p * 33 + i * 7) * 0.5 + 0.5) * 104;
+                    const pr = 1.0 + (p % 3) * 0.65;
+                    spaceCtx.beginPath();
+                    spaceCtx.arc(px, py, pr, 0, Math.PI * 2);
+                    spaceCtx.fill();
+                }
+
+                if (totalSegCount <= 8 || i % 2 === 1 || i === totalSegCount - 1) {
+                    spaceCtx.fillStyle = '#64748b';
+                    spaceCtx.font = '9px sans-serif';
+                    spaceCtx.textAlign = 'center';
+                    spaceCtx.fillText(`${Math.round(endDist)}pc`, secEndX, centerY + 74);
+                }
+            }
+
+            const rgbEmit = tempToRGB(state.temp);
+            let totalDensityDist = 0;
+            for (let i = 0; i < totalSegCount; i++) {
+                const startDist = i * segSize;
+                const endDist = Math.min(state.totalDistance, (i + 1) * segSize);
+                totalDensityDist += state.rhos[i] * Math.max(0, endDist - startDist);
+            }
+            const totalAv = state.R_V * state.a * totalDensityDist;
+            
+            const rayGradient = spaceCtx.createLinearGradient(startX, 0, endX, 0);
+            rayGradient.addColorStop(0, `rgba(${rgbEmit.r}, ${rgbEmit.g}, ${rgbEmit.b}, 0.9)`);
+            
+            const rEnd = Math.min(255, Math.max(120, Math.round(rgbEmit.r * 1.2)));
+            const gEnd = Math.max(20, Math.round(rgbEmit.g * Math.exp(-totalAv * 0.5)));
+            const bEnd = Math.max(10, Math.round(rgbEmit.b * Math.exp(-totalAv * 0.8)));
+            const alphaEnd = Math.max(0.25, Math.exp(-totalAv * 0.3));
+
+            rayGradient.addColorStop(1, `rgba(${rEnd}, ${gEnd}, ${bEnd}, ${alphaEnd})`);
+
+            spaceCtx.beginPath();
+            spaceCtx.moveTo(startX, centerY);
+            spaceCtx.lineTo(endX, centerY);
+            spaceCtx.strokeStyle = rayGradient;
+            spaceCtx.lineWidth = 6;
+            spaceCtx.shadowColor = `rgba(${rgbEmit.r}, ${rgbEmit.g}, ${rgbEmit.b}, 0.5)`;
+            spaceCtx.shadowBlur = 10;
+            spaceCtx.stroke();
+            spaceCtx.shadowBlur = 0;
+
+            spaceCtx.beginPath();
+            spaceCtx.arc(startX, centerY, 16, 0, Math.PI * 2);
+            spaceCtx.fillStyle = `rgb(${rgbEmit.r}, ${rgbEmit.g}, ${rgbEmit.b})`;
+            spaceCtx.fill();
+            spaceCtx.fillStyle = '#ffffff';
+            spaceCtx.font = 'bold 11px sans-serif';
+            spaceCtx.textAlign = 'center';
+            spaceCtx.fillText('별 (Star)', startX, centerY - 24);
+
+            spaceCtx.beginPath();
+            spaceCtx.arc(endX, centerY, 10, 0, Math.PI * 2);
+            spaceCtx.fillStyle = '#38bdf8';
+            spaceCtx.fill();
+            spaceCtx.fillStyle = '#e2e8f0';
+            spaceCtx.font = 'bold 11px sans-serif';
+            spaceCtx.textAlign = 'center';
+            spaceCtx.fillText('지구 (Obs)', endX, centerY - 24);
+        }
+
+        function drawSpectrumCanvas() {
+            const width = spectrumCanvas.parentElement.clientWidth;
+            const height = spectrumCanvas.parentElement.clientHeight;
+            spectrumCanvas.width = width;
+            spectrumCanvas.height = height;
+
+            spectrumCtx.clearRect(0, 0, width, height);
+
+            const padLeft = 45;
+            const padBottom = 25;
+            const padTop = 15;
+            const padRight = 15;
+            const graphW = width - padLeft - padRight;
+            const graphH = height - padTop - padBottom;
+
+            spectrumCtx.strokeStyle = '#1e293b';
+            spectrumCtx.lineWidth = 1;
+            spectrumCtx.beginPath();
+            for (let x = 0; x <= 4; x++) {
+                const gx = padLeft + (graphW / 4) * x;
+                spectrumCtx.moveTo(gx, padTop);
+                spectrumCtx.lineTo(gx, height - padBottom);
+            }
+            for (let y = 0; y <= 3; y++) {
+                const gy = padTop + (graphH / 3) * y;
+                spectrumCtx.moveTo(padLeft, gy);
+                spectrumCtx.lineTo(width - padRight, gy);
+            }
+            spectrumCtx.stroke();
+
+            const minWavelength = 200;
+            const maxWavelength = 1000;
+            const T = state.temp;
+            const segSize = state.segmentSize;
+            
+            let totalDensityDist = 0;
+            for (let i = 0; i < state.rhos.length; i++) {
+                const startDist = i * segSize;
+                const endDist = Math.min(state.totalDistance, (i + 1) * segSize);
+                totalDensityDist += state.rhos[i] * Math.max(0, endDist - startDist);
+            }
+            const ebv = state.a * totalDensityDist;
+
+            function planck(lambdaNm, Temp) {
+                const l = lambdaNm * 1e-9;
+                const h = 6.626e-34;
+                const c = 3.0e8;
+                const k = 1.38e-23;
+                return (2 * h * c * c) / (Math.pow(l, 5) * (Math.exp((h * c) / (l * k * Temp)) - 1));
+            }
+
+            let maxIntensity = 0;
+            const pointsEmit = [];
+            const pointsObs = [];
+
+            // 거리에 따른 밝기 감쇠 (관측되는 별 시각화와 동일한 완만한 거리 감쇠 계수 적용)
+            const distDimming = Math.pow(50 / Math.max(50, state.totalDistance), 0.18);
+
+            for (let px = 0; px <= graphW; px += 2) {
+                const wl = minWavelength + (px / graphW) * (maxWavelength - minWavelength);
+                const intensity = planck(wl, T);
+                
+                // 파장 반비례 소광 모델 및 포그슨 투과율 (10^-0.4 A_lambda) 적용
+                const avTotal = state.R_V * ebv;
+                const extinctionMag = (550 / wl) * avTotal;
+                const extinctionFactor = Math.pow(10, -0.4 * extinctionMag);
+                
+                const intensityObs = intensity * extinctionFactor * distDimming;
+
+                if (intensity > maxIntensity) maxIntensity = intensity;
+
+                pointsEmit.push({ x: padLeft + px, y: intensity, wl: wl });
+                pointsObs.push({ x: padLeft + px, y: intensityObs, wl: wl });
+            }
+
+            if (maxIntensity === 0) maxIntensity = 1;
+
+            // 방출 스펙트럼 곡선 (고유 플랑크 곡선)
+            spectrumCtx.beginPath();
+            spectrumCtx.strokeStyle = '#38bdf8';
+            spectrumCtx.lineWidth = 2;
+            for (let i = 0; i < pointsEmit.length; i++) {
+                const pt = pointsEmit[i];
+                const py = height - padBottom - (pt.y / maxIntensity) * (graphH - 10);
+                if (i === 0) spectrumCtx.moveTo(pt.x, py);
+                else spectrumCtx.lineTo(pt.x, py);
+            }
+            spectrumCtx.stroke();
+
+            // 관측 스펙트럼 곡선 (소광 적용)
+            spectrumCtx.beginPath();
+            spectrumCtx.strokeStyle = '#fbbf24';
+            spectrumCtx.lineWidth = 2;
+            for (let i = 0; i < pointsObs.length; i++) {
+                const pt = pointsObs[i];
+                const py = height - padBottom - (pt.y / maxIntensity) * (graphH - 10);
+                if (i === 0) spectrumCtx.moveTo(pt.x, py);
+                else spectrumCtx.lineTo(pt.x, py);
+            }
+            spectrumCtx.stroke();
+
+            const xB = padLeft + ((440 - minWavelength) / (maxWavelength - minWavelength)) * graphW;
+            const xV = padLeft + ((550 - minWavelength) / (maxWavelength - minWavelength)) * graphW;
+
+            spectrumCtx.strokeStyle = 'rgba(59, 130, 246, 0.6)';
+            spectrumCtx.setLineDash([3, 3]);
+            spectrumCtx.beginPath();
+            spectrumCtx.moveTo(xB, padTop);
+            spectrumCtx.lineTo(xB, height - padBottom);
+            spectrumCtx.stroke();
+            spectrumCtx.fillStyle = '#60a5fa';
+            spectrumCtx.font = '10px sans-serif';
+            spectrumCtx.textAlign = 'center';
+            spectrumCtx.fillText('B (440nm)', xB, padTop + 10);
+
+            spectrumCtx.strokeStyle = 'rgba(34, 197, 94, 0.6)';
+            spectrumCtx.beginPath();
+            spectrumCtx.moveTo(xV, padTop);
+            spectrumCtx.lineTo(xV, height - padBottom);
+            spectrumCtx.stroke();
+            spectrumCtx.setLineDash([]);
+            spectrumCtx.fillStyle = '#4ade80';
+            spectrumCtx.fillText('V (550nm)', xV, padTop + 10);
+
+            spectrumCtx.fillStyle = '#64748b';
+            spectrumCtx.font = '10px sans-serif';
+            spectrumCtx.textAlign = 'center';
+            spectrumCtx.fillText('200 nm', padLeft, height - 8);
+            spectrumCtx.fillText('600 nm', padLeft + graphW / 2, height - 8);
+            spectrumCtx.fillText('1000 nm (파장)', padLeft + graphW, height - 8);
+        }
+
+        sliderTemp.addEventListener('input', updateSimulation);
+        sliderDist.addEventListener('input', updateSimulation);
+        inputSegSize.addEventListener('change', updateSimulation);
+
+        btnZeroDensity.addEventListener('click', () => {
+            for (let i = 0; i < state.rhos.length; i++) {
+                state.rhos[i] = 0;
+                const slider = document.getElementById(`slider-rho-${i}`);
+                if (slider) slider.value = 0;
+                const valLbl = document.getElementById(`val-rho-${i}`);
+                if (valLbl) valLbl.textContent = '0.00';
+            }
+            updateSimulation();
+        });
+
+        function randomGaussian(mean = 0, stdev = 1) {
+            const u1 = 1.0 - Math.random();
+            const u2 = 1.0 - Math.random();
+            const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+            return z0 * stdev + mean;
+        }
+
+        btnRandomDensity.addEventListener('click', () => {
+            const N = state.rhos.length;
+            const rawDensities = [];
+            
+            for (let i = 0; i < N; i++) {
+                // 적색화(노랑~주황~붉은색)가 가장 선명하게 드러나는 밀도 분포(평균 ~0.8~1.2 개/cm³)
+                const logVal = randomGaussian(-0.15, 0.45);
+                let val = Math.exp(logVal);
+
+                // 약 20% 확률로 밀집 성간 구름 구간 배치
+                if (Math.random() < 0.2) {
+                    val += Math.random() * 0.7 + 0.4;
+                }
+                rawDensities.push(val);
+            }
+
+            for (let i = 0; i < N; i++) {
+                let smoothedVal = rawDensities[i];
+                if (i > 0 && i < N - 1) {
+                    smoothedVal = rawDensities[i - 1] * 0.25 + rawDensities[i] * 0.5 + rawDensities[i + 1] * 0.25;
+                } else if (i > 0) {
+                    smoothedVal = rawDensities[i - 1] * 0.35 + rawDensities[i] * 0.65;
+                } else if (i < N - 1) {
+                    smoothedVal = rawDensities[i] * 0.65 + rawDensities[i + 1] * 0.35;
+                }
+
+                const finalVal = parseFloat(Math.min(2.0, Math.max(0.05, smoothedVal)).toFixed(2));
+                state.rhos[i] = finalVal;
+
+                const slider = document.getElementById(`slider-rho-${i}`);
+                if (slider) {
+                    slider.value = finalVal;
+                }
+                const valLbl = document.getElementById(`val-rho-${i}`);
+                if (valLbl) valLbl.textContent = finalVal.toFixed(2);
+            }
+
+            updateSimulation();
+        });
+
+        btnReset.addEventListener('click', () => {
+            sliderTemp.value = 10000;
+            sliderDist.value = 300;
+            inputSegSize.value = 50;
+
+            state.R_V = 3.1;
+            state.segmentSize = 50;
+            state.totalDistance = 300;
+            state.rhos = [0.4, 0.8, 1.4, 0.2, 0.6, 1.1];
+
+            updateSimulation();
+        });
+
+        let isPseudoFullscreen = false;
+        btnFullscreen.addEventListener('click', async () => {
+            const togglePseudoFullscreen = () => {
+                isPseudoFullscreen = !isPseudoFullscreen;
+                if (isPseudoFullscreen) {
+                    stageWrapper.style.borderRadius = '0px';
+                    stageWrapper.style.boxShadow = 'none';
+                    btnFullscreen.querySelector('span').textContent = '창모드';
+                } else {
+                    stageWrapper.style.borderRadius = '12px';
+                    stageWrapper.style.boxShadow = '0 25px 50px -12px rgba(0, 0, 0, 0.7)';
+                    btnFullscreen.querySelector('span').textContent = '전체화면';
+                }
+                resizeStage();
+            };
+
+            try {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const reqFs = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+                    if (reqFs) {
+                        await reqFs.call(document.documentElement);
+                    } else {
+                        togglePseudoFullscreen();
+                    }
+                } else {
+                    const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (exitFs) {
+                        await exitFs.call(document);
+                    } else {
+                        togglePseudoFullscreen();
+                    }
+                }
+            } catch (err) {
+                // iframe 권한 정책(Permissions Policy) 등으로 전체화면이 차단된 경우 대체 동작 실행
+                togglePseudoFullscreen();
+            }
+        });
+
+        btnInfo.addEventListener('click', () => {
+            modalInfo.classList.remove('hidden');
+            modalInfo.classList.add('flex');
+            renderQuizMath(document.getElementById('modal-info-body'));
+        });
+        const closeInfoModal = () => {
+            modalInfo.classList.add('hidden');
+            modalInfo.classList.remove('flex');
+        };
+        btnCloseModal.addEventListener('click', closeInfoModal);
+        btnCloseModalTop.addEventListener('click', closeInfoModal);
+
+        // 탐구 문제 데이터 (사용자 입력 텍스트 그대로 반영)
+        const quizData = [
+            {
+                step: "문제 1. 기본",
+                question: "별과 지구 사이의 거리를 100pc으로 설정하고 간격을 50pc으로 설정한 후 한 구간의 밀도를 0, 다른 한 구간의 밀도를 2로 설정하면 초과색지수 값은 0.2이다.",
+                options: ["O", "X"],
+                answer: "O",
+                explanation: "시뮬레이터에 값을 대입하여 설정해보면 0.2가 나온다."
+            },
+            {
+                step: "문제 2. 변화",
+                question: "[문제 1]의 상황에서 밀도가 0이었던 한 구간의 밀도를 2로 수정하면 초과색지수 값은 [문제 1]의 초과색지수 값의 몇배인가?",
+                options: [],
+                answer: "2배",
+                explanation: "초과색지수 값은 성간 물질의 밀도에 비례하는데 [문제 1]에 비해 밀도가 2배가 되었으므로 초과색지수 값도 함께 2배가 된다."
+            },
+            {
+                step: "문제 3. 적용",
+                question: "거리를 200pc으로 설정하고 간격을 50pc으로 설정한 뒤 두 구간의 밀도를 0, 남은 두 구간의 밀도를 2라고 한다면 초과색지수 값은 [문제 2]의 몇배인가?",
+                options: [],
+                answer: "1배",
+                explanation: "초과색지수 값은 거리에 따른 성간 물질의 밀도에 비례하는데 [문제 2]의 상황과 거리에 따른 성간 물질의 밀도가 같으므로 초과색지수 값은 일정하다."
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selectedOptions: [null, null, null],
+            textAnswers: ["", "", ""],
+            checked: [false, false, false],
+            isCorrect: [false, false, false]
+        };
+
+        const quizWindow = document.getElementById('quiz-window');
+        const quizHeader = document.getElementById('quiz-header');
+        const btnQuiz = document.getElementById('btn-quiz');
+        const btnCloseQuiz = document.getElementById('btn-close-quiz');
+        const quizBadge = document.getElementById('quiz-badge');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizOptions = document.getElementById('quiz-options');
+        const quizInputWrap = document.getElementById('quiz-input-wrap');
+        const quizTextInput = document.getElementById('quiz-text-input');
+        const btnCheckAnswer = document.getElementById('btn-check-answer');
+        const quizFeedback = document.getElementById('quiz-feedback');
+        const quizResultText = document.getElementById('quiz-result-text');
+        const quizExplanation = document.getElementById('quiz-explanation');
+        const quizSummary = document.getElementById('quiz-summary');
+        const quizScore = document.getElementById('quiz-score');
+        const btnRetryQuiz = document.getElementById('btn-retry-quiz');
+        const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+        const btnNextQuiz = document.getElementById('btn-next-quiz');
+        const quizProgress = document.getElementById('quiz-progress');
+
+        function renderQuizMath(el) {
+            if (typeof renderMathInElement === 'function' && el) {
+                renderMathInElement(el, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false },
+                        { left: '\\[', right: '\\]', display: true }
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        function renderQuiz() {
+            const idx = quizState.currentIndex;
+            const current = quizData[idx];
+            const isChecked = quizState.checked[idx];
+            const selected = quizState.selectedOptions[idx];
+            const hasOptions = current.options && current.options.length > 0;
+
+            quizBadge.textContent = current.step;
+            quizProgress.textContent = `${idx + 1} / ${quizData.length}`;
+            quizQuestion.textContent = current.question || "(문제가 입력되지 않았습니다.)";
+
+            quizOptions.innerHTML = '';
+            if (hasOptions) {
+                quizOptions.classList.remove('hidden');
+                quizInputWrap.classList.add('hidden');
+                current.options.forEach((optText, optIdx) => {
+                    const btn = document.createElement('button');
+                    const isSelected = selected === optIdx;
+                    let baseClass = "w-full text-left px-3 py-2 rounded-lg border text-xs transition flex items-start gap-2 ";
+                    
+                    if (isChecked) {
+                        const isThisAnswer = (optText === current.answer) || (String(optIdx + 1) === String(current.answer));
+                        if (isThisAnswer) {
+                            baseClass += "bg-emerald-950/70 border-emerald-500 text-emerald-200";
+                        } else if (isSelected) {
+                            baseClass += "bg-rose-950/70 border-rose-500 text-rose-200";
+                        } else {
+                            baseClass += "bg-slate-950/50 border-slate-800 text-slate-400";
+                        }
+                    } else {
+                        if (isSelected) {
+                            baseClass += "bg-sky-900/50 border-sky-500 text-sky-100";
+                        } else {
+                            baseClass += "bg-slate-950/60 hover:bg-slate-800/80 border-slate-800 text-slate-300";
+                        }
+                    }
+
+                    btn.className = baseClass;
+                    btn.innerHTML = `<span class="font-mono font-bold text-slate-400 shrink-0">${optIdx + 1}.</span><span class="opt-text">${optText}</span>`;
+                    
+                    if (!isChecked) {
+                        btn.addEventListener('click', () => {
+                            quizState.selectedOptions[idx] = optIdx;
+                            renderQuiz();
+                        });
+                    }
+                    quizOptions.appendChild(btn);
+                });
+                btnCheckAnswer.disabled = isChecked || selected === null;
+            } else {
+                quizOptions.classList.add('hidden');
+                quizInputWrap.classList.remove('hidden');
+                quizTextInput.value = quizState.textAnswers[idx];
+                quizTextInput.disabled = isChecked;
+                btnCheckAnswer.disabled = isChecked || quizState.textAnswers[idx].trim() === "";
+            }
+
+            btnCheckAnswer.textContent = isChecked ? "확인 완료" : "정답 확인";
+
+            if (isChecked) {
+                quizFeedback.classList.remove('hidden');
+                if (quizState.isCorrect[idx]) {
+                    quizFeedback.className = "p-2.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-xs space-y-1";
+                    quizResultText.className = "font-bold text-emerald-400";
+                    quizResultText.textContent = "정답입니다!";
+                } else {
+                    quizFeedback.className = "p-2.5 rounded-lg border border-rose-500/40 bg-rose-950/40 text-xs space-y-1";
+                    quizResultText.className = "font-bold text-rose-400";
+                    quizResultText.textContent = current.answer ? `오답입니다. (정답: ${current.answer})` : "오답입니다.";
+                }
+                quizExplanation.textContent = current.explanation;
+            } else {
+                quizFeedback.classList.add('hidden');
+                quizResultText.textContent = "";
+                quizExplanation.textContent = "";
+            }
+
+            const allChecked = quizState.checked.every(Boolean);
+            if (allChecked) {
+                const score = quizState.isCorrect.filter(Boolean).length;
+                quizScore.textContent = score;
+                quizSummary.classList.remove('hidden');
+            } else {
+                quizSummary.classList.add('hidden');
+            }
+
+            btnPrevQuiz.disabled = idx === 0;
+            btnNextQuiz.disabled = idx === quizData.length - 1;
+
+            renderQuizMath(quizWindow);
+        }
+
+        quizTextInput.addEventListener('input', (e) => {
+            const idx = quizState.currentIndex;
+            quizState.textAnswers[idx] = e.target.value;
+            if (!quizState.checked[idx]) {
+                btnCheckAnswer.disabled = e.target.value.trim() === "";
+            }
+        });
+
+        quizTextInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !btnCheckAnswer.disabled) {
+                btnCheckAnswer.click();
+            }
+        });
+
+        btnQuiz.addEventListener('click', () => {
+            quizWindow.classList.toggle('hidden');
+            if (!quizWindow.classList.contains('hidden')) {
+                renderQuiz();
+            }
+        });
+
+        btnCloseQuiz.addEventListener('click', () => {
+            quizWindow.classList.add('hidden');
+        });
+
+        btnCheckAnswer.addEventListener('click', () => {
+            const idx = quizState.currentIndex;
+            const current = quizData[idx];
+            const hasOptions = current.options && current.options.length > 0;
+            
+            quizState.checked[idx] = true;
+            if (hasOptions) {
+                const selectedIdx = quizState.selectedOptions[idx];
+                if (selectedIdx !== null) {
+                    const selectedText = current.options[selectedIdx];
+                    quizState.isCorrect[idx] = (selectedText === current.answer) || (String(selectedIdx + 1) === String(current.answer));
+                } else {
+                    quizState.isCorrect[idx] = false;
+                }
+            } else {
+                const userAns = quizState.textAnswers[idx].replace(/\s+/g, '');
+                const correctAns = current.answer.replace(/\s+/g, '');
+                quizState.isCorrect[idx] = userAns === correctAns;
+            }
+            renderQuiz();
+        });
+
+        btnPrevQuiz.addEventListener('click', () => {
+            if (quizState.currentIndex > 0) {
+                quizState.currentIndex--;
+                renderQuiz();
+            }
+        });
+
+        btnNextQuiz.addEventListener('click', () => {
+            if (quizState.currentIndex < quizData.length - 1) {
+                quizState.currentIndex++;
+                renderQuiz();
+            }
+        });
+
+        btnRetryQuiz.addEventListener('click', () => {
+            quizState.currentIndex = 0;
+            quizState.selectedOptions = [null, null, null];
+            quizState.textAnswers = ["", "", ""];
+            quizState.checked = [false, false, false];
+            quizState.isCorrect = [false, false, false];
+            renderQuiz();
+        });
+
+        // 탐구 문제 창 드래그 이동 로직 (1280x720 스케일 보정 포함)
+        let isDraggingQuiz = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let initialLeft = 0;
+        let initialTop = 0;
+
+        function getStageScale() {
+            const targetWidth = 1280;
+            const targetHeight = 720;
+            return Math.min(window.innerWidth / targetWidth, window.innerHeight / targetHeight);
+        }
+
+        quizHeader.addEventListener('mousedown', (e) => {
+            if (e.target.id === 'btn-close-quiz') return;
+            isDraggingQuiz = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            initialLeft = quizWindow.offsetLeft;
+            initialTop = quizWindow.offsetTop;
+            quizWindow.style.right = 'auto';
+            quizWindow.style.left = `${initialLeft}px`;
+            quizWindow.style.top = `${initialTop}px`;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingQuiz) return;
+            const scale = getStageScale();
+            const dx = (e.clientX - dragStartX) / scale;
+            const dy = (e.clientY - dragStartY) / scale;
+
+            const maxLeft = 1280 - quizWindow.offsetWidth;
+            const maxTop = 720 - quizWindow.offsetHeight;
+            const nextLeft = Math.min(Math.max(0, initialLeft + dx), maxLeft);
+            const nextTop = Math.min(Math.max(0, initialTop + dy), maxTop);
+
+            quizWindow.style.left = `${nextLeft}px`;
+            quizWindow.style.top = `${nextTop}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDraggingQuiz = false;
+        });
+
+        // 초기 실행
+        window.onload = function () {
+            state.rhos = [0.4, 0.8, 1.4, 0.2, 0.6, 1.1];
+            initKaTeX();
+            resizeStage();
+            updateSimulation();
+        };
+    </script>
+</body>
+</html>

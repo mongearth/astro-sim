@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>태양 차등자전 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- KaTeX CDN for Math Rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #0b0f19;
+            color: #f3f4f6;
+            overflow: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center p-2 sm:p-4 bg-slate-950">
+
+    <!-- Main Container Fixed Aspect Ratio / Screen-fitting canvas -->
+    <div class="w-full max-w-[1400px] h-full max-h-[850px] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+        
+        <!-- Header -->
+        <header class="flex-none px-6 py-2.5 bg-slate-950/80 border-b border-slate-800 flex justify-between items-center gap-4">
+            <div class="flex items-center space-x-3 min-w-0">
+                <div class="w-3.5 h-3.5 flex-none rounded-full bg-amber-500 animate-pulse shadow-lg shadow-amber-500/50"></div>
+                <span class="flex-none whitespace-nowrap px-2.5 py-1 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded">행성우주과학</span>
+                <div class="flex flex-col leading-tight min-w-0">
+                    <h1 class="text-base sm:text-lg font-bold bg-gradient-to-r from-amber-400 via-orange-400 to-red-500 bg-clip-text text-transparent truncate">
+                        태양 차등자전 3D 시뮬레이션
+                    </h1>
+                    <span class="text-[11px] font-medium text-slate-400 tracking-wide truncate">
+                        Solar Differential Rotation
+                    </span>
+                </div>
+            </div>
+            <div class="flex-none flex items-center space-x-2 sm:space-x-3 text-xs text-slate-400">
+                <span class="hidden md:flex items-center mr-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1.5"></span>실시간 계산 중</span>
+                <button id="btn-quiz-open" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 rounded transition border border-indigo-400/50 text-white font-semibold shadow-sm whitespace-nowrap">
+                    탐구 문제
+                </button>
+                <button id="btn-help-open" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded transition border border-slate-700 text-slate-300 whitespace-nowrap">
+                    설명
+                </button>
+                <button id="btn-fullscreen" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded transition border border-slate-700 text-slate-300 whitespace-nowrap">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Body Grid Layout -->
+        <div class="flex-1 grid grid-cols-12 gap-4 p-4 min-h-0 overflow-hidden">
+            
+            <!-- Left Control Panel (Grid 3 cols) -->
+            <div class="col-span-3 flex flex-col gap-3 overflow-y-auto pr-1">
+                
+                <!-- Parameter Controls -->
+                <div class="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-3">
+                    <h2 class="text-sm font-semibold text-slate-200 border-b border-slate-800 pb-1.5 flex justify-between items-center">
+                        <span>자전 수식 계수 조절</span>
+                        <span class="text-[10px] text-amber-400 font-mono">deg/day</span>
+                    </h2>
+
+                    <!-- Parameter A Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400 font-medium">적도 기본 속도 (A)</span>
+                            <span id="val-A" class="font-mono text-amber-400 font-bold">14.44</span>
+                        </div>
+                        <input type="range" id="slider-A" min="0" max="20" step="0.05" value="14.44"
+                            class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                            <span>0.0</span>
+                            <span>20.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Parameter B Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400 font-medium">중위도 감속 계수 (B)</span>
+                            <span id="val-B" class="font-mono text-orange-400 font-bold">-3.00</span>
+                        </div>
+                        <input type="range" id="slider-B" min="-6" max="2" step="0.05" value="-3.00"
+                            class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-orange-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                            <span>-6.0</span>
+                            <span>2.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Parameter C Slider -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-400 font-medium">고위도 감속 계수 (C)</span>
+                            <span id="val-C" class="font-mono text-red-400 font-bold">0.00</span>
+                        </div>
+                        <input type="range" id="slider-C" min="-5" max="2" step="0.05" value="0.00"
+                            class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-red-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                            <span>-5.0</span>
+                            <span>2.0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formula Card (Left Panel) -->
+                <div class="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-2">
+                    <h2 class="text-xs font-semibold text-slate-300 border-b border-slate-800 pb-1">
+                        차등자전 수학 모델
+                    </h2>
+                    <div id="katex-formula" class="text-center py-2 bg-slate-900/80 rounded-lg border border-slate-800 text-amber-300 font-mono text-sm overflow-x-auto"></div>
+                    <div class="text-[11px] text-slate-400 leading-relaxed bg-slate-900/40 p-2 rounded space-y-1">
+                        <div>위도 <span class="math-inline">\varphi</span>에 따른 각속도 <span class="math-inline">\omega(\varphi)</span>를 나타냅니다.</div>
+                        <div class="text-amber-300/90 font-medium">• <span class="math-inline">B, C &lt; 0</span>이면 고위도로 갈수록 자전이 느려지고, <span class="math-inline">B, C = 0</span>이면 모든 위도에서 속도가 같아집니다.</div>
+                    </div>
+                </div>
+
+                <!-- Presets -->
+                <div class="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-2">
+                    <h2 class="text-xs font-semibold text-slate-400">자전 프리셋 설정</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="preset-sun" class="px-2.5 py-1.5 bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 rounded-lg text-xs font-medium text-amber-200 transition">
+                            실제 태양 모델
+                        </button>
+                        <button id="preset-rigid" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-300 transition">
+                            강체 자전 (동일속도)
+                        </button>
+                        <button id="preset-extreme" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-300 transition">
+                            극단적 차등자전
+                        </button>
+                        <button id="preset-reverse" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-medium text-slate-300 transition">
+                            역차등 자전
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Simulation Control Buttons -->
+                <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-slate-400">재생 속도 (배속)</span>
+                        <span id="val-speed" class="font-mono text-xs text-amber-400 font-bold">1.0x</span>
+                    </div>
+                    <input type="range" id="slider-speed" min="0.1" max="5.0" step="0.1" value="1.0"
+                        class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-400">
+                    
+                    <div class="grid grid-cols-3 gap-2 mt-1">
+                        <button id="btn-play" class="py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-semibold text-white transition shadow-lg shadow-emerald-900/30">
+                            일시정지
+                        </button>
+                        <button id="btn-align" class="py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-xs font-semibold text-white transition shadow-lg shadow-indigo-900/30">
+                            점 정렬
+                        </button>
+                        <button id="btn-reset" class="py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 transition">
+                            초기화
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Middle Viewport Panel (3D Sun Viewport - Grid 6 cols) -->
+            <div class="col-span-6 flex flex-col relative bg-slate-950 rounded-xl border border-slate-800 overflow-hidden group">
+                
+                <!-- 3D WebGL Canvas Container -->
+                <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+                <!-- Overlay Info (Top Right: Elapsed Time Display) -->
+                <div class="absolute top-3 right-3 bg-slate-900/80 backdrop-blur border border-slate-800 rounded-lg px-3 py-1.5 text-xs flex items-center gap-2 pointer-events-none shadow-lg">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                    <span class="text-slate-400 font-medium">경과 시간:</span>
+                    <span id="elapsed-days-val" class="font-mono text-amber-300 font-bold text-sm">0.0</span>
+                    <span class="text-amber-400 text-[10px]">일 (Days)</span>
+                </div>
+
+                <!-- Overlay Legend (Top Left) -->
+                <div class="absolute top-3 left-3 bg-slate-900/80 backdrop-blur border border-slate-800 rounded-lg p-2.5 text-[11px] text-slate-300 space-y-1.5 pointer-events-none shadow-lg">
+                    <div class="font-semibold text-slate-200 border-b border-slate-800 pb-1 mb-1">뷰포트 안내</div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]"></span>
+                        <span>자전 가시화 추적점 (동시 정렬 출발)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-0.5 bg-amber-200/70"></span>
+                        <span>위도 기준선 (<span class="math-inline">0^\circ, \pm 15^\circ, \pm 30^\circ, \dots</span>)</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 pt-1">
+                        * 마우스 드래그: 카메라 회전 / 휠: 확대·축소
+                    </div>
+                </div>
+
+                <!-- View Angle Controls (Bottom Right Overlay) -->
+                <div class="absolute bottom-3 right-3 flex flex-wrap items-center gap-1.5 bg-slate-900/90 backdrop-blur p-1.5 rounded-lg border border-slate-800 shadow-lg">
+                    <button id="view-front" class="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 rounded transition border border-slate-700">정면 시점</button>
+                    <button id="view-top" class="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 rounded transition border border-slate-700">북극 시점</button>
+                    <button id="view-side" class="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 rounded transition border border-slate-700">사선 시점</button>
+                    <span class="w-px h-4 bg-slate-700 mx-0.5"></span>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[10px] text-amber-300 font-semibold pl-0.5">점 추적:</span>
+                        <select id="follow-lat-select" class="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold rounded border border-slate-700 focus:outline-none focus:border-cyan-400 cursor-pointer">
+                            <option value="none">해제 (고정)</option>
+                            <option value="0">적도 (0°)</option>
+                            <option value="15">+15°</option>
+                            <option value="30">+30°</option>
+                            <option value="45">+45°</option>
+                            <option value="60">+60°</option>
+                            <option value="75">+75°</option>
+                        </select>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Analytics Panel (Grid 3 cols) -->
+            <div class="col-span-3 flex flex-col gap-3 overflow-y-auto pl-1">
+                
+                <!-- Angular Velocity Graph Card -->
+                <div class="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-2">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+                        <h2 class="text-xs font-semibold text-slate-200">위도별 각속도 곡선 (ω)</h2>
+                        <span class="text-[10px] text-slate-400">deg/day</span>
+                    </div>
+                    <div class="relative w-full h-44 bg-slate-900/80 rounded-lg border border-slate-800 overflow-hidden">
+                        <canvas id="velocity-chart" class="w-full h-full cursor-crosshair"></canvas>
+                        <div id="chart-tooltip" class="hidden absolute pointer-events-none bg-slate-950/95 border border-amber-500/60 text-amber-200 text-[11px] px-2 py-1 rounded shadow-lg font-mono z-10 whitespace-nowrap"></div>
+                    </div>
+                    <div class="text-[10px] text-slate-500 text-center">
+                        * 곡선 위 주요 위도(0°, ±30°, ±60° 등)에 마우스를 올려보세요
+                    </div>
+                </div>
+
+                <!-- Numerical Data Table Card -->
+                <div class="flex-1 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col min-h-0">
+                    <h2 class="text-xs font-semibold text-slate-200 border-b border-slate-800 pb-1.5 mb-2 flex justify-between items-center">
+                        <span>위도별 자전 수치 비교</span>
+                        <span class="text-[10px] text-slate-400">북반구 기준</span>
+                    </h2>
+                    <div class="flex-1 overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-[11px]">
+                            <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                                <tr>
+                                    <th class="py-1.5 px-1.5 font-semibold">위도</th>
+                                    <th class="py-1.5 px-1.5 font-semibold text-right">각속도(°/일)</th>
+                                    <th class="py-1.5 px-1.5 font-semibold text-right">주기(일)</th>
+                                    <th class="py-1.5 px-1.5 font-semibold text-right">적도 대비</th>
+                                </tr>
+                            </thead>
+                            <tbody id="data-table-body" class="divide-y divide-slate-800/60 font-mono text-slate-300">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Draggable Inquiry Quiz Floating Window -->
+    <div id="quiz-window" class="hidden fixed top-16 right-6 w-80 sm:w-96 bg-slate-900/95 backdrop-blur-md border border-indigo-500/60 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
+        <!-- Draggable Title Bar -->
+        <div id="quiz-header" class="px-4 py-2.5 bg-indigo-950/90 border-b border-indigo-500/40 flex justify-between items-center cursor-move select-none">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                <span class="text-xs font-bold text-indigo-200">탐구 문제 (드래그하여 이동)</span>
+            </div>
+            <button id="btn-quiz-close" class="px-2 py-0.5 text-xs bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white rounded transition border border-slate-700">
+                닫기
+            </button>
+        </div>
+
+        <!-- Quiz Body -->
+        <div class="p-4 flex flex-col gap-3 text-xs max-h-[75vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                <span id="quiz-badge" class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-[11px]">
+                    문제 1. 기본
+                </span>
+                <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+            </div>
+
+            <div id="quiz-question" class="text-slate-100 font-medium leading-relaxed text-[13px] bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+            </div>
+
+            <div id="quiz-options" class="flex flex-col gap-2">
+            </div>
+
+            <button id="btn-quiz-check" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg font-semibold text-white transition shadow-md">
+                정답 확인
+            </button>
+
+            <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs leading-relaxed space-y-1.5">
+                <div id="quiz-result-title" class="font-bold text-sm"></div>
+                <div id="quiz-explanation" class="text-slate-200"></div>
+            </div>
+
+            <div id="quiz-summary" class="hidden p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-lg flex items-center justify-between">
+                <span id="quiz-score-text" class="font-bold text-emerald-300 text-xs"></span>
+                <button id="btn-quiz-retry" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition">
+                    다시 풀기
+                </button>
+            </div>
+
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+                <button id="btn-quiz-prev" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg text-slate-300 border border-slate-700 transition">
+                    이전
+                </button>
+                <button id="btn-quiz-next" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg text-slate-300 border border-slate-700 transition">
+                    다음
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help / Description Modal -->
+    <div id="help-modal" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex-none px-5 py-3 bg-slate-950/80 border-b border-slate-800 flex justify-between items-center">
+                <h3 class="text-base font-bold text-amber-400">시뮬레이션 설명</h3>
+                <button id="btn-help-close" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs text-slate-300 border border-slate-700 transition">닫기</button>
+            </div>
+            <div class="flex-1 p-5 overflow-y-auto space-y-4 text-sm text-slate-200 leading-relaxed">
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-1">목적</h4>
+                    <p class="text-slate-200">차등자전식에서 임의의 변수인 A,B,C를 조절함에 따라 태양의 위도별 자전속도를 비교하는 것이다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-1">원리와 수식</h4>
+                    <p class="text-slate-200">태양이 플라즈마로 구성되어 있는데 이 플라즈마가 유체이다. 태양의 중심핵에서 만들어진 에너지가 대류를 통해 대류층까지 올라가며, 이러한 대류 운동과 위도별로 받는 전향력의 차이로 인해 위도별로 자전속도가 달라 차등자전을 하게 된다.</p>
+                    <div class="py-2 px-3 bg-slate-950/80 border border-slate-800 rounded-lg text-center text-amber-300">
+                        <span class="math-inline">\omega(\varphi) = A + B\sin^2(\varphi) + C\sin^4(\varphi)</span>
+                    </div>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-1">사용 방법</h4>
+                    <p class="text-slate-200">왼쪽 위에 있는 슬라이더가 각각 차등자전식의 상수,<span class="math-inline">\sin^2</span>,<span class="math-inline">\sin^4</span>의 계수를 결정하는데 이를 조절하면서 가운데 광구의 파란색 점들의 차등자전을 확인하고 오른쪽 위에 있는 위도별 각속도 곡선을 통해 전체적인 위도별 각속도값을 확인할 수 있다.</p>
+                </section>
+
+                <section class="space-y-1.5">
+                    <h4 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-1">한계점</h4>
+                    <p class="text-slate-200">태양 표면에서 일어나는 플레어, 태양풍 같은 다른 요인들은 무시하고 오로지 태양을 구성하는 유체들이 위도에 따라 받는 전향력의 차이로만 자전 속도를 정의했기 때문에 플레어나 태양풍 같은 다른 요인들에 의해 오차가 발생할 수도 있다.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Simulation Application State
+        const state = {
+            A: 14.44,
+            B: -3.00,
+            C: 0.00,
+            isPlaying: true,
+            speed: 1.0,
+            elapsedDays: 0,
+            latitudes: [0, 15, 30, 45, 60, 75, -15, -30, -45, -60, -75],
+            followLat: null,
+            hoveredChartLat: null
+        };
+
+        // Three.js Scene Variables
+        let scene, camera, renderer, sunGroup, latGroup;
+        let dotMeshes = [];
+        let lastTime = performance.now();
+
+        // Compute Solar Angular Velocity (deg/day) at given latitude in degrees
+        function getAngularVelocity(latDeg) {
+            const rad = (latDeg * Math.PI) / 180;
+            const sinLat = Math.sin(rad);
+            const sin2 = sinLat * sinLat;
+            const sin4 = sin2 * sin2;
+            return state.A + state.B * sin2 + state.C * sin4;
+        }
+
+        // Create Photosphere Procedural Texture
+        function createSunTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0.0, '#ea580c');
+            grad.addColorStop(0.25, '#f59e0b');
+            grad.addColorStop(0.5, '#fbbf24');
+            grad.addColorStop(0.75, '#f59e0b');
+            grad.addColorStop(1.0, '#ea580c');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Subtle granulation noise
+            for (let i = 0; i < 4500; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const r = 1 + Math.random() * 2.5;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(254, 243, 199, 0.14)' : 'rgba(180, 83, 9, 0.14)';
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            return tex;
+        }
+
+        // Create Soft Corona Glow Sprite Texture
+        function createGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(128, 128, 40, 128, 128, 128);
+            grad.addColorStop(0.0, 'rgba(251, 191, 36, 0.45)');
+            grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.18)');
+            grad.addColorStop(1.0, 'rgba(249, 115, 22, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 256);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Create High-Legibility Latitude Label Sprite
+        function createLatitudeLabelSprite(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 160;
+            canvas.height = 56;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+            ctx.lineWidth = 2;
+
+            const rx = 8, ry = 8, rw = 144, rh = 40, rad = 10;
+            ctx.beginPath();
+            ctx.moveTo(rx + rad, ry);
+            ctx.lineTo(rx + rw - rad, ry);
+            ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + rad);
+            ctx.lineTo(rx + rw, ry + rh - rad);
+            ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - rad, ry + rh);
+            ctx.lineTo(rx + rad, ry + rh);
+            ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rad);
+            ctx.lineTo(rx, ry + rad);
+            ctx.quadraticCurveTo(rx, ry, rx + rad, ry);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 80, 29);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(1.4, 0.5, 1);
+            return sprite;
+        }
+
+        // Initialize Three.js 3D Scene
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth || 600;
+            const height = container.clientHeight || 500;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
+            camera.position.set(0, 0, 16);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.65);
+            dirLight.position.set(8, 6, 12);
+            scene.add(dirLight);
+
+            // Corona Glow Behind Sun
+            const glowSprite = new THREE.Sprite(
+                new THREE.SpriteMaterial({ map: createGlowTexture(), transparent: true, blending: THREE.AdditiveBlending })
+            );
+            glowSprite.scale.set(13.5, 13.5, 1);
+            scene.add(glowSprite);
+
+            sunGroup = new THREE.Group();
+            latGroup = new THREE.Group();
+            scene.add(sunGroup);
+            sunGroup.add(latGroup);
+
+            const radius = 4.5;
+
+            // Solar Photosphere Sphere
+            const sunGeo = new THREE.SphereGeometry(radius, 64, 64);
+            const sunMat = new THREE.MeshStandardMaterial({
+                map: createSunTexture(),
+                emissive: new THREE.Color(0xf97316),
+                emissiveIntensity: 0.42,
+                roughness: 0.75,
+                metalness: 0.05
+            });
+            const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+            sunGroup.add(sunMesh);
+
+            // Latitude Circles, Labels & Tracking Dots
+            dotMeshes = [];
+            state.latitudes.forEach(lat => {
+                const latRad = (lat * Math.PI) / 180;
+                const y = radius * Math.sin(latRad);
+                const r = radius * Math.cos(latRad);
+
+                // Latitude Ring
+                const ringGeo = new THREE.RingGeometry(r + 0.015, r + 0.035, 96);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: lat === 0 ? 0xfef08a : 0xfde68a,
+                    transparent: true,
+                    opacity: lat === 0 ? 0.55 : 0.28,
+                    side: THREE.DoubleSide
+                });
+                const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+                ringMesh.rotation.x = Math.PI / 2;
+                ringMesh.position.y = y;
+                latGroup.add(ringMesh);
+
+                // Latitude Text Label on Left Edge
+                const labelStr = lat === 0 ? '0°' : (lat > 0 ? `+${lat}°` : `${lat}°`);
+                const labelSprite = createLatitudeLabelSprite(labelStr);
+                labelSprite.position.set(-(r + 0.72), y, 0.25);
+                latGroup.add(labelSprite);
+
+                // Tracking Dot Pivot
+                const pivot = new THREE.Group();
+                pivot.position.y = y;
+                sunGroup.add(pivot);
+
+                const dotGeo = new THREE.SphereGeometry(0.14, 20, 20);
+                const dotMat = new THREE.MeshStandardMaterial({
+                    color: 0x22d3ee,
+                    emissive: 0x06b6d4,
+                    emissiveIntensity: 0.9,
+                    roughness: 0.2
+                });
+                const dotMesh = new THREE.Mesh(dotGeo, dotMat);
+                dotMesh.position.set(r + 0.08, 0, 0);
+                pivot.add(dotMesh);
+
+                // Start aligned facing camera (+Z corresponds to angle = -PI/2 when dot is at +X)
+                const initialAngle = -Math.PI / 2;
+                pivot.rotation.y = initialAngle;
+
+                dotMeshes.push({
+                    lat,
+                    pivot,
+                    mesh: dotMesh,
+                    angle: initialAngle
+                });
+            });
+
+            // Mouse Orbit & Wheel Zoom Controls
+            let isDragging = false;
+            let prevMouse = { x: 0, y: 0 };
+
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+                if (state.followLat !== null) {
+                    setFollowLatitude(null);
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                sunGroup.rotation.y += dx * 0.008;
+                sunGroup.rotation.x = Math.max(-1.45, Math.min(1.45, sunGroup.rotation.x + dy * 0.008));
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z = Math.max(9.5, Math.min(26, camera.position.z + e.deltaY * 0.01));
+            }, { passive: false });
+
+            // Window Resize Handler
+            window.addEventListener('resize', () => {
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                if (w > 0 && h > 0) {
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(w, h);
+                }
+                drawChart();
+            });
+        }
+
+        // Align all tracking dots to front meridian & reset elapsed time
+        function alignDots() {
+            state.elapsedDays = 0;
+            const el = document.getElementById('elapsed-days-val');
+            if (el) el.textContent = '0.0';
+
+            dotMeshes.forEach(item => {
+                item.angle = -Math.PI / 2;
+                item.pivot.rotation.y = item.angle;
+            });
+        }
+
+        // Main Animation Loop
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            if (state.isPlaying) {
+                // 1 real second at 1.0x speed = 2.5 simulated Earth days
+                const simulatedDaysDelta = dt * 2.5 * state.speed;
+                state.elapsedDays += simulatedDaysDelta;
+
+                const elapsedEl = document.getElementById('elapsed-days-val');
+                if (elapsedEl) {
+                    elapsedEl.textContent = state.elapsedDays.toFixed(1);
+                }
+
+                dotMeshes.forEach(item => {
+                    const omega = getAngularVelocity(item.lat);
+                    const radDelta = ((omega * Math.PI) / 180) * simulatedDaysDelta;
+                    item.angle += radDelta;
+                    item.pivot.rotation.y = item.angle;
+                });
+            }
+
+            // Smoothly rotate sunGroup so the followed latitude dot stays centered in front of the camera (+Z)
+            if (state.followLat !== null) {
+                const targetItem = dotMeshes.find(d => d.lat === state.followLat);
+                if (targetItem) {
+                    const targetRotY = -Math.PI / 2 - targetItem.angle;
+                    const targetRotX = ((targetItem.lat * Math.PI) / 180) * 0.45;
+                    sunGroup.rotation.y = targetRotY;
+                    sunGroup.rotation.x += (targetRotX - sunGroup.rotation.x) * 0.12;
+                }
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // Set or clear camera dot-following mode and highlight tracked dot
+        function setFollowLatitude(latVal) {
+            state.followLat = latVal;
+            const selectEl = document.getElementById('follow-lat-select');
+            if (selectEl) {
+                selectEl.value = latVal === null ? 'none' : String(latVal);
+            }
+            dotMeshes.forEach(item => {
+                const isFollowed = state.followLat !== null && item.lat === state.followLat;
+                item.mesh.scale.setScalar(isFollowed ? 1.45 : 1.0);
+                item.mesh.material.color.setHex(isFollowed ? 0xfef08a : 0x22d3ee);
+                item.mesh.material.emissive.setHex(isFollowed ? 0xf59e0b : 0x06b6d4);
+            });
+        }
+
+        // Render Angular Velocity Curve Chart with Dynamic Scaling & Interactive Snapping
+        function drawChart() {
+            const canvas = document.getElementById('velocity-chart');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const padLeft = 36;
+            const padRight = 14;
+            const padTop = 16;
+            const padBottom = 24;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            // Sample velocities from -90 to +90 deg
+            const samples = [];
+            let minVal = Infinity;
+            let maxVal = -Infinity;
+            for (let lat = -90; lat <= 90; lat += 1) {
+                const v = getAngularVelocity(lat);
+                samples.push({ lat, v });
+                if (v < minVal) minVal = v;
+                if (v > maxVal) maxVal = v;
+            }
+
+            // Ensure visible vertical range even when curve is flat (rigid body)
+            if (maxVal - minVal < 1.5) {
+                const mid = (maxVal + minVal) / 2;
+                minVal = mid - 1.5;
+                maxVal = mid + 1.5;
+            } else {
+                const margin = (maxVal - minVal) * 0.18;
+                minVal -= margin;
+                maxVal += margin;
+            }
+
+            const latToX = (lat) => padLeft + ((lat + 90) / 180) * plotW;
+            const valToY = (val) => padTop + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
+
+            // Horizontal Grid & Y Labels
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px Inter, monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            const ySteps = 4;
+            for (let i = 0; i <= ySteps; i++) {
+                const val = minVal + ((maxVal - minVal) * i) / ySteps;
+                const y = valToY(val);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(w - padRight, y);
+                ctx.stroke();
+                ctx.fillText(val.toFixed(1), padLeft - 5, y);
+            }
+
+            // Vertical Grid & Key Latitude Labels
+            const keyLats = [-60, -30, 0, 30, 60];
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            keyLats.forEach(lat => {
+                const x = latToX(lat);
+                ctx.strokeStyle = lat === 0 ? 'rgba(251, 191, 36, 0.35)' : 'rgba(51, 65, 85, 0.45)';
+                ctx.beginPath();
+                ctx.moveTo(x, padTop);
+                ctx.lineTo(x, h - padBottom);
+                ctx.stroke();
+                ctx.fillStyle = lat === 0 ? '#fbbf24' : '#94a3b8';
+                ctx.fillText(lat === 0 ? '0°' : `${lat}°`, x, h - padBottom + 5);
+            });
+
+            // Gradient Fill Under Curve
+            const areaGrad = ctx.createLinearGradient(0, padTop, 0, h - padBottom);
+            areaGrad.addColorStop(0, 'rgba(245, 158, 11, 0.32)');
+            areaGrad.addColorStop(1, 'rgba(245, 158, 11, 0.02)');
+
+            ctx.beginPath();
+            samples.forEach((pt, idx) => {
+                const x = latToX(pt.lat);
+                const y = valToY(pt.v);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(latToX(90), h - padBottom);
+            ctx.lineTo(latToX(-90), h - padBottom);
+            ctx.closePath();
+            ctx.fillStyle = areaGrad;
+            ctx.fill();
+
+            // Main Curve Stroke
+            ctx.beginPath();
+            samples.forEach((pt, idx) => {
+                const x = latToX(pt.lat);
+                const y = valToY(pt.v);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            // Representative Latitude Dots
+            const repLats = [-60, -30, 0, 30, 60];
+            repLats.forEach(lat => {
+                const v = getAngularVelocity(lat);
+                const x = latToX(lat);
+                const y = valToY(v);
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde68a';
+                ctx.fill();
+            });
+
+            // Hover Highlight & Tooltip Update
+            const tooltip = document.getElementById('chart-tooltip');
+            if (state.hoveredChartLat !== null && tooltip) {
+                const hLat = state.hoveredChartLat;
+                const hVel = getAngularVelocity(hLat);
+                const hx = latToX(hLat);
+                const hy = valToY(hVel);
+
+                // Vertical guide line
+                ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(hx, padTop);
+                ctx.lineTo(hx, h - padBottom);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Highlight point
+                ctx.beginPath();
+                ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#22d3ee';
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                const latText = hLat === 0 ? '적도 (0°)' : `${hLat > 0 ? '+' : ''}${hLat}°`;
+                tooltip.textContent = `${latText} : ${hVel.toFixed(2)} °/일`;
+                tooltip.classList.remove('hidden');
+
+                const tipX = Math.min(Math.max(hx - 45, 6), w - 125);
+                const tipY = Math.max(hy - 28, 6);
+                tooltip.style.left = `${tipX}px`;
+                tooltip.style.top = `${tipY}px`;
+            } else if (tooltip) {
+                tooltip.classList.add('hidden');
+            }
+        }
+
+        // Update Numerical Data Table
+        function updateTable() {
+            const tbody = document.getElementById('data-table-body');
+            if (!tbody) return;
+            const tableLats = [0, 15, 30, 45, 60, 75, 90];
+            const eqVel = getAngularVelocity(0);
+
+            tbody.innerHTML = tableLats.map(lat => {
+                const vel = getAngularVelocity(lat);
+                const period = Math.abs(vel) > 0.001 ? (360 / vel).toFixed(2) : '∞';
+                const ratio = Math.abs(eqVel) > 0.001 ? ((vel / eqVel) * 100).toFixed(1) + '%' : '-';
+                const isEq = lat === 0;
+                return `
+                    <tr class="${isEq ? 'bg-amber-500/10 text-amber-200 font-semibold' : 'hover:bg-slate-900/60'}">
+                        <td class="py-1.5 px-1.5">${lat === 0 ? '0° (적도)' : lat + '°'}</td>
+                        <td class="py-1.5 px-1.5 text-right text-amber-300">${vel.toFixed(2)}</td>
+                        <td class="py-1.5 px-1.5 text-right">${period}</td>
+                        <td class="py-1.5 px-1.5 text-right text-slate-400">${ratio}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Update All UI Displays
+        function updateUI() {
+            document.getElementById('val-A').textContent = state.A.toFixed(2);
+            document.getElementById('val-B').textContent = state.B.toFixed(2);
+            document.getElementById('val-C').textContent = state.C.toFixed(2);
+            document.getElementById('val-speed').textContent = state.speed.toFixed(1) + 'x';
+            drawChart();
+            updateTable();
+        }
+
+        // Render KaTeX Math Elements
+        function renderMath() {
+            if (typeof katex === 'undefined') return;
+            const formulaEl = document.getElementById('katex-formula');
+            if (formulaEl) {
+                katex.render('\\omega(\\varphi) = A + B\\sin^2\\varphi + C\\sin^4\\varphi', formulaEl, {
+                    throwOnError: false
+                });
+            }
+            document.querySelectorAll('.math-inline').forEach(el => {
+                katex.render(el.textContent, el, { throwOnError: false });
+            });
+        }
+
+        // Inquiry Quiz Data & Logic
+        const quizData = [
+            {
+                badge: '문제 1. 기본',
+                question: 'B, C 값이 0이고 A의 값이 10일 때 각 위도별 각속도 값은?',
+                options: [
+                    '1. 적도에서의 각속도가 더 빠르다.',
+                    '2. 극지방에서의 각속도가 더 빠르다.',
+                    '3. 모든 위도에서 각속도가 일정하다.'
+                ],
+                answer: 2, // 0-indexed -> 3번
+                explanation: 'B, C 값이 0이면 위도에 상관없이 각속도가 A에만 비례한다. 이때 A의 값이 10이므로 모든 위도에서 각속도 값이 일정하다.'
+            },
+            {
+                badge: '문제 2. 변화',
+                question: 'A가 15이고 B가 -4이고 C가 -4일 때 적도, 30도, 60도에서의 각속도가 각각 얼마일까?',
+                options: [
+                    '1. 15, 55/4, 39/4',
+                    '2. 15, 9, 9/2',
+                    '3. 16, 10, 5'
+                ],
+                answer: 0, // 0-indexed -> 1번
+                explanation: '세타값에 각각 0, 30, 60을 대입하여 계산하면 각각 15, 55/4, 39/4의 값이 나오게 된다.'
+            },
+            {
+                badge: '문제 3. 적용',
+                question: 'A가 일정한 상수값이고 C가 0이고 B값이 -5 정도일 때 위도별 각속도 분포 곡선은 어떤 모양의 곡선 형태가 나타나는가?',
+                options: [
+                    '1. 적도에서 가장 빠르다.',
+                    '2. 극지방에서 가장 빠르다.',
+                    '3. 중위도에서 가장 빠르다.',
+                    '4. 모든 위도에서 각속도가 일정하다.'
+                ],
+                answer: 0, // 0-indexed -> 1번
+                explanation: 'A의 값은 어떤 값이든 상관없이 어떤 위도든 같은 값이 더해지거나 빼지기 때문에 고려하지 않아도 된다. 또한 C값이 0이기 때문에 Bsin²(위도)의 그래프만 각 위도별 각속도에 영향을 주기 때문에 B값이 음수일 때는 위도가 0인 적도 부분에서의 속도가 가장 빠르다.'
+            }
+        ];
+
+        let quizState = {
+            currentIndex: 0,
+            selected: [null, null, null],
+            checked: [false, false, false]
+        };
+
+        function renderQuiz() {
+            const q = quizData[quizState.currentIndex];
+            document.getElementById('quiz-badge').textContent = q.badge;
+            document.getElementById('quiz-progress').textContent = `${quizState.currentIndex + 1} / ${quizData.length}`;
+            document.getElementById('quiz-question').textContent = q.question;
+
+            const optionsEl = document.getElementById('quiz-options');
+            const isChecked = quizState.checked[quizState.currentIndex];
+            const selectedIdx = quizState.selected[quizState.currentIndex];
+
+            optionsEl.innerHTML = q.options.map((optText, idx) => {
+                let btnClass = 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-200';
+                if (isChecked) {
+                    if (idx === q.answer) {
+                        btnClass = 'bg-emerald-900/60 border-emerald-500 text-emerald-200 font-semibold';
+                    } else if (idx === selectedIdx) {
+                        btnClass = 'bg-rose-900/60 border-rose-500 text-rose-200';
+                    }
+                } else if (idx === selectedIdx) {
+                    btnClass = 'bg-indigo-600/40 border-indigo-400 text-white font-semibold';
+                }
+
+                return `
+                    <button type="button" data-opt-idx="${idx}" ${isChecked ? 'disabled' : ''}
+                        class="quiz-opt-btn text-left px-3 py-2 rounded-lg border transition text-xs ${btnClass}">
+                        ${optText}
+                    </button>
+                `;
+            }).join('');
+
+            document.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[quizState.currentIndex]) return;
+                    quizState.selected[quizState.currentIndex] = parseInt(btn.getAttribute('data-opt-idx'), 10);
+                    renderQuiz();
+                });
+            });
+
+            const checkBtn = document.getElementById('btn-quiz-check');
+            checkBtn.disabled = selectedIdx === null || isChecked;
+
+            const feedbackBox = document.getElementById('quiz-feedback');
+            const resultTitle = document.getElementById('quiz-result-title');
+            const expEl = document.getElementById('quiz-explanation');
+
+            if (isChecked) {
+                const isCorrect = selectedIdx === q.answer;
+                feedbackBox.classList.remove('hidden', 'bg-emerald-950/50', 'border-emerald-500/50', 'bg-rose-950/50', 'border-rose-500/50');
+                if (isCorrect) {
+                    feedbackBox.classList.add('bg-emerald-950/50', 'border-emerald-500/50');
+                    resultTitle.textContent = '정답입니다!';
+                    resultTitle.className = 'font-bold text-sm text-emerald-400';
+                } else {
+                    feedbackBox.classList.add('bg-rose-950/50', 'border-rose-500/50');
+                    resultTitle.textContent = `오답입니다. (정답: ${q.answer + 1}번)`;
+                    resultTitle.className = 'font-bold text-sm text-rose-400';
+                }
+                expEl.textContent = q.explanation;
+            } else {
+                feedbackBox.classList.add('hidden');
+            }
+
+            // Show Summary if all 3 solved
+            const summaryBox = document.getElementById('quiz-summary');
+            if (quizState.checked.every(Boolean)) {
+                const correctCount = quizData.reduce((acc, item, i) => acc + (quizState.selected[i] === item.answer ? 1 : 0), 0);
+                document.getElementById('quiz-score-text').textContent = `총 ${quizData.length}문제 중 ${correctCount}문제 정답!`;
+                summaryBox.classList.remove('hidden');
+            } else {
+                summaryBox.classList.add('hidden');
+            }
+
+            document.getElementById('btn-quiz-prev').disabled = quizState.currentIndex === 0;
+            document.getElementById('btn-quiz-next').disabled = quizState.currentIndex === quizData.length - 1;
+        }
+
+        // Attach Event Listeners on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            initThreeJS();
+            renderMath();
+            updateUI();
+            renderQuiz();
+            requestAnimationFrame(animate);
+
+            // Sliders (Do NOT reset elapsedDays when adjusted)
+            document.getElementById('slider-A').addEventListener('input', (e) => {
+                state.A = parseFloat(e.target.value);
+                updateUI();
+            });
+            document.getElementById('slider-B').addEventListener('input', (e) => {
+                state.B = parseFloat(e.target.value);
+                updateUI();
+            });
+            document.getElementById('slider-C').addEventListener('input', (e) => {
+                state.C = parseFloat(e.target.value);
+                updateUI();
+            });
+            document.getElementById('slider-speed').addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                document.getElementById('val-speed').textContent = state.speed.toFixed(1) + 'x';
+            });
+
+            // Presets
+            const applyPreset = (A, B, C) => {
+                state.A = A;
+                state.B = B;
+                state.C = C;
+                document.getElementById('slider-A').value = A;
+                document.getElementById('slider-B').value = B;
+                document.getElementById('slider-C').value = C;
+                updateUI();
+            };
+
+            document.getElementById('preset-sun').addEventListener('click', () => applyPreset(14.44, -3.00, 0.00));
+            document.getElementById('preset-rigid').addEventListener('click', () => applyPreset(14.44, 0.00, 0.00));
+            document.getElementById('preset-extreme').addEventListener('click', () => applyPreset(16.00, -5.50, -3.50));
+            document.getElementById('preset-reverse').addEventListener('click', () => applyPreset(12.00, 2.00, 1.50));
+
+            // Play / Pause Button
+            const btnPlay = document.getElementById('btn-play');
+            btnPlay.addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                btnPlay.textContent = state.isPlaying ? '일시정지' : '재생';
+                btnPlay.className = state.isPlaying
+                    ? 'py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-semibold text-white transition shadow-lg shadow-emerald-900/30'
+                    : 'py-2 bg-amber-600 hover:bg-amber-500 rounded-lg text-xs font-semibold text-white transition shadow-lg shadow-amber-900/30';
+            });
+
+            // Align Dots Button
+            document.getElementById('btn-align').addEventListener('click', () => {
+                alignDots();
+            });
+
+            // Reset Button
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.A = 14.44;
+                state.B = -3.00;
+                state.C = 0.00;
+                state.speed = 1.0;
+
+                document.getElementById('slider-A').value = 14.44;
+                document.getElementById('slider-B').value = -3.00;
+                document.getElementById('slider-C').value = 0.00;
+                document.getElementById('slider-speed').value = 1.0;
+
+                setFollowLatitude(null);
+                sunGroup.rotation.set(0, 0, 0);
+                latGroup.rotation.set(0, 0, 0);
+                camera.position.set(0, 0, 16);
+
+                alignDots();
+                updateUI();
+            });
+
+            // View Angle Buttons
+            document.getElementById('view-front').addEventListener('click', () => {
+                setFollowLatitude(null);
+                sunGroup.rotation.set(0, 0, 0);
+                camera.position.set(0, 0, 16);
+            });
+            document.getElementById('view-top').addEventListener('click', () => {
+                setFollowLatitude(null);
+                sunGroup.rotation.set(1.4, 0, 0);
+                camera.position.set(0, 0, 16);
+            });
+            document.getElementById('view-side').addEventListener('click', () => {
+                setFollowLatitude(null);
+                sunGroup.rotation.set(0.4, 0.6, 0);
+                camera.position.set(0, 0, 16);
+            });
+
+            // Follow Specific Latitude Dot Selector
+            document.getElementById('follow-lat-select').addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (val === 'none') {
+                    setFollowLatitude(null);
+                } else {
+                    setFollowLatitude(parseInt(val, 10));
+                }
+            });
+
+            // Chart Hover Interaction with Snapping to Key Latitudes
+            const chartCanvas = document.getElementById('velocity-chart');
+            const snapLatitudes = [-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90];
+
+            chartCanvas.addEventListener('mousemove', (e) => {
+                const rect = chartCanvas.getBoundingClientRect();
+                const padLeft = 36;
+                const padRight = 14;
+                const plotW = rect.width - padLeft - padRight;
+                const relX = e.clientX - rect.left - padLeft;
+
+                if (relX < -10 || relX > plotW + 10) {
+                    state.hoveredChartLat = null;
+                    drawChart();
+                    return;
+                }
+
+                const rawLat = Math.max(-90, Math.min(90, (relX / plotW) * 180 - 90));
+                let snappedLat = Math.round(rawLat);
+                for (const sLat of snapLatitudes) {
+                    if (Math.abs(rawLat - sLat) <= 5.5) {
+                        snappedLat = sLat;
+                        break;
+                    }
+                }
+                state.hoveredChartLat = snappedLat;
+                drawChart();
+            });
+
+            chartCanvas.addEventListener('mouseleave', () => {
+                state.hoveredChartLat = null;
+                drawChart();
+            });
+
+            // Fullscreen Toggle
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            });
+
+            // Help Modal Controls
+            const helpModal = document.getElementById('help-modal');
+            document.getElementById('btn-help-open').addEventListener('click', () => helpModal.classList.remove('hidden'));
+            document.getElementById('btn-help-close').addEventListener('click', () => helpModal.classList.add('hidden'));
+
+            // Quiz Floating Window Controls
+            const quizWin = document.getElementById('quiz-window');
+            document.getElementById('btn-quiz-open').addEventListener('click', () => quizWin.classList.remove('hidden'));
+            document.getElementById('btn-quiz-close').addEventListener('click', () => quizWin.classList.add('hidden'));
+
+            document.getElementById('btn-quiz-check').addEventListener('click', () => {
+                if (quizState.selected[quizState.currentIndex] !== null) {
+                    quizState.checked[quizState.currentIndex] = true;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-prev').addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-next').addEventListener('click', () => {
+                if (quizState.currentIndex < quizData.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+                quizState = {
+                    currentIndex: 0,
+                    selected: [null, null, null],
+                    checked: [false, false, false]
+                };
+                renderQuiz();
+            });
+
+            // Draggable Quiz Window Title Bar
+            const quizHeader = document.getElementById('quiz-header');
+            let isDraggingQuiz = false;
+            let quizOffset = { x: 0, y: 0 };
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target.id === 'btn-quiz-close') return;
+                isDraggingQuiz = true;
+                const rect = quizWin.getBoundingClientRect();
+                quizOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                quizWin.style.right = 'auto';
+                quizWin.style.left = `${rect.left}px`;
+                quizWin.style.top = `${rect.top}px`;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingQuiz) return;
+                const nextX = Math.max(8, Math.min(window.innerWidth - quizWin.offsetWidth - 8, e.clientX - quizOffset.x));
+                const nextY = Math.max(8, Math.min(window.innerHeight - quizWin.offsetHeight - 8, e.clientY - quizOffset.y));
+                quizWin.style.left = `${nextX}px`;
+                quizWin.style.top = `${nextY}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingQuiz = false;
+            });
+        });
+    </script>
+</body>
+</html>

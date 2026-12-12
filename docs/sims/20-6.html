@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UVAV 천문 시뮬레이션: 별의 진화와 골디락스 존</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        
+        /* 1280x720 고정 비율 프레임 스타일 */
+        #app-viewport {
+            width: 1280px;
+            height: 720px;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform-origin: center center;
+            background-color: #0b0f19;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+        }
+
+        /* custom range slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 8px #38bdf8;
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+
+        .modal-backdrop {
+            backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-slate-950">
+
+    <!-- 메인 컨테이너 프레임 (1280x720) -->
+    <div id="app-viewport" class="flex flex-col border border-slate-800 rounded-lg">
+        
+        <!-- 상단 헤더 -->
+        <header class="h-14 bg-slate-900 border-b border-slate-800 px-5 flex items-center justify-between shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="px-2.5 py-1 bg-indigo-900/60 text-indigo-400 text-xs font-semibold rounded-md border border-indigo-700/50">행성우주과학</span>
+                <h1 class="text-lg font-bold text-slate-100">UVAV 별의 내부 구조와 진화에 따른 골디락스 존 변화</h1>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <button id="btn-quiz" onclick="toggleQuizModal()" class="px-3 py-1.5 text-xs font-medium text-emerald-300 bg-emerald-950/80 hover:bg-emerald-900/80 rounded-md border border-emerald-700/70 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                    탐구 문제
+                </button>
+                <button id="btn-info" onclick="toggleModal(true)" class="px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-md border border-slate-700 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    설명
+                </button>
+                <button onclick="resetValues()" class="px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-md border border-slate-700 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    초기화
+                </button>
+                <button id="btn-fullscreen" onclick="toggleFullscreen()" class="px-3 py-1.5 text-xs font-medium text-slate-300 bg-indigo-600 hover:bg-indigo-500 rounded-md border border-indigo-500 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 (Left Control, Center Canvas, Right Stats) -->
+        <div class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden bg-slate-950">
+            
+            <!-- 왼쪽 조작판 (3 cols) -->
+            <section class="col-span-3 bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+                <div>
+                    <h2 class="text-sm font-bold text-indigo-400 mb-3 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                        별 초기 조건 설정
+                    </h2>
+
+                    <!-- 별의 질량 -->
+                    <div class="mb-4 bg-slate-950/60 p-2.5 rounded-md border border-slate-800/80">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-medium text-slate-300">질량 (<span id="math-m-label">M</span>)</label>
+                            <span class="text-xs font-bold text-amber-400" id="val-mass">1.00 M☉</span>
+                        </div>
+                        <input type="range" id="input-mass" min="0.1" max="65.0" step="0.05" value="1.0" oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>0.1 M☉</span>
+                            <span>1.0 M☉</span>
+                            <span>65.0 M☉</span>
+                        </div>
+                    </div>
+
+                    <!-- 별의 표면 온도 -->
+                    <div class="mb-4 bg-slate-950/60 p-2.5 rounded-md border border-slate-800/80">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-medium text-slate-300 flex items-center gap-1">
+                                표면 온도 (<span id="math-t-label">T_{eff}</span>)
+                            </label>
+                            <span class="text-xs font-bold text-sky-400" id="val-temp">5778 K</span>
+                        </div>
+                        <input type="range" id="input-temp" min="2000" max="30000" step="100" value="5778" oninput="updateSimulation()">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>2,000 K (차가움)</span>
+                            <span>30,000 K (뜨거움)</span>
+                        </div>
+                    </div>
+
+                    <!-- 화학 조성 슬라이더 3개 -->
+                    <div class="mb-4 bg-slate-950/60 p-2.5 rounded-md border border-slate-800/80">
+                        <h3 class="text-xs font-semibold text-slate-400 mb-2">초기 화학 조성 비율</h3>
+                        
+                        <!-- 수소 (X) -->
+                        <div class="mb-2">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">수소 (X)</span>
+                                <span id="val-comp-h" class="text-emerald-400 font-bold">73.0 %</span>
+                            </div>
+                            <input type="range" id="input-comp-h" min="30" max="95" step="1" value="73" oninput="adjustComposition('h')">
+                        </div>
+
+                        <!-- 헬륨 (Y) -->
+                        <div class="mb-2">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">헬륨 (Y)</span>
+                                <span id="val-comp-he" class="text-sky-400 font-bold">25.0 %</span>
+                            </div>
+                            <input type="range" id="input-comp-he" min="4" max="65" step="1" value="25" oninput="adjustComposition('he')">
+                        </div>
+
+                        <!-- 중금속 (Z) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">중금속 (Z)</span>
+                                <span id="val-comp-z" class="text-purple-400 font-bold">2.0 %</span>
+                            </div>
+                            <input type="range" id="input-comp-z" min="0" max="10" step="0.1" value="2.0" oninput="adjustComposition('z')">
+                        </div>
+                    </div>
+
+                    <!-- 별의 시간 경과 슬라이더 -->
+                    <div class="bg-indigo-950/40 p-2.5 rounded-md border border-indigo-900/60">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-semibold text-indigo-300 flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                진화 경과 시간
+                            </label>
+                            <span class="text-xs font-bold text-indigo-400" id="val-age">0.00 억 년</span>
+                        </div>
+                        <input type="range" id="input-age" min="0" max="100" step="0.1" value="0" oninput="updateSimulation()">
+                        
+                        <!-- 재생/일시정지 조작 버튼 -->
+                        <div class="flex items-center gap-2 mt-2">
+                            <button id="btn-play" onclick="togglePlay()" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold transition flex items-center justify-center gap-1">
+                                <svg id="play-icon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                <span id="play-text">시간 자동 재생</span>
+                            </button>
+                            <button onclick="changeSpeed()" id="btn-speed" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-medium border border-slate-700">
+                                1x
+                            </button>
+                        </div>
+
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1.5">
+                            <span>탄생 (0억년)</span>
+                            <span id="label-ms-end">주계열 종료</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 핵심 가이드 박스 -->
+                <div class="mt-3 p-2 bg-slate-950 rounded border border-slate-800 text-[11px] text-slate-400">
+                    <span class="text-sky-400 font-bold">✨ 골디락스 존 이동 법칙:</span><br>
+                    별의 온도와 에너지(광도 $L$)가 높아질수록, 골디락스 존은 <b>항성에서 먼 쪽으로 이동</b>하며 <b>영역의 전체 폭도 넓어집니다.</b>
+                </div>
+            </section>
+
+            <!-- 가운데 시각화 캔버스 (5 cols) -->
+            <section class="col-span-5 bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between items-center z-10 px-2 pt-1">
+                    <h2 class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        별 주변 골디락스 존 & 내부 구조 뷰어
+                    </h2>
+                    <span id="badge-star-stage" class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-950 text-emerald-400 border border-emerald-800 rounded-full">
+                        주계열성 (Main Sequence)
+                    </span>
+                </div>
+
+                <!-- 시각화 Canvas -->
+                <div class="relative flex-1 my-2 rounded-md overflow-hidden bg-slate-950 border border-slate-800/80 flex items-center justify-center">
+                    <canvas id="astro-canvas" class="w-full h-full block"></canvas>
+                    
+                    <!-- 실시간 변화 모니터링 레이블 -->
+                    <div id="hz-status-overlay" class="absolute top-2 left-2 bg-slate-900/80 backdrop-blur border border-slate-800 rounded px-2.5 py-1 text-[11px] text-slate-300">
+                        초기 위치 대비 이동: <span id="val-hz-shift" class="font-bold text-amber-400">+0.00 AU</span>
+                    </div>
+
+                    <!-- 범례 Overlay -->
+                    <div class="absolute bottom-2 left-2 right-2 bg-slate-900/90 backdrop-blur border border-slate-800 rounded px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-sky-500/40 border border-sky-400 inline-block"></span>
+                            <span class="text-slate-300">현재 골디락스 존(HZ)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500/30 border border-emerald-400 inline-block"></span>
+                            <span class="text-slate-300">지속 서식구역 (CHZ)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                            <span class="text-slate-300">지구 위치(1 AU)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 별 내부 구조 요약 가이드 -->
+                <div class="p-2 bg-slate-950/80 rounded border border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">내부 구조 유형:</span>
+                    <span id="val-structure-type" class="font-semibold text-indigo-300">복사핵 + 대류외각 (태양형 별)</span>
+                </div>
+            </section>
+
+            <!-- 오른쪽 수치 및 그래프 판 (4 cols) -->
+            <section class="col-span-4 bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+                <div>
+                    <h2 class="text-sm font-bold text-sky-400 mb-2.5 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z"></path></svg>
+                        계산 결과 & 물리 수치
+                    </h2>
+
+                    <!-- 계산 결과 그리드 카드 -->
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800">
+                            <div class="text-[11px] text-slate-400">별의 광도 (L)</div>
+                            <div class="text-sm font-bold text-amber-400 mt-0.5" id="val-luminosity">1.00 L☉</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800">
+                            <div class="text-[11px] text-slate-400">주계열 수명 (t)</div>
+                            <div class="text-sm font-bold text-emerald-400 mt-0.5" id="val-lifespan">100.0 억 년</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800">
+                            <div class="text-[11px] text-slate-400">골디락스 안쪽 경계</div>
+                            <div class="text-sm font-bold text-sky-400 mt-0.5" id="val-hz-in">0.95 AU</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800">
+                            <div class="text-[11px] text-slate-400">골디락스 바깥 경계</div>
+                            <div class="text-sm font-bold text-sky-400 mt-0.5" id="val-hz-out">1.37 AU</div>
+                        </div>
+                    </div>
+
+                    <!-- 별의 광도 비례 검증용 카드 -->
+                    <div class="bg-slate-950/70 p-2 rounded border border-slate-800 mb-3 flex items-center justify-between text-xs">
+                        <span class="text-slate-400">2배 질량시 광도 증가율 (<span class="text-amber-400 font-semibold">2<sup>3.5</sup></span>)</span>
+                        <span class="font-bold text-amber-400" id="val-check-lum">11.31 배</span>
+                    </div>
+
+                    <!-- 수식 박스 (KaTeX 적용) -->
+                    <div class="bg-slate-950/90 p-2.5 rounded-md border border-slate-800 space-y-2 mb-3">
+                        <div class="text-[11px] font-semibold text-slate-400 mb-1 border-b border-slate-800 pb-1 flex justify-between items-center">
+                            <span>핵심 적용 수식 (KaTeX)</span>
+                            <span id="label-mass-range" class="text-[10px] text-amber-400 font-normal">구간: 주계열성</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>현재 질량-광도:</span>
+                            <span id="formula-lum"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>별의 수명 관계:</span>
+                            <span id="formula-life"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>골디락스 범위:</span>
+                            <span id="formula-hz"></span>
+                        </div>
+
+                        <!-- 전체 질량 구간별 광도 수식 일람표 -->
+                        <div class="pt-1.5 border-t border-slate-800/80">
+                            <div class="text-[10px] font-semibold text-slate-400 mb-1">질량 구간별 전체 광도 수식</div>
+                            <div class="grid grid-cols-1 gap-1 text-[11px]">
+                                <div id="row-mass-1" class="flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/60 text-slate-400">
+                                    <span>M &lt; 0.43 M☉ (초저질량)</span>
+                                    <span id="formula-all-1"></span>
+                                </div>
+                                <div id="row-mass-2" class="flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/60 text-slate-400">
+                                    <span>0.43 ~ 2.0 M☉ (태양형)</span>
+                                    <span id="formula-all-2"></span>
+                                </div>
+                                <div id="row-mass-3" class="flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/60 text-slate-400">
+                                    <span>2.0 ~ 55 M☉ (고질량)</span>
+                                    <span id="formula-all-3"></span>
+                                </div>
+                                <div id="row-mass-4" class="flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/60 text-slate-400">
+                                    <span>M &gt; 55 M☉ (극대질량)</span>
+                                    <span id="formula-all-4"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 별 내부 구조 요약 가이드 -->
+                <div class="p-2 bg-slate-950/80 rounded border border-slate-800/80 space-y-1 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">내부 구조 유형:</span>
+                        <span id="val-structure-type" class="font-semibold text-indigo-300">중심 복사핵 + 외각 대류층</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] text-slate-400 pt-0.5 border-t border-slate-800/60">
+                        <span id="val-structure-detail">핵 반경비: 복사핵 70% / 대류층 30%</span>
+                        <span class="flex items-center gap-2">
+                            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-white/80 inline-block"></i>복사층</span>
+                            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full border border-dashed border-amber-300 inline-block"></i>대류층</span>
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- 모달 레이어 (설명 창) -->
+    <div id="info-modal" class="fixed inset-0 bg-slate-950/80 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-slate-900 border border-slate-700 rounded-lg w-[560px] max-w-[90vw] max-h-[85%] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex justify-between items-center px-5 py-3.5 bg-slate-900 border-b border-slate-800 shrink-0">
+                <h3 class="text-base font-bold text-indigo-400">UVAV 시뮬레이션 설명</h3>
+                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white text-xl leading-none px-1" title="닫기">&times;</button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scrollbar space-y-4 text-sm text-slate-200 leading-relaxed">
+                <!-- 1. 목적 -->
+                <section class="bg-slate-950/80 p-3.5 rounded-md border border-slate-800">
+                    <h4 class="text-sm font-bold text-sky-400 mb-1.5">목적</h4>
+                    <p class="text-slate-200">별의 질량, 금속 함량, 표면온도를 직접 조절하여서 태양의 수명을 계산하고, 생명 가능 지대인 골드락스 존의 변화를 실시간으로 알아낼 수 있다.</p>
+                </section>
+
+                <!-- 2. 원리와 수식 -->
+                <section class="bg-slate-950/80 p-3.5 rounded-md border border-slate-800 space-y-2.5">
+                    <h4 class="text-sm font-bold text-amber-400">원리와 수식</h4>
+                    <p class="text-slate-200">먼저 수명과 관련된 변인으로는 별의 질량과 광도가 있다.  수명은 질량과 반비례하게 된다. 위 프로그램에도 질량의 마이너스 2.5승이 수명과 비례함을 알 수 있다. 그 다음으로는 골드락스 존의 범위이다. 골디락스 존은 광도의 루트에 비례하므로 별의 광도가 높아질수록 골드락스 존이 멀어지고, 폭이 넓어짐을 알 수 있다.</p>
+                    <div class="bg-slate-900/90 p-3 rounded border border-slate-800/90 space-y-2 text-xs text-slate-300">
+                        <div class="font-semibold text-indigo-300">[프로그램 적용 수식 및 변수·단위]</div>
+                        <div class="space-y-1.5 pl-1">
+                            <div>• 질량-광도 관계: <span id="info-formula-lum"></span></div>
+                            <div class="text-[11px] text-slate-400 pl-3">
+                                - <span id="info-formula-lum-1"></span> (<span class="text-slate-300">M &lt; 0.43 M☉</span>)<br>
+                                - <span id="info-formula-lum-2"></span> (<span class="text-slate-300">0.43 ~ 2.0 M☉</span>)<br>
+                                - <span id="info-formula-lum-3"></span> (<span class="text-slate-300">2.0 ~ 55 M☉</span>)<br>
+                                - <span id="info-formula-lum-4"></span> (<span class="text-slate-300">M &gt; 55 M☉</span>)
+                            </div>
+                            <div>• 별의 수명 관계: <span id="info-formula-life"></span></div>
+                            <div>• 골디락스 존 범위: <span id="info-formula-hz"></span></div>
+                        </div>
+                        <div class="pt-1.5 border-t border-slate-800 text-[11px] text-slate-400 space-y-0.5">
+                            <div>• <b class="text-slate-200">M</b>: 별의 질량 (단위: <span class="text-amber-300">M☉</span>, 태양 질량)</div>
+                            <div>• <b class="text-slate-200">L</b>: 별의 광도 (단위: <span class="text-amber-300">L☉</span>, 태양 광도)</div>
+                            <div>• <b class="text-slate-200">t</b>: 주계열 수명 (단위: <span class="text-emerald-300">억 년</span>)</div>
+                            <div>• <b class="text-slate-200">r<sub>in</sub>, r<sub>out</sub></b>: 골디락스 존 안쪽·바깥쪽 경계 거리 (단위: <span class="text-sky-300">AU</span>, 천문단위)</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. 사용 방법 -->
+                <section class="bg-slate-950/80 p-3.5 rounded-md border border-slate-800">
+                    <h4 class="text-sm font-bold text-emerald-400 mb-1.5">사용 방법</h4>
+                    <p class="text-slate-200">질량, 표면온도, 내부 금속량 변화를 통해서 별의 수명이나 실시간에 따른 골디락스 존의 변화를 볼 수 있다</p>
+                </section>
+
+                <!-- 4. 한계점 -->
+                <section class="bg-slate-950/80 p-3.5 rounded-md border border-slate-800">
+                    <h4 class="text-sm font-bold text-rose-400 mb-1.5">한계점</h4>
+                    <p class="text-slate-200">한계점으로 실제의 골디락스 존과는 다를 수 있다. 골디락스 존의 범위 수식이 원래는 더욱 복잡한데, 나의 프로그램은 단순히 광도와의 관계만 넣어서 실제와 다를 수 있다. 그리고 별의 질량과 금속 함량비를 바꿨을 때 별의 내부 구조가 달라지는데 이 모습이 너무 작아서 보이지 않을 수 있다.</p>
+                </section>
+            </div>
+            <div class="px-5 py-3 bg-slate-900 border-t border-slate-800 text-right shrink-0">
+                <button onclick="toggleModal(false)" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탐구 문제 드래그 가능 플로팅 창 -->
+    <div id="quiz-window" class="hidden fixed right-6 top-16 w-[350px] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-lg shadow-2xl z-40 flex flex-col overflow-hidden">
+        <!-- 드래그 핸들 헤더 -->
+        <div id="quiz-header" class="bg-slate-800 px-3.5 py-2.5 flex items-center justify-between cursor-move border-b border-slate-700 select-none">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="text-xs font-bold text-slate-100">탐구 문제</span>
+                <span id="quiz-badge" class="px-2 py-0.5 text-[10px] font-semibold bg-indigo-900/80 text-indigo-300 border border-indigo-700/60 rounded">문제 1. 기본</span>
+            </div>
+            <button onclick="toggleQuizModal(false)" class="text-slate-400 hover:text-white text-base leading-none px-1" title="닫기">&times;</button>
+        </div>
+
+        <!-- 문제 본문 및 보기 영역 -->
+        <div id="quiz-body" class="p-3.5 text-xs text-slate-200 space-y-3 max-h-[540px] overflow-y-auto custom-scrollbar">
+            <!-- 문제 질문 -->
+            <div id="quiz-question" class="font-medium leading-relaxed text-slate-100 bg-slate-950/70 p-2.5 rounded border border-slate-800"></div>
+
+            <!-- 복수 선택 안내 (문제 2번용) -->
+            <div id="quiz-multi-hint" class="hidden text-[11px] text-amber-400 font-medium">* 해당하는 보기를 모두 선택하세요.</div>
+
+            <!-- 보기 목록 -->
+            <div id="quiz-options" class="space-y-1.5"></div>
+
+            <!-- 정답 확인 버튼 -->
+            <div class="pt-1">
+                <button id="btn-check-answer" onclick="checkQuizAnswer()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-semibold text-xs transition shadow">
+                    정답 확인
+                </button>
+            </div>
+
+            <!-- 정답 및 해설 결과 박스 (확인 전까지 숨김) -->
+            <div id="quiz-feedback" class="hidden p-2.5 rounded border text-xs space-y-1.5 leading-relaxed">
+                <div id="quiz-result-title" class="font-bold"></div>
+                <div id="quiz-correct-text" class="text-slate-200 font-medium"></div>
+                <div id="quiz-explanation" class="text-slate-300 border-t border-slate-700/60 pt-1.5"></div>
+            </div>
+        </div>
+
+        <!-- 결과 요약 화면 (모두 풀었을 때 표시) -->
+        <div id="quiz-summary" class="hidden p-4 text-center space-y-3">
+            <div class="text-sm font-bold text-emerald-400">탐구 문제 완료!</div>
+            <div class="bg-slate-950/80 p-3 rounded border border-slate-800">
+                <div class="text-xs text-slate-400 mb-1">총 맞은 개수</div>
+                <div id="quiz-score-text" class="text-xl font-bold text-amber-400">0 / 3 문제</div>
+            </div>
+            <div class="flex gap-2 justify-center pt-1">
+                <button onclick="resetQuiz()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold transition">
+                    다시 풀기
+                </button>
+                <button onclick="backToLastQuestion()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-medium border border-slate-700">
+                    문제 보기
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 이전 / 다음 네비게이션 -->
+        <div id="quiz-footer" class="bg-slate-950/90 px-3.5 py-2 border-t border-slate-800 flex items-center justify-between">
+            <button id="btn-prev-quiz" onclick="navigateQuiz(-1)" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 rounded text-xs font-medium border border-slate-700 transition">
+                이전
+            </button>
+            <span id="quiz-progress" class="text-[11px] text-slate-400 font-medium">1 / 3</span>
+            <button id="btn-next-quiz" onclick="navigateQuiz(1)" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-medium transition">
+                다음
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 관리
+        const state = {
+            mass: 1.0,         // M_sun
+            temp: 5778,        // K
+            compH: 73,         // %
+            compHe: 25,        // %
+            compZ: 2,          // %
+            age: 0.0,          // 억 년
+            isPlaying: false,
+            speed: 1,
+            timer: null
+        };
+
+        // 탐구 문제 데이터 (물리 법칙과 일치하도록 보기/정답/해설 보완)
+        const quizData = [
+            {
+                badge: "문제 1. 기본",
+                question: "별이 태양일 때, 골디락스 존의 범위와 태양의 수명을 대략적으로 고르시오.",
+                options: [
+                    "1. 수명 100억 년, 범위 0.95~1.37 AU",
+                    "2. 수명 1000억 년, 범위 0.95~1.15 AU",
+                    "3. 수명 100억 년, 범위 1~10 AU"
+                ],
+                multi: false,
+                correctIndices: [0],
+                answerText: "정답: 1. 대략적으로 주계열성의 수명은 100억 년, 골디락스 존 범위는 0.95~1.37 AU",
+                explanation: "해설: 광도와 수명이 반비례하며 골디락스 존은 광도의 루트에 비례한다."
+            },
+            {
+                badge: "문제 2. 변화",
+                question: "만약 어떤 별이 존재할 때, 내부의 중금속량(Z)이 증가한다면 어떤 결과가 생길까? 모두 고르시오.",
+                options: [
+                    "1. 수명이 길어진다.",
+                    "2. 골디락스 존의 범위가 넓어진다.",
+                    "3. 수명이 짧아진다.",
+                    "4. 골디락스 존의 범위가 좁아진다."
+                ],
+                multi: true,
+                correctIndices: [0, 3],
+                answerText: "정답: 1, 4",
+                explanation: "해설: 중금속량(Z)이 많아지면 불투명도가 커져 에너지 방출(광도)이 줄어들므로 골디락스 존의 범위는 좁아지고(4), 연료를 천천히 소모해 수명은 길어진다(1)."
+            },
+            {
+                badge: "문제 3. 적용",
+                question: "별이 태양이라고 할 때, 태양의 표면온도가 5800 K에서 7000 K으로 바뀌고, 중금속량(Z)이 2%에서 10%로 최대로 증가하였을 때 생기는 현상은?",
+                options: [
+                    "1. 수명이 감소",
+                    "2. 수명이 증가",
+                    "3. 골디락스 존 일정",
+                    "4. 골디락스 존 폭 감소"
+                ],
+                multi: false,
+                correctIndices: [0],
+                answerText: "정답: 1. 수명이 감소",
+                explanation: "해설: 2개의 조작변인이 위처럼 변화하게 된다면 광도와 별 내부 구조가 복잡해진다. 표면온도 상승에 따른 광도 증가 효과가 중금속 증가 효과를 압도하여 광도가 증가하게 되므로 수명이 감소할 것이다."
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selected: [[], [], []],
+            checked: [false, false, false],
+            isCorrect: [false, false, false],
+            showingSummary: false
+        };
+
+        // 탐구 문제 창 열기/닫기
+        function toggleQuizModal(forceState) {
+            const win = document.getElementById('quiz-window');
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : win.classList.contains('hidden');
+            if (shouldOpen) {
+                win.classList.remove('hidden');
+                renderQuiz();
+            } else {
+                win.classList.add('hidden');
+            }
+        }
+
+        // 탐구 문제 UI 렌더링
+        function renderQuiz() {
+            const bodyEl = document.getElementById('quiz-body');
+            const summaryEl = document.getElementById('quiz-summary');
+            const footerEl = document.getElementById('quiz-footer');
+
+            if (quizState.showingSummary) {
+                bodyEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+                summaryEl.classList.remove('hidden');
+                document.getElementById('quiz-badge').innerText = "결과 요약";
+                const correctCount = quizState.isCorrect.filter(Boolean).length;
+                document.getElementById('quiz-score-text').innerText = `${correctCount} / ${quizData.length} 문제`;
+                return;
+            }
+
+            bodyEl.classList.remove('hidden');
+            footerEl.classList.remove('hidden');
+            summaryEl.classList.add('hidden');
+
+            const idx = quizState.currentIndex;
+            const item = quizData[idx];
+            const selectedArr = quizState.selected[idx];
+            const isChecked = quizState.checked[idx];
+
+            document.getElementById('quiz-badge').innerText = item.badge;
+            document.getElementById('quiz-question').innerText = item.question;
+            document.getElementById('quiz-progress').innerText = `${idx + 1} / ${quizData.length}`;
+
+            const multiHint = document.getElementById('quiz-multi-hint');
+            if (item.multi) {
+                multiHint.classList.remove('hidden');
+            } else {
+                multiHint.classList.add('hidden');
+            }
+
+            // 보기 렌더링
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            item.options.forEach((optText, optIdx) => {
+                const isSelected = selectedArr.includes(optIdx);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full text-left px-3 py-2 rounded border text-xs transition flex items-center gap-2 ${
+                    isSelected
+                        ? 'bg-indigo-900/60 border-indigo-400 text-white font-semibold'
+                        : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                }`;
+                btn.onclick = () => selectQuizOption(optIdx);
+
+                const indicator = document.createElement('span');
+                indicator.className = `w-3.5 h-3.5 shrink-0 flex items-center justify-center border text-[10px] ${
+                    item.multi ? 'rounded-sm' : 'rounded-full'
+                } ${
+                    isSelected ? 'bg-indigo-500 border-indigo-400 text-white' : 'border-slate-600'
+                }`;
+                if (isSelected) indicator.innerText = '✓';
+
+                const label = document.createElement('span');
+                label.innerText = optText;
+
+                btn.appendChild(indicator);
+                btn.appendChild(label);
+                optionsContainer.appendChild(btn);
+            });
+
+            // 피드백 영역 (정답 확인 전에는 숨김)
+            const feedbackEl = document.getElementById('quiz-feedback');
+            if (isChecked) {
+                feedbackEl.classList.remove('hidden');
+                const titleEl = document.getElementById('quiz-result-title');
+                if (quizState.isCorrect[idx]) {
+                    feedbackEl.className = "p-2.5 rounded border border-emerald-700/70 bg-emerald-950/60 text-xs space-y-1.5 leading-relaxed";
+                    titleEl.className = "font-bold text-emerald-400";
+                    titleEl.innerText = "⭕ 맞았습니다!";
+                } else {
+                    feedbackEl.className = "p-2.5 rounded border border-rose-700/70 bg-rose-950/60 text-xs space-y-1.5 leading-relaxed";
+                    titleEl.className = "font-bold text-rose-400";
+                    titleEl.innerText = "❌ 틀렸습니다.";
+                }
+                document.getElementById('quiz-correct-text').innerText = item.answerText;
+                document.getElementById('quiz-explanation').innerText = item.explanation;
+            } else {
+                feedbackEl.classList.add('hidden');
+            }
+
+            // 이전/다음 버튼 상태
+            document.getElementById('btn-prev-quiz').disabled = idx === 0;
+            const nextBtn = document.getElementById('btn-next-quiz');
+            const allChecked = quizState.checked.every(Boolean);
+            if (idx === quizData.length - 1) {
+                nextBtn.innerText = allChecked ? "결과 보기" : "다음";
+                nextBtn.disabled = !allChecked;
+                nextBtn.classList.toggle('opacity-40', !allChecked);
+            } else {
+                nextBtn.innerText = "다음";
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-40');
+            }
+        }
+
+        // 보기 선택 처리
+        function selectQuizOption(optIdx) {
+            const idx = quizState.currentIndex;
+            const item = quizData[idx];
+            if (item.multi) {
+                const pos = quizState.selected[idx].indexOf(optIdx);
+                if (pos === -1) {
+                    quizState.selected[idx].push(optIdx);
+                } else {
+                    quizState.selected[idx].splice(pos, 1);
+                }
+            } else {
+                quizState.selected[idx] = [optIdx];
+            }
+            // 보기를 새로 고르면 이전 확인 상태 초기화
+            quizState.checked[idx] = false;
+            renderQuiz();
+        }
+
+        // 정답 확인 처리
+        function checkQuizAnswer() {
+            const idx = quizState.currentIndex;
+            const item = quizData[idx];
+            const selectedSorted = [...quizState.selected[idx]].sort();
+            const correctSorted = [...item.correctIndices].sort();
+
+            if (selectedSorted.length === 0) {
+                const feedbackEl = document.getElementById('quiz-feedback');
+                feedbackEl.classList.remove('hidden');
+                feedbackEl.className = "p-2.5 rounded border border-amber-700/70 bg-amber-950/60 text-xs space-y-1 leading-relaxed";
+                document.getElementById('quiz-result-title').className = "font-bold text-amber-400";
+                document.getElementById('quiz-result-title').innerText = "보기를 먼저 선택해 주세요.";
+                document.getElementById('quiz-correct-text').innerText = "";
+                document.getElementById('quiz-explanation').innerText = "";
+                return;
+            }
+
+            const isMatch =
+                selectedSorted.length === correctSorted.length &&
+                selectedSorted.every((val, i) => val === correctSorted[i]);
+
+            quizState.checked[idx] = true;
+            quizState.isCorrect[idx] = isMatch;
+            renderQuiz();
+        }
+
+        // 이전/다음 이동
+        function navigateQuiz(delta) {
+            const nextIdx = quizState.currentIndex + delta;
+            if (nextIdx >= 0 && nextIdx < quizData.length) {
+                quizState.currentIndex = nextIdx;
+                renderQuiz();
+            } else if (nextIdx >= quizData.length && quizState.checked.every(Boolean)) {
+                quizState.showingSummary = true;
+                renderQuiz();
+            }
+        }
+
+        // 결과 화면에서 문제 보기로 복귀
+        function backToLastQuestion() {
+            quizState.showingSummary = false;
+            quizState.currentIndex = quizData.length - 1;
+            renderQuiz();
+        }
+
+        // 다시 풀기
+        function resetQuiz() {
+            quizState.currentIndex = 0;
+            quizState.selected = [[], [], []];
+            quizState.checked = [false, false, false];
+            quizState.isCorrect = [false, false, false];
+            quizState.showingSummary = false;
+            renderQuiz();
+        }
+
+        // 탐구 문제 창 드래그 이동 초기화
+        function initDraggableQuiz() {
+            const win = document.getElementById('quiz-window');
+            const header = document.getElementById('quiz-header');
+            const viewport = document.getElementById('app-viewport');
+            if (!win || !header || !viewport) return;
+
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let origLeft = 0, origTop = 0;
+
+            function getScale() {
+                const rect = viewport.getBoundingClientRect();
+                return rect.width / 1280 || 1;
+            }
+
+            function onStart(clientX, clientY) {
+                isDragging = true;
+                startX = clientX;
+                startY = clientY;
+                const scale = getScale();
+                const vpRect = viewport.getBoundingClientRect();
+                const winRect = win.getBoundingClientRect();
+                origLeft = (winRect.left - vpRect.left) / scale;
+                origTop = (winRect.top - vpRect.top) / scale;
+                win.style.right = 'auto';
+                win.style.left = `${origLeft}px`;
+                win.style.top = `${origTop}px`;
+            }
+
+            function onMove(clientX, clientY) {
+                if (!isDragging) return;
+                const scale = getScale();
+                const dx = (clientX - startX) / scale;
+                const dy = (clientY - startY) / scale;
+                const maxLeft = 1280 - win.offsetWidth;
+                const maxTop = 720 - win.offsetHeight;
+                const nextLeft = Math.max(0, Math.min(maxLeft, origLeft + dx));
+                const nextTop = Math.max(0, Math.min(maxTop, origTop + dy));
+                win.style.left = `${nextLeft}px`;
+                win.style.top = `${nextTop}px`;
+            }
+
+            function onEnd() {
+                isDragging = false;
+            }
+
+            header.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                onStart(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            header.addEventListener('touchstart', (e) => {
+                if (e.target.closest('button')) return;
+                const t = e.touches[0];
+                onStart(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const t = e.touches[0];
+                onMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', onEnd);
+        }
+
+        // 캔버스 및 콘텍스트
+        const canvas = document.getElementById('astro-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 스케일 및 뷰포트 맞춤
+        function setupResponsiveViewport() {
+            const viewport = document.getElementById('app-viewport');
+            const targetWidth = 1280;
+            const targetHeight = 720;
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const scale = Math.min(windowWidth / targetWidth, windowHeight / targetHeight);
+            viewport.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        }
+
+        window.addEventListener('resize', () => {
+            setupResponsiveViewport();
+            resizeCanvas();
+        });
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            updateSimulation();
+        }
+
+        // 전체화면 토글
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(e => {
+                    console.log("Fullscreen not supported or blocked", e);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // 설명 모달
+        function toggleModal(show) {
+            const modal = document.getElementById('info-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        // 화학 조성 비율 동적 조정 (합이 100% 가 되도록)
+        function adjustComposition(changed) {
+            let h = parseFloat(document.getElementById('input-comp-h').value);
+            let he = parseFloat(document.getElementById('input-comp-he').value);
+            let z = parseFloat(document.getElementById('input-comp-z').value);
+
+            if (changed === 'h') {
+                const remain = 100 - h;
+                const subTotal = he + z || 1;
+                he = (he / subTotal) * remain;
+                z = (z / subTotal) * remain;
+            } else if (changed === 'he') {
+                const remain = 100 - he;
+                const subTotal = h + z || 1;
+                h = (h / subTotal) * remain;
+                z = (z / subTotal) * remain;
+            } else if (changed === 'z') {
+                const remain = 100 - z;
+                const subTotal = h + he || 1;
+                h = (h / subTotal) * remain;
+                he = (he / subTotal) * remain;
+            }
+
+            state.compH = Math.round(h * 10) / 10;
+            state.compHe = Math.round(he * 10) / 10;
+            state.compZ = Math.round(z * 10) / 10;
+
+            document.getElementById('input-comp-h').value = state.compH;
+            document.getElementById('input-comp-he').value = state.compHe;
+            document.getElementById('input-comp-z').value = state.compZ;
+
+            document.getElementById('val-comp-h').innerText = `${state.compH.toFixed(1)} %`;
+            document.getElementById('val-comp-he').innerText = `${state.compHe.toFixed(1)} %`;
+            document.getElementById('val-comp-z').innerText = `${state.compZ.toFixed(1)} %`;
+
+            updateSimulation();
+        }
+
+        // 초기화
+        function resetValues() {
+            state.mass = 1.0;
+            state.temp = 5778;
+            state.compH = 73;
+            state.compHe = 25;
+            state.compZ = 2;
+            state.age = 0.0;
+            
+            stopPlay();
+            
+            document.getElementById('input-mass').value = 1.0;
+            document.getElementById('input-temp').value = 5778;
+            document.getElementById('input-comp-h').value = 73;
+            document.getElementById('input-comp-he').value = 25;
+            document.getElementById('input-comp-z').value = 2;
+            document.getElementById('input-age').value = 0;
+
+            updateSimulation();
+        }
+
+        // 재생 중단 및 상태 정리 전용 함수
+        function stopPlay() {
+            state.isPlaying = false;
+            if (state.timer) {
+                clearInterval(state.timer);
+                state.timer = null;
+            }
+            const btnText = document.getElementById('play-text');
+            const btnIcon = document.getElementById('play-icon');
+            if (btnText && btnIcon) {
+                btnText.innerText = "시간 자동 재생";
+                btnIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+            }
+        }
+
+        // 자동 재생 및 속도 조절
+        function togglePlay() {
+            const msLifespan = getBaseLifespan(state.mass, state.temp, state.compH, state.compHe, state.compZ);
+            const maxAge = msLifespan * 1.3;
+
+            // 이미 수명이 다 지나간 끝부분이면 처음(0억 년)부터 다시 시작
+            if (state.age >= maxAge - 0.01) {
+                state.age = 0;
+                document.getElementById('input-age').value = 0;
+            }
+
+            state.isPlaying = !state.isPlaying;
+            const btnText = document.getElementById('play-text');
+            const btnIcon = document.getElementById('play-icon');
+
+            if (state.isPlaying) {
+                btnText.innerText = "일시정지";
+                btnIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+                
+                // 기존 타이머 잔여물이 있다면 안전하게 제거
+                if (state.timer) clearInterval(state.timer);
+                
+                state.timer = setInterval(() => {
+                    const currentMsLifespan = getBaseLifespan(state.mass, state.temp, state.compH, state.compHe, state.compZ);
+                    const currentMaxAge = currentMsLifespan * 1.3;
+                    
+                    state.age += 0.05 * state.speed;
+                    if (state.age >= currentMaxAge) {
+                        state.age = currentMaxAge;
+                        stopPlay();
+                    }
+                    document.getElementById('input-age').value = state.age;
+                    updateSimulation();
+                }, 50);
+            } else {
+                stopPlay();
+            }
+        }
+
+        function changeSpeed() {
+            if (state.speed === 1) state.speed = 2;
+            else if (state.speed === 2) state.speed = 5;
+            else state.speed = 1;
+            document.getElementById('btn-speed').innerText = `${state.speed}x`;
+        }
+
+        // 주계열 광도 및 수명 계산 (질량 구간, 온도, 수소·헬륨·중금속 비율 모두 반영)
+        function getStellarLuminosityAndLifespan(M, T, X, Y, Z) {
+            const hFactor = X / 73.0;
+            const heFactor = 1 + ((Y - 25.0) / 100.0) * 0.8; // 헬륨 비율 증가 시 평균 분자량 상승 -> 광도 소폭 상승
+            const metalFactor = Math.max(0.4, 1 - ((Z - 2.0) * 0.05)); // 중금속(Z) 증가 시 불투명도 상승 -> 광도 감소
+            const tempFactor = Math.pow(T / 5778, 4);
+
+            let massL = 1.0;
+            let latexFormula = "";
+            let lifeFormula = "";
+            let rangeText = "";
+
+            // 항성 질량 구간별 광도 비례식 및 수명 수식 세분화 적용
+            if (M < 0.43) {
+                massL = 0.23 * Math.pow(M, 2.3);
+                latexFormula = "L = 0.23 M^{2.3}";
+                lifeFormula = "t \\propto \\frac{M}{L} \\propto M^{-1.3}";
+                rangeText = "저질량 (M < 0.43 M☉)";
+            } else if (M <= 2.0) {
+                massL = Math.pow(M, 3.5);
+                latexFormula = "L = M^{3.5}";
+                lifeFormula = "t \\propto \\frac{M}{L} \\propto M^{-2.5}";
+                rangeText = "태양형 (0.43 ~ 2.0 M☉)";
+            } else if (M <= 55.0) {
+                massL = 1.4 * Math.pow(M, 3.5);
+                latexFormula = "L = 1.4 M^{3.5}";
+                lifeFormula = "t \\propto \\frac{M}{L} \\propto M^{-2.5}";
+                rangeText = "고질량 (2.0 ~ 55 M☉)";
+            } else {
+                massL = 32000 * M;
+                latexFormula = "L \\propto M";
+                lifeFormula = "t \\propto \\frac{M}{L} \\approx \\text{일정}";
+                rangeText = "극대질량 (M > 55 M☉)";
+            }
+
+            const baseL = massL * tempFactor * heFactor * metalFactor;
+            const lifespan = 100 * (M / baseL) * hFactor;
+            return { baseL, lifespan, latexFormula, lifeFormula, rangeText };
+        }
+
+        // 주계열 수명 계산 (자동재생 타이머 연동용)
+        function getBaseLifespan(M, T, X, Y, Z) {
+            return getStellarLuminosityAndLifespan(M, T, X, Y, Z).lifespan;
+        }
+
+        // 시뮬레이션 물리 메인 수식 및 업데이트
+        function updateSimulation() {
+            state.mass = parseFloat(document.getElementById('input-mass').value);
+            state.temp = parseFloat(document.getElementById('input-temp').value);
+            state.age = parseFloat(document.getElementById('input-age').value);
+
+            // 레이블 업데이트
+            document.getElementById('val-mass').innerText = `${state.mass.toFixed(2)} M☉`;
+            document.getElementById('val-temp').innerText = `${Math.round(state.temp)} K`;
+            document.getElementById('val-age').innerText = `${state.age.toFixed(2)} 억 년`;
+
+            // 질량·온도·화학조성이 모두 반영된 광도 및 수명 산출
+            const lumData = getStellarLuminosityAndLifespan(state.mass, state.temp, state.compH, state.compHe, state.compZ);
+            const msLifespan = lumData.lifespan;
+            document.getElementById('label-ms-end').innerText = `종료 (${msLifespan.toFixed(1)}억년)`;
+            // 슬라이더 max 및 step 동적 조절 (고질량 별에서도 세밀한 시간 조절 가능하도록 개선)
+            const maxAge = msLifespan * 1.3;
+            const ageInput = document.getElementById('input-age');
+            ageInput.max = maxAge.toFixed(4);
+            ageInput.step = Math.max(0.0001, maxAge / 1000).toFixed(4);
+
+            // 별의 진화 단계 계산
+            let stage = "주계열성 (Main Sequence)";
+            let lumFactor = 1.0;
+            let isGiant = false;
+            let isRemnant = false;
+
+            if (state.age <= msLifespan) {
+                stage = "주계열성 (Main Sequence)";
+                lumFactor = 1.0 + 0.7 * (state.age / msLifespan);
+            } else if (state.age <= msLifespan * 1.25) {
+                stage = "적색 거성 (Red Giant)";
+                const giantProgress = (state.age - msLifespan) / (msLifespan * 0.25);
+                lumFactor = 1.7 + Math.pow(giantProgress, 2) * 45;
+                isGiant = true;
+            } else {
+                if (state.mass < 8.0) {
+                    stage = "백색 왜성 (White Dwarf)";
+                } else {
+                    stage = "중성자별 / 블랙홀";
+                }
+                lumFactor = 0.001;
+                isRemnant = true;
+            }
+
+            document.getElementById('badge-star-stage').innerText = stage;
+            
+            // 배지 색상 조절
+            const stageBadge = document.getElementById('badge-star-stage');
+            if (isRemnant) {
+                stageBadge.className = "px-2 py-0.5 text-[11px] font-semibold bg-slate-800 text-slate-400 border border-slate-700 rounded-full";
+            } else if (isGiant) {
+                stageBadge.className = "px-2 py-0.5 text-[11px] font-semibold bg-rose-950 text-rose-400 border border-rose-800 rounded-full";
+            } else {
+                stageBadge.className = "px-2 py-0.5 text-[11px] font-semibold bg-emerald-950 text-emerald-400 border border-emerald-800 rounded-full";
+            }
+
+            // 현재 광도 및 골디락스 존(HZ) 계산
+            const currentL = lumData.baseL * lumFactor;
+            const initHzIn = Math.sqrt(lumData.baseL / 1.1);
+            const initHzOut = Math.sqrt(lumData.baseL / 0.53);
+            const hzIn = isRemnant ? 0 : Math.sqrt(currentL / 1.1);
+            const hzOut = isRemnant ? 0 : Math.sqrt(currentL / 0.53);
+
+            // 수치 패널 업데이트
+            document.getElementById('val-luminosity').innerText = currentL >= 100
+                ? `${currentL.toFixed(0)} L☉`
+                : `${currentL.toFixed(2)} L☉`;
+            document.getElementById('val-lifespan').innerText = `${msLifespan.toFixed(1)} 억 년`;
+            document.getElementById('val-hz-in').innerText = `${hzIn.toFixed(2)} AU`;
+            document.getElementById('val-hz-out').innerText = `${hzOut.toFixed(2)} AU`;
+            document.getElementById('val-check-lum').innerText = `${Math.pow(2, 3.5).toFixed(2)} 배`;
+
+            const shift = ((hzIn + hzOut) / 2) - ((initHzIn + initHzOut) / 2);
+            document.getElementById('val-hz-shift').innerText = `${shift >= 0 ? '+' : ''}${shift.toFixed(2)} AU`;
+
+            // 내부 구조 판별 (질량 + 중금속량 Z에 의한 대류층/복사핵 비율 실시간 계산)
+            const effectiveMass = state.mass - (state.compZ - 2.0) * 0.025;
+            let structType = "";
+            let structDetail = "";
+            let structureMode = "solar"; // "convective" | "solar" | "massive"
+            let coreRatio = 0.7;
+
+            if (effectiveMass < 0.35) {
+                structureMode = "convective";
+                coreRatio = 1.0;
+                structType = "완전 대류층 (Fully Convective)";
+                structDetail = "중심~표면 100% 전체 대류 순환";
+            } else if (effectiveMass <= 1.3) {
+                structureMode = "solar";
+                // 질량이 작거나 중금속(Z)이 높을수록 복사핵이 줄어들고 외곽 대류층이 두꺼워짐
+                const norm = (effectiveMass - 0.35) / (1.3 - 0.35);
+                coreRatio = Math.max(0.25, Math.min(0.88, 0.3 + norm * 0.58));
+                const convPct = Math.round((1 - coreRatio) * 100);
+                const radPct = 100 - convPct;
+                structType = state.compZ >= 4.0
+                    ? "복사핵 + 두꺼운 대류층 (고중금속 별)"
+                    : "중심 복사핵 + 외각 대류층 (태양형 별)";
+                structDetail = `복사핵 ${radPct}% / 외각 대류층 ${convPct}%`;
+            } else {
+                structureMode = "massive";
+                // 질량이 클수록 CNO 순환이 강해져 중심 대류핵 비율 증가
+                coreRatio = Math.min(0.75, 0.32 + Math.log10(effectiveMass / 1.3) * 0.25);
+                const convPct = Math.round(coreRatio * 100);
+                const radPct = 100 - convPct;
+                structType = "중심 대류핵 + 외각 복사층 (고질량 별)";
+                structDetail = `중심 대류핵 ${convPct}% / 외각 복사층 ${radPct}%`;
+            }
+            document.getElementById('val-structure-type').innerText = structType;
+            document.getElementById('val-structure-detail').innerText = structDetail;
+
+            // 전체 질량 구간 표에서 현재 활성화된 구간 하이라이트
+            const activeRowIdx = state.mass < 0.43 ? 1 : (state.mass <= 2.0 ? 2 : (state.mass <= 55.0 ? 3 : 4));
+            for (let i = 1; i <= 4; i++) {
+                const rowEl = document.getElementById(`row-mass-${i}`);
+                if (!rowEl) continue;
+                if (i === activeRowIdx) {
+                    rowEl.className = "flex justify-between items-center px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-300 font-semibold";
+                } else {
+                    rowEl.className = "flex justify-between items-center px-1.5 py-0.5 rounded bg-slate-900/60 text-slate-400";
+                }
+            }
+
+            // KaTeX 수식 렌더링
+            renderMathFormulas(lumData.latexFormula, lumData.lifeFormula);
+
+            // 캔버스 그리기
+            drawSimulationData({
+                hzIn, hzOut, initHzIn, initHzOut, isGiant, isRemnant, currentL, structureMode, coreRatio
+            });
+        }
+
+        // KaTeX 안전 렌더링
+        function renderMathFormulas(customLumFormula, customLifeFormula) {
+            if (typeof katex === 'undefined') return;
+
+            try {
+                katex.render("M", document.getElementById('math-m-label'));
+                katex.render("T_{eff}", document.getElementById('math-t-label'));
+                katex.render(customLumFormula || "L \\propto M^{3.5}", document.getElementById('formula-lum'));
+                katex.render(customLifeFormula || "t \\propto \\frac{M}{L} \\propto M^{-2.5}", document.getElementById('formula-life'));
+                katex.render("r_{in}=\\sqrt{\\frac{L}{1.1}}, \\, r_{out}=\\sqrt{\\frac{L}{0.53}}", document.getElementById('formula-hz'));
+
+                // 질량 구간별 전체 식 렌더링
+                katex.render("L = 0.23 M^{2.3}", document.getElementById('formula-all-1'));
+                katex.render("L = M^{3.5}", document.getElementById('formula-all-2'));
+                katex.render("L = 1.4 M^{3.5}", document.getElementById('formula-all-3'));
+                katex.render("L \\propto M", document.getElementById('formula-all-4'));
+
+                // 설명 패널 수식 렌더링
+                const infoLum = document.getElementById('info-formula-lum');
+                if (infoLum) {
+                    katex.render("L \\propto M^{3.5}", infoLum);
+                    katex.render("L = 0.23 M^{2.3}", document.getElementById('info-formula-lum-1'));
+                    katex.render("L = M^{3.5}", document.getElementById('info-formula-lum-2'));
+                    katex.render("L = 1.4 M^{3.5}", document.getElementById('info-formula-lum-3'));
+                    katex.render("L \\propto M", document.getElementById('info-formula-lum-4'));
+                    katex.render("t \\propto \\frac{M}{L} \\propto M^{-2.5}", document.getElementById('info-formula-life'));
+                    katex.render("r_{in}=\\sqrt{\\frac{L}{1.1}}, \\quad r_{out}=\\sqrt{\\frac{L}{0.53}}", document.getElementById('info-formula-hz'));
+                }
+            } catch (e) {
+                console.log("KaTeX rendering error:", e);
+            }
+        }
+
+        // 캔버스 종합 시각화 (골디락스 존 + 별 내부 구조)
+        function drawSimulationData(data) {
+            if (!ctx) return;
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 배경 우주 먼지 효과
+            ctx.fillStyle = "#030712";
+            ctx.fillRect(0, 0, w, h);
+
+            // 픽셀 스케일 계산 (1 AU = n px)
+            const maxRadiusAU = Math.max(data.hzOut * 1.25, 2.5);
+            const maxPx = Math.min(w, h) * 0.42;
+            const scale = maxPx / maxRadiusAU; // px per AU
+
+            // 1. 지속 생명체 서식 가능 영역 (CHZ) - 초기 HZ 범위
+            const rInitIn = data.initHzIn * scale;
+            const rInitOut = data.initHzOut * scale;
+
+            if (rInitOut > 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, rInitOut, 0, Math.PI * 2);
+                ctx.arc(cx, cy, rInitIn, 0, Math.PI * 2, true);
+                ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, rInitOut, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // 2. 현재 골디락스 존 (HZ)
+            const rIn = data.hzIn * scale;
+            const rOut = data.hzOut * scale;
+
+            if (rOut > 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+                ctx.arc(cx, cy, rIn, 0, Math.PI * 2, true);
+                ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, rIn, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+
+            // 3. 지구 기준 궤도 (1 AU)
+            const rEarth = 1.0 * scale;
+            if (rEarth < maxPx * 1.15) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, rEarth, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(cx + rEarth, cy, 4, 0, Math.PI * 2);
+                ctx.fillStyle = "#f59e0b";
+                ctx.fill();
+            }
+
+            // 4. 별 시각화 & 내부 구조 실시간 변화 표현
+            let starRadiusPx = 22 + Math.log2(Math.max(0.15, state.mass)) * 5.5;
+            if (data.isGiant) starRadiusPx *= 2.1;
+            if (data.isRemnant) starRadiusPx = 9;
+
+            // 별 본체 빛 표면
+            ctx.beginPath();
+            ctx.arc(cx, cy, starRadiusPx, 0, Math.PI * 2);
+
+            let starColor = "#fde047";
+            if (state.temp < 3800) starColor = "#ef4444";
+            else if (state.temp < 5200) starColor = "#f97316";
+            else if (state.temp < 7500) starColor = "#fef08a";
+            else if (state.temp < 15000) starColor = "#38bdf8";
+            else starColor = "#818cf8";
+
+            if (data.isGiant) starColor = "#f43f5e";
+            if (data.isRemnant) starColor = "#e2e8f0";
+
+            ctx.fillStyle = starColor;
+            ctx.shadowColor = starColor;
+            ctx.shadowBlur = 20;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // 질량 및 중금속(Z)에 따른 내부 구조 층 동적 시각화
+            if (!data.isRemnant && starRadiusPx > 12) {
+                if (data.structureMode === "convective") {
+                    // 1) 완전 대류형 (M < 0.35 M☉): 중심에서 표면까지 전체 대류 소용돌이 고리
+                    for (let k = 0; k < 6; k++) {
+                        const angle = (k * Math.PI) / 3;
+                        const cellR = starRadiusPx * 0.45;
+                        const cellX = cx + Math.cos(angle) * (starRadiusPx * 0.48);
+                        const cellY = cy + Math.sin(angle) * (starRadiusPx * 0.48);
+                        ctx.beginPath();
+                        ctx.arc(cellX, cellY, cellR * 0.55, 0, Math.PI * 2);
+                        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+                        ctx.lineWidth = 1.2;
+                        ctx.setLineDash([2, 2]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                } else if (data.structureMode === "solar") {
+                    // 2) 태양형 (0.35 ~ 1.3 M☉): 중심 복사핵 + 외곽 대류층 (coreRatio에 따라 경계 반경이 실시간 변동)
+                    const radRadius = starRadiusPx * data.coreRatio;
+
+                    // 외곽 대류층 대류 세포 표시
+                    const convMidR = (radRadius + starRadiusPx) * 0.5;
+                    const convThickness = starRadiusPx - radRadius;
+                    if (convThickness > 2.5) {
+                        const numCells = 8;
+                        for (let k = 0; k < numCells; k++) {
+                            const angle = (k * Math.PI * 2) / numCells;
+                            const cellX = cx + Math.cos(angle) * convMidR;
+                            const cellY = cy + Math.sin(angle) * convMidR;
+                            ctx.beginPath();
+                            ctx.arc(cellX, cellY, Math.max(2, convThickness * 0.38), 0, Math.PI * 2);
+                            ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+                            ctx.lineWidth = 1.1;
+                            ctx.setLineDash([2, 2]);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+                    }
+
+                    // 중심 복사핵
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, radRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+                    ctx.lineWidth = 1.3;
+                    ctx.stroke();
+                } else {
+                    // 3) 고질량 별 (M > 1.3 M☉): 중심 대류핵 + 외곽 복사층
+                    const convCoreR = starRadiusPx * data.coreRatio;
+
+                    // 외곽 복사층 에너지 방사선 표시
+                    for (let k = 0; k < 8; k++) {
+                        const angle = (k * Math.PI) / 4;
+                        ctx.beginPath();
+                        ctx.moveTo(cx + Math.cos(angle) * convCoreR, cy + Math.sin(angle) * convCoreR);
+                        ctx.lineTo(cx + Math.cos(angle) * (starRadiusPx * 0.92), cy + Math.sin(angle) * (starRadiusPx * 0.92));
+                        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+
+                    // 중심 대류핵 (소용돌이 패턴)
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, convCoreR, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(99, 102, 241, 0.45)";
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(224, 231, 255, 0.95)";
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([3, 2]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+
+            // 레이블 표기
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "11px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`HZ: ${data.hzIn.toFixed(2)} ~ ${data.hzOut.toFixed(2)} AU`, cx, cy + starRadiusPx + 16);
+        }
+
+        // 페이지 로드 초기 실행
+        window.onload = function() {
+            setupResponsiveViewport();
+            resizeCanvas();
+            updateSimulation();
+            initDraggableQuiz();
+        };
+    </script>
+</body>
+</html>

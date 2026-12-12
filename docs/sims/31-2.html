@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>은하가 도망간다! 허블의 팽창 우주</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050814;
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+        }
+        #scale-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        #app-wrapper {
+            width: 1280px;
+            height: 720px;
+            transform-origin: center center;
+            flex-shrink: 0;
+        }
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="scale-container">
+        <!-- 1280 x 720 고정 비율 한 화면 프레임 -->
+        <div id="app-wrapper" class="bg-[#090e21] text-slate-100 flex flex-col border border-slate-800 shadow-2xl rounded-xl overflow-hidden">
+            
+            <!-- 상단 제목 바 -->
+            <header class="h-16 px-6 bg-[#0b1126] border-b border-slate-800 flex items-center justify-between shrink-0">
+                <div class="flex items-baseline gap-3">
+                    <h1 class="text-xl font-bold text-white tracking-tight">은하가 도망간다! 허블의 팽창 우주</h1>
+                    <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800">행성우주과학</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium shadow-sm transition cursor-pointer">
+                        탐구 문제
+                    </button>
+                    <button id="btn-info" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer">
+                        설명
+                    </button>
+                    <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer">
+                        초기화
+                    </button>
+                    <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium shadow-sm transition cursor-pointer">
+                        전체화면
+                    </button>
+                </div>
+            </header>
+
+            <!-- 메인 3단 본문 영역 -->
+            <main class="flex-1 grid grid-cols-12 gap-3 p-3.5 overflow-hidden">
+                
+                <!-- 왼쪽 조작판 (3열) -->
+                <section class="col-span-3 bg-[#0f172a] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between overflow-hidden">
+                    <div class="space-y-3">
+                        <div class="border-b border-slate-800 pb-2">
+                            <h2 class="text-sm font-bold text-sky-400">우주론적 변수 설정</h2>
+                        </div>
+
+                        <!-- 허블 상수 슬라이더 -->
+                        <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label for="slider-h0" class="text-xs font-medium text-slate-300">허블 상수 ($H_0$)</label>
+                                <span class="text-sm font-bold text-sky-300"><span id="val-h0">70</span> km/s/Mpc</span>
+                            </div>
+                            <input id="slider-h0" type="range" min="40" max="100" step="1" value="70" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                            <div class="flex justify-between text-[10px] text-slate-500">
+                                <span>40 (느린 팽창)</span>
+                                <span>70</span>
+                                <span>100 (빠른 팽창)</span>
+                            </div>
+                        </div>
+
+                        <!-- 우주론적 모델 선택 -->
+                        <div class="space-y-1.5">
+                            <div class="text-xs font-medium text-slate-300">우주론적 모델 선택</div>
+                            <div class="space-y-1.5" id="model-selector">
+                                <label class="flex items-start gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-slate-600 cursor-pointer transition">
+                                    <input type="radio" name="cosmo-model" value="matter" class="mt-0.5 accent-sky-400">
+                                    <div class="text-xs leading-tight">
+                                        <div class="font-bold text-slate-200">평탄 물질 우주 (감속 팽창)</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">$\Omega_m = 1.0, \ \Omega_\Lambda = 0.0$</div>
+                                    </div>
+                                </label>
+                                <label class="flex items-start gap-2 p-2 rounded-lg bg-slate-900/90 border border-sky-500/70 cursor-pointer transition">
+                                    <input type="radio" name="cosmo-model" value="lcdm" checked class="mt-0.5 accent-sky-400">
+                                    <div class="text-xs leading-tight">
+                                        <div class="font-bold text-sky-300">표준 $\Lambda\text{CDM}$ 우주 (가속 팽창)</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">$\Omega_m = 0.3, \ \Omega_\Lambda = 0.7$</div>
+                                    </div>
+                                </label>
+                                <label class="flex items-start gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-800 hover:border-slate-600 cursor-pointer transition">
+                                    <input type="radio" name="cosmo-model" value="empty" class="mt-0.5 accent-sky-400">
+                                    <div class="text-xs leading-tight">
+                                        <div class="font-bold text-slate-200">빈 우주 모델 (등속 팽창)</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5">$\Omega_m = 0.0, \ \Omega_\Lambda = 0.0$</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 관측자 및 기준 은하 선택 -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="space-y-1">
+                                <label for="select-observer" class="text-[11px] font-medium text-slate-300 block">관측자 위치 (중심)</label>
+                                <select id="select-observer" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                                    <option value="milkyway">우리 은하</option>
+                                    <option value="0">은하 G-1</option>
+                                    <option value="1">은하 G-2</option>
+                                    <option value="2">은하 G-3</option>
+                                    <option value="3">은하 G-4</option>
+                                    <option value="4">은하 G-5</option>
+                                    <option value="5">은하 G-6</option>
+                                    <option value="6">은하 G-7</option>
+                                    <option value="7">은하 G-8</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="select-galaxy" class="text-[11px] font-medium text-slate-300 block">측정 대상 은하</label>
+                                <select id="select-galaxy" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                                    <option value="0">은하 G-1 (근거리)</option>
+                                    <option value="1">은하 G-2</option>
+                                    <option value="2" selected>은하 G-3 (중거리)</option>
+                                    <option value="3">은하 G-4</option>
+                                    <option value="4">은하 G-5</option>
+                                    <option value="5">은하 G-6 (원거리)</option>
+                                    <option value="6">은하 G-7</option>
+                                    <option value="7">은하 G-8 (초원거리)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 우주 시간 흐름(척도 인자) 수동 슬라이더 -->
+                        <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1">
+                            <div class="flex justify-between items-center">
+                                <label for="slider-scale" class="text-xs font-medium text-slate-300">우주 시간 흐름 ($a$)</label>
+                                <span class="text-xs font-bold text-amber-300"><span id="val-scale-inline">1.00</span> 배</span>
+                            </div>
+                            <input id="slider-scale" type="range" min="0.20" max="2.00" step="0.01" value="1.00" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                            <div class="flex justify-between text-[10px] text-slate-500">
+                                <span>과거 (0.20)</span>
+                                <span>현재 (1.00)</span>
+                                <span>미래 (2.00)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 시뮬레이션 재생 제어 -->
+                    <div class="pt-2 border-t border-slate-800 flex items-center gap-2">
+                        <button id="btn-toggle-play" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">
+                            일시정지
+                        </button>
+                        <button id="btn-reset-scale" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+                            현재 시점
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 가운데 시뮬레이션 그림 영역 (6열) -->
+                <section class="col-span-6 bg-[#070b1a] border border-slate-800/90 rounded-xl relative overflow-hidden flex flex-col">
+                    <!-- 상단 상태 배지 -->
+                    <div class="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
+                        <span class="px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-700 text-xs font-medium text-sky-300">
+                            우주 척도 인자 $a(t)$ = <strong id="val-scale" class="text-white">1.00</strong>
+                        </span>
+                        <span id="badge-model" class="px-2.5 py-1 rounded-md bg-indigo-950/90 border border-indigo-800 text-xs font-medium text-indigo-200">
+                            표준 ΛCDM 우주
+                        </span>
+                    </div>
+
+                    <!-- 범례 -->
+                    <div class="absolute bottom-3 left-3 z-10 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-[11px] text-slate-300 space-y-1 pointer-events-none">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block shadow-[0_0_6px_#fcd34d]"></span>
+                            <span id="legend-center-name">관측 중심 (우리 은하)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-0 border-t-2 border-dashed border-rose-400 inline-block"></span>
+                            <span>허블 반경 $R_H$ ($v = c$ 경계)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-0 border-t-2 border-purple-400 inline-block"></span>
+                            <span>관측 가능한 우주 $R_{\text{obs}}$ (입자 지평선)</span>
+                        </div>
+                    </div>
+
+                    <!-- 클릭 안내 -->
+                    <div class="absolute bottom-3 right-3 z-10 text-[11px] text-slate-400 bg-slate-900/80 px-2.5 py-1 rounded-md border border-slate-800 pointer-events-none">
+                        은하 클릭 시 측정 대상 변경
+                    </div>
+
+                    <canvas id="universe-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                </section>
+
+                <!-- 오른쪽 수치 및 그래프 패널 (3열) -->
+                <section class="col-span-3 bg-[#0f172a] border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between overflow-hidden">
+                    
+                    <!-- 우주 전체 물리량 -->
+                    <div class="space-y-1.5">
+                        <h2 class="text-sm font-bold text-sky-400 border-b border-slate-800 pb-1.5">우주론적 계산 결과</h2>
+                        
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">우주 나이 ($t_0$)</div>
+                                <div class="text-sm font-bold text-emerald-300 mt-0.5"><span id="val-age">134.7</span> <span class="text-[10px] font-normal">억 년</span></div>
+                            </div>
+                            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">허블 반경 ($R_H$)</div>
+                                <div class="text-sm font-bold text-rose-300 mt-0.5"><span id="val-rh">4283</span> <span class="text-[10px] font-normal">Mpc</span></div>
+                            </div>
+                            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">관측한계 ($R_{\text{obs}}$)</div>
+                                <div class="text-sm font-bold text-purple-300 mt-0.5"><span id="val-robs">14133</span> <span class="text-[10px] font-normal">Mpc</span></div>
+                            </div>
+                        </div>
+
+                        <!-- 핵심 수식 표시 -->
+                        <div class="bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800/80 text-[11px] text-slate-300 space-y-0.5">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">허블 법칙:</span>
+                                <span>$v = H_0 r$</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">허블 반경:</span>
+                                <span>$R_H = \dfrac{c}{H_0}$</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">적색편이:</span>
+                                <span>$z = \dfrac{\lambda - \lambda_0}{\lambda_0} \approx \dfrac{v}{c}$</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 선택 은하 물리량 -->
+                    <div class="space-y-1">
+                        <h3 class="text-xs font-bold text-amber-300 border-b border-slate-800 pb-1">
+                            선택 은하: <span id="selected-galaxy-name" class="text-white">은하 G-3</span>
+                        </h3>
+                        <div class="grid grid-cols-3 gap-1.5 text-center">
+                            <div class="bg-slate-900/90 p-1.5 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">거리 ($r$)</div>
+                                <div class="text-xs font-bold text-white mt-0.5"><span id="val-dist">1800</span> Mpc</div>
+                            </div>
+                            <div class="bg-slate-900/90 p-1.5 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">후퇴속도 ($v$)</div>
+                                <div class="text-xs font-bold text-sky-300 mt-0.5"><span id="val-vel">126000</span> km/s</div>
+                            </div>
+                            <div class="bg-slate-900/90 p-1.5 rounded-lg border border-slate-800">
+                                <div class="text-[10px] text-slate-400">적색편이 ($z$)</div>
+                                <div class="text-xs font-bold text-amber-300 mt-0.5"><span id="val-z">0.420</span></div>
+                            </div>
+                        </div>
+
+                        <!-- 실시간 스펙트럼 흡수선 비교 패널 (적색편이 시각화) -->
+                        <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800 space-y-1">
+                            <div class="flex justify-between items-center text-[10px]">
+                                <span class="font-bold text-slate-300">스펙트럼 흡수선 비교 ($\text{H}\alpha$)</span>
+                                <span class="text-amber-300 font-medium">$\lambda_0 = 656.3\text{ nm} \rightarrow \lambda = $ <span id="val-lambda-obs" class="font-bold">931.9</span> nm</span>
+                            </div>
+                            <!-- 스펙트럼 띠 및 정지/관측 흡수선 위치 시각화 -->
+                            <div class="relative h-7 rounded overflow-hidden border border-slate-700" style="background: linear-gradient(to right, #4c1d95 0%, #2563eb 18%, #06b6d4 35%, #22c55e 52%, #eab308 68%, #f97316 82%, #dc2626 92%, #450a0a 100%);">
+                                <!-- 정지 상태 기준선 (λ_0) -->
+                                <div id="spec-line-rest" class="absolute top-0 bottom-0 w-[2px] bg-white/90 shadow-[0_0_4px_#fff]" style="left: 22%;" title="정지 파장 λ_0">
+                                    <span class="absolute top-0.5 left-1 text-[8px] font-bold text-white drop-shadow">$\lambda_0$</span>
+                                </div>
+                                <!-- 적색편이 이동 구간 표시 -->
+                                <div id="spec-shift-bar" class="absolute top-1/2 -translate-y-1/2 h-1 bg-amber-300/70" style="left: 22%; width: 14%;"></div>
+                                <!-- 관측된 흡수선 (λ) -->
+                                <div id="spec-line-obs" class="absolute top-0 bottom-0 w-[3px] bg-black border-x border-amber-300" style="left: 36%;" title="관측 파장 λ">
+                                    <span class="absolute bottom-0.5 left-1 text-[8px] font-bold text-amber-200 drop-shadow">$\lambda$</span>
+                                </div>
+                            </div>
+                            <!-- 적색편이 파장 이동 확인 슬라이더 -->
+                            <div class="pt-0.5 space-y-0.5">
+                                <div class="flex justify-between text-[9px] text-slate-400">
+                                    <span>적색편이 파장 이동 확인 슬라이더</span>
+                                    <span id="val-z-range">z = 0.08 ~ 0.84</span>
+                                </div>
+                                <input id="slider-redshift-preview" type="range" min="0.084" max="0.841" step="0.001" value="0.420" class="w-full h-1 bg-slate-700 rounded-lg cursor-pointer">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 하단 허블 법칙 그래프 -->
+                    <div class="space-y-1 flex-1 flex flex-col min-h-[120px] pt-1">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-xs font-bold text-sky-400">허블 법칙 그래프 ($v = H_0 r$)</h3>
+                            <span class="text-[10px] text-slate-400">기울기 = $H_0$</span>
+                        </div>
+                        <div class="flex-1 bg-slate-900/90 border border-slate-800 rounded-lg relative overflow-hidden">
+                            <canvas id="graph-canvas" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- 설명 버튼 클릭 시 열리는 창 모달 -->
+    <div id="info-modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="bg-[#0f172a] border border-slate-700 rounded-xl w-[620px] max-h-[560px] p-5 flex flex-col justify-between shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white">시뮬레이션 설명</h3>
+                <button id="btn-close-modal" class="text-slate-400 hover:text-white text-lg font-bold px-2 cursor-pointer">&times;</button>
+            </div>
+            <div class="flex-1 overflow-y-auto py-3.5 pr-1.5 space-y-3.5 text-sm text-slate-200 leading-relaxed">
+                <!-- 1. 목적 -->
+                <div class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-sky-400 text-sm">목적</h4>
+                    <p>허블 상수와 우주론적 밀도 매개변수를 직접 조절하며 우주 공간의 팽창과 은하들의 후퇴 운동을 관찰한다. 이를 통해 허블 법칙, 적색편이에 의한 스펙트럼 이동, 우주론 모델별 우주 나이와 관측 한계의 차이를 직관적으로 이해하는 것을 목적으로 한다.</p>
+                </div>
+
+                <!-- 2. 원리와 수식 -->
+                <div class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800 space-y-2">
+                    <h4 class="font-bold text-emerald-400 text-sm">원리와 수식</h4>
+                    <p><strong>허블 법칙:</strong> 멀리 있는 은하일수록 후퇴 속도가 거리에 비례하여 빨라짐. $v = H_0 r$ ($v$: 은하의 후퇴 속도 $\text{km/s}$, $H_0$: 현재 허블 상수 $\text{km/s/Mpc}$, $r$: 은하까지의 거리 $\text{Mpc}$)</p>
+                    <p><strong>적색이동와 후퇴 속도:</strong> 적색이동($z$)는 저속($v \gg c$)일 때 후퇴 속도와 비례한다. $z = \dfrac{\text{관측 파장} - \text{고유파장}}{\text{고유파장}}$</p>
+                    <p><strong>허블 반경 $R_H$:</strong> 후퇴 속도가 빛의 속력과 같아지는 경계 거리이다. $R_H = \dfrac{c}{H_0}$</p>
+                    <div class="space-y-1.5">
+                        <p><strong>우주 나이 ($t_0$):</strong> 허블 시간에 우주론 모델별 밀도 매개변수를 반영한 프리드만 방정식 적분 계수를 곱하여 계산한다. 간단히 계산할 때는 근사식을 이용한다.</p>
+                        <div class="bg-slate-950/70 p-2.5 rounded border border-slate-800/80 text-xs space-y-1.5 text-slate-300">
+                            <div>• <strong>적분식:</strong> $t_0 = \dfrac{1}{H_0} \displaystyle\int_0^1 \dfrac{da}{\sqrt{\Omega_m a^{-1} + \Omega_\Lambda a^2 + (1 - \Omega_m - \Omega_\Lambda)}}$</div>
+                            <div>• <strong>근사식 (허블 시간):</strong> $t_0 \approx t_H = \dfrac{1}{H_0}$</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 사용 방법 -->
+                <div class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-amber-300 text-sm">사용 방법</h4>
+                    <p>허블 상수 및 우주론 모델을 선택하면 오른쪽 패널의 우주 나이, 허블 반경, 관측 가능한 우주 반경과 허블 법칙 그래프의 기울기가 변하는 것을 확인할 수 있다. 관측자 및 측정 대상 은하 변경을 하며 우주가 동일하게 팽창하는 것을 확인 할 수 있다. 캔버스에서 은하를 직접 선택하면 해당 은하의 거리, 후퇴 속도, 적색편이 및 $\text{H}\alpha$ 스펙트럼 흡수선 이동을 관찰할 수 있다.<br>우주 시간 흐름 슬라이더를 드래그하면 과거부터 미래까지 우주가 팽창하는 과정을 탐색할 수 있다.</p>
+                </div>
+
+                <!-- 4. 한계점 -->
+                <div class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-rose-400 text-sm">한계점</h4>
+                    <p>은하 거리가 매우 멀어 후퇴 속도가 광속에 가까운 영역에서도 $z = \dfrac{v}{c}$을 사용하여 $z$값이 실제보다 크게 계산된다.<br>실제 3차원 우주의 공간 곡률이나 중력에 의한 운동을 제외하고, 2차원 평면상에서 순수 우주 팽창에 의한 후퇴 운동만 단순화하여 구현하였다.</p>
+                </div>
+            </div>
+            <div class="flex justify-end border-t border-slate-800 pt-3">
+                <button id="btn-close-modal-bottom" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm cursor-pointer">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탐구 문제 플로팅 창 (드래그 가능, 시뮬레이션 조작 방해 최소화) -->
+    <div id="quiz-window" class="fixed top-20 right-6 w-[380px] bg-[#0f172a]/95 backdrop-blur-md border border-slate-600 rounded-xl shadow-2xl z-40 hidden flex-col overflow-hidden">
+        <!-- 드래그 핸들 제목 바 -->
+        <div id="quiz-header" class="bg-slate-800/90 px-4 py-2.5 border-b border-slate-700 flex justify-between items-center cursor-move">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-sm font-bold text-white">탐구 문제</span>
+                <span id="quiz-step-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/70">문제 1 · 기본</span>
+            </div>
+            <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-base font-bold px-1.5 cursor-pointer">&times;</button>
+        </div>
+
+        <!-- 문제 본문 영역 -->
+        <div class="p-4 space-y-3 text-xs text-slate-200">
+            <!-- 문제 텍스트 -->
+            <div id="quiz-question" class="text-sm font-bold text-white leading-relaxed bg-slate-900/90 p-3 rounded-lg border border-slate-800">
+            </div>
+
+            <!-- 보기 선택 버튼 목록 -->
+            <div id="quiz-options" class="space-y-1.5">
+            </div>
+
+            <!-- 정답 및 해설 피드백 영역 (정답 확인 전에는 숨김) -->
+            <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs space-y-1">
+                <div id="quiz-result-text" class="font-bold text-sm"></div>
+                <div id="quiz-explanation" class="text-slate-200 leading-relaxed"></div>
+            </div>
+
+            <!-- 최종 결과 요약 (3문제 완료 시 표시) -->
+            <div id="quiz-summary" class="hidden p-3 rounded-lg bg-indigo-950/70 border border-indigo-700/70 text-center space-y-2">
+                <div class="text-sm font-bold text-indigo-200">모든 문제를 풀었습니다!</div>
+                <div class="text-base font-bold text-white">맞은 개수: <span id="quiz-score" class="text-amber-300">0</span> / 3개</div>
+                <button id="btn-retry-quiz" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition cursor-pointer">
+                    다시 풀기
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 네비게이션 바 -->
+        <div class="px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex justify-between items-center">
+            <button id="btn-prev-quiz" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+                이전
+            </button>
+            <button id="btn-check-quiz" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                정답 확인
+            </button>
+            <button id="btn-next-quiz" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+                다음
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * [핵심 물리 수식 및 우주론 모델 정의]
+         * 1. 허블 법칙 (Hubble's Law):
+         *    v = H_0 * r
+         *    - v: 은하의 시선 후퇴 속도 (km/s)
+         *    - H_0: 현재 허블 상수 (km/s/Mpc)
+         *    - r: 우리 은하로부터의 고유 거리 (Mpc)
+         *
+         * 2. 저적색편이 근사식 (v << c 일 때):
+         *    v = c * z
+         *    - c: 진공에서의 빛의 속력 (약 299,792.458 km/s)
+         *    - z: 우주론적 적색편이
+         *
+         * 3. 적색편이 정의 (Redshift):
+         *    z = (λ - λ_0) / λ_0
+         *    - λ: 관측된 파장, λ_0: 정지 상태의 고유 파장
+         *
+         * 4. 허블 반경 (Hubble Radius, 최대 관측 한계 척도):
+         *    R_H = c / H_0
+         *    - 후퇴 속도가 광속(c)에 도달하는 이론적 거리 (Mpc)
+         *    - H_0 = 100 km/s/Mpc 일 때 R_H = 299792.458 / 100 ≈ 2,998 Mpc (약 3,000 Mpc)
+         *    - H_0 = 70 km/s/Mpc 일 때 R_H = 299792.458 / 70 ≈ 4,283 Mpc
+         *
+         * 5. 허블 시간 및 우주 나이 (Age of the Universe):
+         *    t_H = 1 / H_0
+         *    - 1 Mpc = 3.08567758 × 10^19 km, 1년 = 365.25일 = 3.15576 × 10^7초
+         *    - H_0 = 70 km/s/Mpc 일 때 t_H = (3.08567758 × 10^19) / 70 ≈ 4.40811 × 10^17 초 ≈ 139.68억 년 (약 140억 년)
+         *    - H_0가 3배 증가하면 t_H는 정확히 1/3배가 됨
+         *    우주론적 모델에 따른 나이 보정 계수 f(Ω_m, Ω_Λ):
+         *    - 평탄 물질 우주 (Ω_m = 1.0, Ω_Λ = 0.0): t_0 = (2/3) * t_H
+         *    - 표준 ΛCDM 우주 (Ω_m = 0.3, Ω_Λ = 0.7): t_0 ≈ 0.964 * t_H
+         *    - 빈 우주 모델 (Ω_m = 0.0, Ω_Λ = 0.0): t_0 = 1.0 * t_H
+         * ============================================================================
+         */
+
+        // 물리 상수 (정밀 SI/천문 단위 환산 상수)
+        const SPEED_OF_LIGHT = 299792.458; // km/s
+        const MPC_TO_KM = 3.08567758e19;   // 1 Mpc in km
+        const SEC_PER_HUNDRED_MILLION_YRS = 3.15576e15; // 1억 년(10^8 yr) = 10^8 * 365.25 * 86400 s
+
+        // 우주론적 모델 파라미터
+        const COSMO_MODELS = {
+            matter: {
+                name: '평탄 물질 우주 (감속 팽창)',
+                shortName: '평탄 물질 우주',
+                ageFactor: 2 / 3,
+                horizonFactor: 2.0,
+                accelPower: 0.65
+            },
+            lcdm: {
+                name: '표준 ΛCDM 우주 (가속 팽창)',
+                shortName: '표준 ΛCDM 우주',
+                ageFactor: 0.964,
+                horizonFactor: 3.30,
+                accelPower: 1.35
+            },
+            empty: {
+                name: '빈 우주 모델 (등속 팽창)',
+                shortName: '빈 우주 모델',
+                ageFactor: 1.0,
+                horizonFactor: 2.50,
+                accelPower: 1.0
+            }
+        };
+
+        // 시뮬레이션 상태
+        const state = {
+            hubbleConstant: 70,
+            model: 'lcdm',
+            scaleFactor: 1.0,
+            isPlaying: true,
+            observerIndex: 'milkyway',
+            selectedGalaxyIndex: 2,
+            galaxies: [],
+            stars: [],
+            lastTimestamp: 0
+        };
+
+        // 초기 은하 및 배경 별 생성
+        function initGalaxies() {
+            const baseDistances = [600, 1200, 1800, 2600, 3500, 4500, 5600, 6800]; // Mpc (a=1.0 기준)
+            const angles = [0.35, 2.1, 4.1, 1.15, 5.2, 3.05, 0.75, 4.75];
+            const types = ['spiral', 'elliptical', 'spiral', 'barred', 'spiral', 'elliptical', 'barred', 'spiral'];
+
+            state.galaxies = baseDistances.map((dist, idx) => ({
+                id: idx,
+                name: `은하 G-${idx + 1}`,
+                baseDistance: dist,
+                angle: angles[idx],
+                type: types[idx],
+                screenX: 0,
+                screenY: 0
+            }));
+
+            // 배경 별 초기화
+            state.stars = [];
+            for (let i = 0; i < 120; i++) {
+                state.stars.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    size: Math.random() * 1.4 + 0.4,
+                    alpha: Math.random() * 0.6 + 0.2
+                });
+            }
+        }
+
+        // 관측자 기준 상대 거리 계산 (Mpc)
+        function getRelativeGalaxies() {
+            const a = state.scaleFactor;
+            let obsX = 0;
+            let obsY = 0;
+
+            if (state.observerIndex !== 'milkyway') {
+                const obsGal = state.galaxies[Number(state.observerIndex)];
+                if (obsGal) {
+                    obsX = obsGal.baseDistance * a * Math.cos(obsGal.angle);
+                    obsY = obsGal.baseDistance * a * Math.sin(obsGal.angle);
+                }
+            }
+
+            const list = state.galaxies.map((g) => {
+                const gx = g.baseDistance * a * Math.cos(g.angle);
+                const gy = g.baseDistance * a * Math.sin(g.angle);
+                const dx = gx - obsX;
+                const dy = gy - obsY;
+                const distance = Math.hypot(dx, dy);
+                return {
+                    ...g,
+                    relX: dx,
+                    relY: dy,
+                    distance,
+                    isMilkyWay: false
+                };
+            });
+
+            // 다른 은하가 관측 중심일 때 우리 은하도 하나의 은하로 표시
+            if (state.observerIndex !== 'milkyway') {
+                const dx = -obsX;
+                const dy = -obsY;
+                list.push({
+                    id: 'milkyway',
+                    name: '우리 은하',
+                    baseDistance: 0,
+                    angle: 0,
+                    type: 'spiral',
+                    relX: dx,
+                    relY: dy,
+                    distance: Math.hypot(dx, dy),
+                    isMilkyWay: true
+                });
+            }
+
+            return list;
+        }
+
+        // 물리량 계산 및 UI 숫자 업데이트
+        function updatePhysicsAndUI() {
+            const H0 = state.hubbleConstant;
+            const model = COSMO_MODELS[state.model];
+
+            // 1. 허블 시간 t_H = 1 / H_0 계산 (단위: 억 년)
+            // H_0 [km/s/Mpc] -> [1/s] = H_0 / MPC_TO_KM
+            // t_H [억 년] = (MPC_TO_KM / H_0) / SEC_PER_HUNDRED_MILLION_YRS
+            const hubbleTimeSeconds = MPC_TO_KM / H0;
+            const hubbleTimeHundredMillionYrs = hubbleTimeSeconds / SEC_PER_HUNDRED_MILLION_YRS;
+            const universeAgeHundredMillionYrs = hubbleTimeHundredMillionYrs * model.ageFactor;
+
+            // 2. 허블 반경 R_H = c / H_0 (Mpc) 및 관측 가능한 우주 반경 R_obs (입자 지평선)
+            const hubbleRadius = SPEED_OF_LIGHT / H0;
+            const observableRadius = hubbleRadius * model.horizonFactor * Math.pow(state.scaleFactor, 0.85);
+
+            // 상단 및 조작판 수치 반영
+            document.getElementById('val-h0').textContent = H0;
+            document.getElementById('val-scale').textContent = state.scaleFactor.toFixed(2);
+            document.getElementById('val-scale-inline').textContent = state.scaleFactor.toFixed(2);
+            document.getElementById('slider-scale').value = state.scaleFactor.toFixed(2);
+            document.getElementById('badge-model').textContent = model.shortName;
+
+            const centerLabel = state.observerIndex === 'milkyway'
+                ? '관측 중심 (우리 은하)'
+                : `관측 중심 (${state.galaxies[Number(state.observerIndex)].name})`;
+            document.getElementById('legend-center-name').textContent = centerLabel;
+
+            document.getElementById('val-age').textContent = universeAgeHundredMillionYrs.toFixed(1);
+            document.getElementById('val-rh').textContent = Math.round(hubbleRadius);
+            document.getElementById('val-robs').textContent = Math.round(observableRadius);
+
+            // 3. 선택된 은하 물리량 계산
+            const relGalaxies = getRelativeGalaxies();
+            const target = relGalaxies.find((g) => g.id === state.selectedGalaxyIndex) || relGalaxies[0];
+            const distance = target.distance;
+            const velocity = H0 * distance; // v = H_0 * r
+            const redshift = velocity / SPEED_OF_LIGHT; // z = v / c
+
+            document.getElementById('selected-galaxy-name').textContent = target.name;
+            document.getElementById('val-dist').textContent = Math.round(distance);
+            document.getElementById('val-vel').textContent = Math.round(velocity).toLocaleString('ko-KR');
+            document.getElementById('val-z').textContent = redshift.toFixed(3);
+
+            // 4. 스펙트럼 흡수선 비교 패널 업데이트 (정지 파장 λ_0 = 656.3 nm 기준, 실제 가능한 z 범위 연동)
+            const baseDist = distance / (state.scaleFactor || 1.0);
+            const minZ = (H0 * (baseDist * 0.20)) / SPEED_OF_LIGHT;
+            const maxZ = (H0 * (baseDist * 2.00)) / SPEED_OF_LIGHT;
+            updateSpectrumDisplay(redshift, minZ, maxZ);
+        }
+
+        // 스펙트럼 흡수선 위치 및 슬라이더 동기화 함수
+        function updateSpectrumDisplay(redshift, minZ = 0, maxZ = 2.0) {
+            const lambda0 = 656.3; // 수소 Hα 정지 파장 (nm)
+            const lambdaObs = lambda0 * (1 + redshift); // z = (λ - λ_0) / λ_0 => λ = λ_0 * (1 + z)
+            document.getElementById('val-lambda-obs').textContent = lambdaObs.toFixed(1);
+
+            const rangeLabel = document.getElementById('val-z-range');
+            if (rangeLabel) {
+                rangeLabel.textContent = `z = ${minZ.toFixed(2)} ~ ${maxZ.toFixed(2)}`;
+            }
+
+            // 스펙트럼 바 내부 위치 계산 (정지선 22% 고정, z=0~2.5 범위를 22%~94% 구간에 매핑)
+            const restPercent = 22;
+            const maxZDisplay = 2.5;
+            const clampedZ = Math.min(maxZDisplay, Math.max(0, redshift));
+            const obsPercent = restPercent + (clampedZ / maxZDisplay) * 72;
+
+            const restLine = document.getElementById('spec-line-rest');
+            const obsLine = document.getElementById('spec-line-obs');
+            const shiftBar = document.getElementById('spec-shift-bar');
+            const previewSlider = document.getElementById('slider-redshift-preview');
+
+            if (restLine && obsLine && shiftBar) {
+                restLine.style.left = `${restPercent}%`;
+                obsLine.style.left = `${obsPercent}%`;
+                shiftBar.style.left = `${restPercent}%`;
+                shiftBar.style.width = `${Math.max(0, obsPercent - restPercent)}%`;
+            }
+            if (previewSlider) {
+                previewSlider.min = minZ.toFixed(3);
+                previewSlider.max = maxZ.toFixed(3);
+                if (document.activeElement !== previewSlider) {
+                    previewSlider.value = redshift.toFixed(3);
+                }
+            }
+        }
+
+        // ============================================================================
+        // [탐구 문제 데이터 및 상태 관리]
+        // ============================================================================
+        const QUIZ_DATA = [
+            {
+                step: '문제 1 · 기본',
+                question: '허블상수가 $100\\text{ km/s/Mpc}$일때 허블 반경은 얼마인가요?',
+                options: [
+                    '1. 약$3000\\text{ Mpc}$',
+                    '2. 약$4000\\text{ Mpc}$',
+                    '3. 약$5000\\text{ Mpc}$',
+                    '4. $6000\\text{ Mpc}$'
+                ],
+                correctIndex: 0, // 정답: 1
+                explanation: '허블 반경($R_H$)은 우주 팽창에 의해 은하의 후퇴 속도가 빛의 속력($c$)과 같아지는 한계 거리로, $R_H = \\dfrac{c}{H_0}$ 식으로 구합니다.<br>빛의 속력 $c \\approx 300,000\\text{ km/s}$이고 허블 상수 $H_0 = 100\\text{ km/s/Mpc}$이므로, $R_H = \\dfrac{300,000}{100} = 3,000\\text{ Mpc}$(정밀 계산 시 약 $2,998\\text{ Mpc}$)이 됩니다.'
+            },
+            {
+                step: '문제 2 · 변화',
+                question: '우주론적 모델을 평탄 물질 우주로 설정하고 허블상수를 50km/sMpc으로 설정하였을 때 우주나이는 얼마인가요?',
+                options: [
+                    '1. 약100억 년',
+                    '2.약130.4억년',
+                    '3.약 160.3억년',
+                    '4.약 200억년'
+                ],
+                correctIndex: 1, // 정답: 2
+                explanation: '허블상수가 50일때 허블시간을 계산하면 195.6억 년이 된다. 평탄 물질 우주에서ㅡㄴ 물질의 중력에 의해 팽창 속도가 점점 느려지는 감속 팽창을 하므로 실제 우주나이는 허블시간의 2/3배이다. 그러므로 우주의 나이는 2/3*195.6억년=130.4억년이다'
+            },
+            {
+                step: '문제 3 · 적용',
+                question: '허블 상수를 50으로 설정하고, 우주 시간 흐름을 현재로 맞춘 뒤 측정 대상 은하로 \'은하 G-3\'을 선택했을 때, 관측된 H알파 스펙트럼 파장은 얼마인가요?',
+                options: [
+                    '1.656.3nm',
+                    '2.721nm',
+                    '3/853.2nm',
+                    '4.931.9nm'
+                ],
+                correctIndex: 2, // 정답: 3
+                explanation: '은하 G-3까지의 거리는 1,800 Mpc이고 허블 상수가 50이므로 후퇴 속도는 v = 50 *1,800 = 90,000km/s이다. 적색편이는 z = v/c= 0.30이 된다. 따라서 정지 파장(656.3 nm)이 30\\%만큼 길어져 관측 파장은  853.2 nm이다.'
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selectedOptions: [null, null, null],
+            checked: [false, false, false]
+        };
+
+        // 탐구 문제 UI 렌더링
+        function renderQuiz() {
+            const q = QUIZ_DATA[quizState.currentIndex];
+            const idx = quizState.currentIndex;
+
+            document.getElementById('quiz-step-badge').textContent = q.step;
+            document.getElementById('quiz-question').innerHTML = q.question;
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            q.options.forEach((optText, optIdx) => {
+                const btn = document.createElement('button');
+                const isSelected = quizState.selectedOptions[idx] === optIdx;
+                const isChecked = quizState.checked[idx];
+
+                let styleClass = 'w-full text-left px-3 py-2 rounded-lg border text-xs transition cursor-pointer ';
+                if (isChecked) {
+                    if (optIdx === q.correctIndex) {
+                        styleClass += 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold';
+                    } else if (isSelected && optIdx !== q.correctIndex) {
+                        styleClass += 'bg-rose-950/80 border-rose-500 text-rose-200';
+                    } else {
+                        styleClass += 'bg-slate-900/60 border-slate-800 text-slate-400';
+                    }
+                } else if (isSelected) {
+                    styleClass += 'bg-sky-950/80 border-sky-400 text-white font-bold';
+                } else {
+                    styleClass += 'bg-slate-900/80 border-slate-700 hover:border-slate-500 text-slate-200';
+                }
+
+                btn.className = styleClass;
+                btn.innerHTML = optText;
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[idx]) return;
+                    quizState.selectedOptions[idx] = optIdx;
+                    renderQuiz();
+                });
+                optionsContainer.appendChild(btn);
+            });
+
+            // 정답 및 해설 표시 여부 제어
+            const feedbackBox = document.getElementById('quiz-feedback');
+            const resultText = document.getElementById('quiz-result-text');
+            const explanationText = document.getElementById('quiz-explanation');
+
+            if (quizState.checked[idx]) {
+                feedbackBox.classList.remove('hidden');
+                const isCorrect = quizState.selectedOptions[idx] === q.correctIndex;
+                if (isCorrect) {
+                    feedbackBox.className = 'p-3 rounded-lg border text-xs space-y-1 bg-emerald-950/60 border-emerald-600/80';
+                    resultText.className = 'font-bold text-sm text-emerald-300';
+                    resultText.textContent = '정답입니다!';
+                } else {
+                    feedbackBox.className = 'p-3 rounded-lg border text-xs space-y-1 bg-rose-950/60 border-rose-600/80';
+                    resultText.className = 'font-bold text-sm text-rose-300';
+                    resultText.textContent = `틀렸습니다. (정답: ${q.correctIndex + 1}번)`;
+                }
+                explanationText.innerHTML = `<strong>해설:</strong> ${q.explanation}`;
+            } else {
+                feedbackBox.classList.add('hidden');
+            }
+
+            // 세 문제를 모두 확인했을 때 결과 요약 표시
+            const summaryBox = document.getElementById('quiz-summary');
+            const allChecked = quizState.checked.every(Boolean);
+            if (allChecked) {
+                const score = quizState.selectedOptions.reduce((acc, sel, i) => {
+                    return acc + (sel === QUIZ_DATA[i].correctIndex ? 1 : 0);
+                }, 0);
+                document.getElementById('quiz-score').textContent = score;
+                summaryBox.classList.remove('hidden');
+            } else {
+                summaryBox.classList.add('hidden');
+            }
+
+            // 이전 / 다음 / 정답 확인 버튼 상태
+            document.getElementById('btn-prev-quiz').disabled = idx === 0;
+            document.getElementById('btn-next-quiz').disabled = idx === QUIZ_DATA.length - 1;
+            const checkBtn = document.getElementById('btn-check-quiz');
+            checkBtn.disabled = quizState.selectedOptions[idx] === null || quizState.checked[idx];
+            checkBtn.className = checkBtn.disabled
+                ? 'px-4 py-1.5 rounded-lg bg-slate-700 text-slate-400 text-xs font-bold cursor-not-allowed'
+                : 'px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition cursor-pointer';
+
+            // KaTeX 수식 재렌더링
+            renderAllMath(document.getElementById('quiz-window'));
+        }
+
+        // 탐구 문제 창 드래그 기능 설정
+        function setupQuizDrag() {
+            const quizWin = document.getElementById('quiz-window');
+            const quizHeader = document.getElementById('quiz-header');
+            let isDragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target.id === 'btn-close-quiz') return;
+                isDragging = true;
+                const rect = quizWin.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                quizWin.style.right = 'auto';
+                quizWin.style.left = `${rect.left}px`;
+                quizWin.style.top = `${rect.top}px`;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const maxX = window.innerWidth - quizWin.offsetWidth;
+                const maxY = window.innerHeight - quizWin.offsetHeight;
+                const nextX = Math.max(0, Math.min(maxX, e.clientX - offsetX));
+                const nextY = Math.max(0, Math.min(maxY, e.clientY - offsetY));
+                quizWin.style.left = `${nextX}px`;
+                quizWin.style.top = `${nextY}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+
+        // 각종 버튼 및 슬라이더 이벤트 연결
+        function setupEventListeners() {
+            // 허블 상수 슬라이더
+            document.getElementById('slider-h0').addEventListener('input', (e) => {
+                state.hubbleConstant = Number(e.target.value);
+                updatePhysicsAndUI();
+            });
+
+            // 우주론적 모델 라디오 버튼
+            document.querySelectorAll('input[name="cosmo-model"]').forEach((radio) => {
+                radio.addEventListener('change', (e) => {
+                    state.model = e.target.value;
+                    document.querySelectorAll('#model-selector label').forEach((lbl) => {
+                        lbl.classList.remove('border-sky-500/70');
+                        lbl.classList.add('border-slate-800');
+                    });
+                    e.target.closest('label').classList.remove('border-slate-800');
+                    e.target.closest('label').classList.add('border-sky-500/70');
+                    updatePhysicsAndUI();
+                });
+            });
+
+            // 관측자 위치 선택
+            document.getElementById('select-observer').addEventListener('change', (e) => {
+                state.observerIndex = e.target.value;
+                updatePhysicsAndUI();
+            });
+
+            // 측정 대상 은하 드롭다운 선택
+            document.getElementById('select-galaxy').addEventListener('change', (e) => {
+                state.selectedGalaxyIndex = Number(e.target.value);
+                updatePhysicsAndUI();
+            });
+
+            // 우주 시간 흐름 슬라이더 수동 조작
+            document.getElementById('slider-scale').addEventListener('input', (e) => {
+                state.scaleFactor = Number(e.target.value);
+                state.isPlaying = false;
+                const playBtn = document.getElementById('btn-toggle-play');
+                playBtn.textContent = '재생';
+                playBtn.className = 'flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer';
+                updatePhysicsAndUI();
+            });
+
+            // 적색편이 스펙트럼 비교 슬라이더 조작 (적색편이 값에 맞춰 스펙트럼 흡수선 이동 및 우주 척도 인자 연동)
+            document.getElementById('slider-redshift-preview').addEventListener('input', (e) => {
+                const targetZ = Number(e.target.value);
+                state.isPlaying = false;
+                const playBtn = document.getElementById('btn-toggle-play');
+                playBtn.textContent = '재생';
+                playBtn.className = 'flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer';
+
+                // 현재 선택된 은하가 해당 적색편이(z)를 갖도록 우주 척도 인자 a 역산 적용
+                const relGalaxies = getRelativeGalaxies();
+                const target = relGalaxies.find((g) => g.id === state.selectedGalaxyIndex) || relGalaxies[0];
+                const currentScale = state.scaleFactor || 1.0;
+                const baseDist = target.distance / currentScale;
+
+                if (baseDist > 1) {
+                    const requiredDist = (targetZ * SPEED_OF_LIGHT) / state.hubbleConstant;
+                    const newScale = Math.min(2.0, Math.max(0.2, requiredDist / baseDist));
+                    state.scaleFactor = newScale;
+                }
+                // 실제 반영된 우주 척도 인자(a) 기준의 적색편이(z)로 모든 수치 및 스펙트럼 파장 동기화
+                updatePhysicsAndUI();
+            });
+
+            // 캔버스에서 은하 직접 클릭 선택
+            document.getElementById('universe-canvas').addEventListener('click', (e) => {
+                const canvas = e.currentTarget;
+                const rect = canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+
+                let closestId = null;
+                let minDist = 24;
+                state.galaxies.forEach((g) => {
+                    const d = Math.hypot(g.screenX - clickX, g.screenY - clickY);
+                    if (d < minDist) {
+                        minDist = d;
+                        closestId = g.id;
+                    }
+                });
+
+                if (closestId !== null) {
+                    state.selectedGalaxyIndex = closestId;
+                    document.getElementById('select-galaxy').value = String(closestId);
+                    updatePhysicsAndUI();
+                }
+            });
+
+            // 전체 초기화 버튼
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.hubbleConstant = 70;
+                state.model = 'lcdm';
+                state.scaleFactor = 1.0;
+                state.isPlaying = true;
+                state.observerIndex = 'milkyway';
+                state.selectedGalaxyIndex = 2;
+
+                document.getElementById('slider-h0').value = '70';
+                document.querySelector('input[name="cosmo-model"][value="lcdm"]').checked = true;
+                document.getElementById('select-observer').value = 'milkyway';
+                document.getElementById('select-galaxy').value = '2';
+
+                const playBtn = document.getElementById('btn-toggle-play');
+                playBtn.textContent = '일시정지';
+                playBtn.className = 'flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer';
+
+                updatePhysicsAndUI();
+            });
+
+            // 설명 모달 열기/닫기 (요구사항 6: 빈 창 열기)
+            const infoModal = document.getElementById('info-modal');
+            document.getElementById('btn-info').addEventListener('click', () => {
+                infoModal.classList.remove('hidden');
+                infoModal.classList.add('flex');
+            });
+            const closeModal = () => {
+                infoModal.classList.add('hidden');
+                infoModal.classList.remove('flex');
+            };
+            document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+            document.getElementById('btn-close-modal-bottom').addEventListener('click', closeModal);
+
+            // 탐구 문제 창 열기/닫기 및 제어 버튼 이벤트
+            const quizWindow = document.getElementById('quiz-window');
+            document.getElementById('btn-quiz').addEventListener('click', () => {
+                quizWindow.classList.remove('hidden');
+                quizWindow.classList.add('flex');
+                renderQuiz();
+            });
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                quizWindow.classList.add('hidden');
+                quizWindow.classList.remove('flex');
+            });
+            document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            });
+            document.getElementById('btn-next-quiz').addEventListener('click', () => {
+                if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                }
+            });
+            document.getElementById('btn-check-quiz').addEventListener('click', () => {
+                const idx = quizState.currentIndex;
+                if (quizState.selectedOptions[idx] !== null) {
+                    quizState.checked[idx] = true;
+                    renderQuiz();
+                }
+            });
+            document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+                quizState.currentIndex = 0;
+                quizState.selectedOptions = [null, null, null];
+                quizState.checked = [false, false, false];
+                renderQuiz();
+            });
+
+            // 전체화면 토글 버튼 (요구사항 5: 미지원 환경 오류 방지)
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        if (document.documentElement.requestFullscreen) {
+                            document.documentElement.requestFullscreen().catch(() => {});
+                        }
+                    } else if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                } catch (err) {
+                    // 미리보기 환경 등에서 미지원 시 무시
+                }
+            });
+
+            // 재생 / 일시정지 버튼
+            document.getElementById('btn-toggle-play').addEventListener('click', (e) => {
+                state.isPlaying = !state.isPlaying;
+                const btn = e.currentTarget;
+                if (state.isPlaying) {
+                    btn.textContent = '일시정지';
+                    btn.className = 'flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer';
+                } else {
+                    btn.textContent = '재생';
+                    btn.className = 'flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer';
+                }
+            });
+
+            window.addEventListener('resize', resizeAppWrapper);
+        }
+
+        // 1280 x 720 고정 비율 화면 스케일링 조정
+        function resizeAppWrapper() {
+            const wrapper = document.getElementById('app-wrapper');
+            if (!wrapper) return;
+            const scaleX = window.innerWidth / 1280;
+            const scaleY = window.innerHeight / 720;
+            const scale = Math.min(scaleX, scaleY);
+            wrapper.style.transform = `scale(${scale})`;
+        }
+
+        // KaTeX 수식 렌더링
+        function renderAllMath(targetElement = document.body) {
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(targetElement, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        // 은하 아이콘 그리기 헬퍼
+        function drawGalaxyShape(ctx, x, y, type, isSelected, isMilkyWay) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (isSelected) {
+                ctx.beginPath();
+                ctx.arc(0, 0, 15, 0, Math.PI * 2);
+                ctx.strokeStyle = '#fcd34d';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            if (isMilkyWay) {
+                const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, 11);
+                grad.addColorStop(0, '#fef08a');
+                grad.addColorStop(0.5, '#f59e0b');
+                grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (type === 'elliptical') {
+                const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, 9);
+                grad.addColorStop(0, '#fde68a');
+                grad.addColorStop(0.6, '#fb923c');
+                grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 9, 6, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, 10);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.4, '#7dd3fc');
+                grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                for (let t = 0; t < Math.PI * 1.6; t += 0.2) {
+                    const r = 1.5 + t * 1.4;
+                    const px = Math.cos(t) * r;
+                    const py = Math.sin(t) * r * 0.7;
+                    if (t === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // 가운데 우주 팽창 시뮬레이션 캔버스 렌더링
+        function drawUniverseCanvas() {
+            const canvas = document.getElementById('universe-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+                canvas.width = Math.floor(rect.width * dpr);
+                canvas.height = Math.floor(rect.height * dpr);
+            }
+
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            const width = rect.width;
+            const height = rect.height;
+            const cx = width / 2;
+            const cy = height / 2;
+
+            ctx.fillStyle = '#070b1a';
+            ctx.fillRect(0, 0, width, height);
+
+            // 배경 별
+            state.stars.forEach((s) => {
+                ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x * width, s.y * height, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 축척 설정 (15000 Mpc 기준 화면 반경 매핑)
+            const maxViewMpc = 15000;
+            const pxPerMpc = Math.min(width, height) * 0.46 / maxViewMpc;
+
+            // 팽창하는 공간 격자선 (우주 척도 인자 a에 비례)
+            const gridStepMpc = 2000 * state.scaleFactor;
+            const gridStepPx = gridStepMpc * pxPerMpc;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+            ctx.lineWidth = 1;
+            if (gridStepPx > 12) {
+                for (let x = cx; x < width; x += gridStepPx) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+                }
+                for (let x = cx - gridStepPx; x > 0; x -= gridStepPx) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+                }
+                for (let y = cy; y < height; y += gridStepPx) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                }
+                for (let y = cy - gridStepPx; y > 0; y -= gridStepPx) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                }
+            }
+
+            const H0 = state.hubbleConstant;
+            const model = COSMO_MODELS[state.model];
+            const hubbleRadiusMpc = SPEED_OF_LIGHT / H0;
+            const obsRadiusMpc = hubbleRadiusMpc * model.horizonFactor * Math.pow(state.scaleFactor, 0.85);
+
+            // 관측 가능한 우주 경계 (R_obs)
+            const obsRadiusPx = obsRadiusMpc * pxPerMpc;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, obsRadiusPx, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.04)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+
+            // 허블 반경 경계 (R_H)
+            const hubbleRadiusPx = hubbleRadiusMpc * pxPerMpc;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, hubbleRadiusPx, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(251, 113, 133, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 4]);
+            ctx.stroke();
+            ctx.restore();
+
+            // 은하 렌더링 및 후퇴 속도 벡터 화살표
+            const relGalaxies = getRelativeGalaxies();
+            relGalaxies.forEach((g) => {
+                const gx = cx + g.relX * pxPerMpc;
+                const gy = cy + g.relY * pxPerMpc;
+
+                if (g.id !== 'milkyway') {
+                    const orig = state.galaxies.find((item) => item.id === g.id);
+                    if (orig) {
+                        orig.screenX = gx;
+                        orig.screenY = gy;
+                    }
+                }
+
+                // 관측 중심에 위치한 은하는 건너뜀
+                if (g.distance < 1) return;
+
+                const isSelected = g.id === state.selectedGalaxyIndex;
+
+                // 후퇴 속도 벡터 화살표
+                const angle = Math.atan2(g.relY, g.relX);
+                const vel = H0 * g.distance;
+                const arrowLen = Math.min(48, Math.max(8, vel / 9000));
+                const startX = gx + Math.cos(angle) * 12;
+                const startY = gy + Math.sin(angle) * 12;
+                const endX = startX + Math.cos(angle) * arrowLen;
+                const endY = startY + Math.sin(angle) * arrowLen;
+
+                ctx.strokeStyle = isSelected ? '#fcd34d' : 'rgba(56, 189, 248, 0.65)';
+                ctx.lineWidth = isSelected ? 2 : 1.3;
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+
+                // 화살촉
+                ctx.fillStyle = isSelected ? '#fcd34d' : 'rgba(56, 189, 248, 0.85)';
+                ctx.beginPath();
+                ctx.moveTo(endX, endY);
+                ctx.lineTo(endX - Math.cos(angle - 0.45) * 6, endY - Math.sin(angle - 0.45) * 6);
+                ctx.lineTo(endX - Math.cos(angle + 0.45) * 6, endY - Math.sin(angle + 0.45) * 6);
+                ctx.closePath();
+                ctx.fill();
+
+                drawGalaxyShape(ctx, gx, gy, g.type, isSelected, g.isMilkyWay);
+
+                // 은하 이름 라벨
+                ctx.fillStyle = isSelected ? '#fde047' : '#cbd5e1';
+                ctx.font = isSelected ? 'bold 11px "Noto Sans KR", sans-serif' : '10px "Noto Sans KR", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(g.name, gx, gy + 21);
+            });
+
+            // 관측 중심 은하 표시
+            drawGalaxyShape(ctx, cx, cy, 'spiral', false, true);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            const centerName = state.observerIndex === 'milkyway'
+                ? '우리 은하'
+                : state.galaxies[Number(state.observerIndex)].name;
+            ctx.fillText(centerName, cx, cy + 22);
+
+            ctx.restore();
+        }
+
+        // 오른쪽 하단 허블 법칙 그래프 렌더링
+        function drawHubbleGraph() {
+            const canvas = document.getElementById('graph-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+                canvas.width = Math.floor(rect.width * dpr);
+                canvas.height = Math.floor(rect.height * dpr);
+            }
+
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const padLeft = 36;
+            const padBottom = 18;
+            const padTop = 10;
+            const padRight = 10;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            const maxDist = 14000; // Mpc
+            const maxVel = 900000; // km/s
+
+            // 축 그리기
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop);
+            ctx.lineTo(padLeft, padTop + plotH);
+            ctx.lineTo(padLeft + plotW, padTop + plotH);
+            ctx.stroke();
+
+            // 광속 c 기준 점선
+            const cY = padTop + plotH - (SPEED_OF_LIGHT / maxVel) * plotH;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251, 113, 133, 0.7)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(padLeft, cY);
+            ctx.lineTo(padLeft + plotW, cY);
+            ctx.stroke();
+            ctx.fillStyle = '#fda4af';
+            ctx.font = '9px "Noto Sans KR", sans-serif';
+            ctx.fillText('광속 c', padLeft + 4, cY - 3);
+            ctx.restore();
+
+            // 허블 법칙 직선 v = H_0 * r
+            const H0 = state.hubbleConstant;
+            const lineEndVel = H0 * maxDist;
+            let endX = padLeft + plotW;
+            let endY = padTop + plotH - (lineEndVel / maxVel) * plotH;
+            if (endY < padTop) {
+                endY = padTop;
+                const distAtTop = maxVel / H0;
+                endX = padLeft + (distAtTop / maxDist) * plotW;
+            }
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, padTop + plotH);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            // 은하 데이터 점 찍기
+            const relGalaxies = getRelativeGalaxies();
+            relGalaxies.forEach((g) => {
+                if (g.distance < 1) return;
+                const vel = H0 * g.distance;
+                const px = padLeft + Math.min(1, g.distance / maxDist) * plotW;
+                const py = padTop + plotH - Math.min(1, vel / maxVel) * plotH;
+                const isSelected = g.id === state.selectedGalaxyIndex;
+
+                ctx.beginPath();
+                ctx.arc(px, py, isSelected ? 4.5 : 2.8, 0, Math.PI * 2);
+                ctx.fillStyle = isSelected ? '#fcd34d' : '#e2e8f0';
+                ctx.fill();
+            });
+
+            // 축 라벨
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '9px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('거리 r (Mpc)', padLeft + plotW, h - 4);
+            ctx.textAlign = 'left';
+            ctx.fillText('속도 v', 4, padTop + 8);
+
+            ctx.restore();
+        }
+
+        // 메인 애니메이션 루프
+        function animate(timestamp) {
+            if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+            const dt = (timestamp - state.lastTimestamp) / 1000;
+            state.lastTimestamp = timestamp;
+
+            if (state.isPlaying) {
+                const model = COSMO_MODELS[state.model];
+                const h0Ratio = state.hubbleConstant / 70;
+                // 모델별 가속/감속/등속 팽창 반영
+                const rate = 0.08 * h0Ratio * Math.pow(state.scaleFactor, model.accelPower - 1);
+                state.scaleFactor += rate * dt;
+
+                if (state.scaleFactor > 2.0) {
+                    state.scaleFactor = 0.25;
+                }
+                updatePhysicsAndUI();
+            }
+
+            drawUniverseCanvas();
+            drawHubbleGraph();
+            requestAnimationFrame(animate);
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            resizeAppWrapper();
+            initGalaxies();
+            setupEventListeners();
+            setupQuizDrag();
+            renderAllMath();
+            updatePhysicsAndUI();
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>

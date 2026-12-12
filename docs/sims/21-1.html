@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주계열성 질량-광도 관계 및 항성 진화 시뮬레이션</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            user-select: none;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+        /* Fixed 16:9 Aspect Ratio Outer Frame (1280x720 scaled) */
+        #viewport {
+            width: 1280px;
+            height: 720px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            overflow: hidden;
+            background-color: #0b0f19;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+        /* Custom Input Range Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        /* Scrollbar styling for small subpanels */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 flex items-center justify-center min-h-screen">
+
+    <div id="viewport" class="flex flex-col border border-slate-800 rounded-lg">
+        <!-- TOP NAVIGATION BAR -->
+        <header class="h-12 bg-slate-900/90 border-b border-slate-800 px-4 flex justify-between items-center z-10 shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="bg-blue-600 text-xs font-bold px-2 py-0.5 rounded text-white tracking-wide">행성우주과학</span>
+                <h1 class="text-sm font-bold text-slate-100 flex items-center space-x-2">
+                    <span>주계열성의 질량-광도 관계 및 항성 진화 시뮬레이션</span>
+                </h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="btn-quiz" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 py-1 rounded border border-indigo-500 transition flex items-center space-x-1 shadow">
+                    <span>📝 탐구 문제</span>
+                </button>
+                <button id="btn-info" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-2.5 py-1 rounded border border-slate-700 transition flex items-center space-x-1">
+                    <span>ℹ️ 설명</span>
+                </button>
+                <button id="btn-reset" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-2.5 py-1 rounded border border-slate-700 transition">
+                    🔄 초기화
+                </button>
+                <button id="btn-fullscreen" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold px-2.5 py-1 rounded transition">
+                    ⛶ 전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <div class="flex-1 flex overflow-hidden">
+            <!-- LEFT CONTROL PANEL (Variables) -->
+            <aside class="w-80 bg-slate-900/70 border-r border-slate-800 p-3 flex flex-col justify-between shrink-0 custom-scroll overflow-y-auto">
+                <div class="space-y-3">
+                    <div class="border-b border-slate-800 pb-2">
+                        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">조작 변인 설정</h2>
+                    </div>
+
+                    <!-- Variable 1: Mass -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center text-xs">
+                            <label class="text-slate-300 font-medium">변인 1. 별의 질량 (M)</label>
+                            <span id="val-mass-display" class="font-bold text-amber-400 bg-amber-950/60 border border-amber-800/60 px-1.5 py-0.5 rounded font-mono">1.00 M☉</span>
+                        </div>
+                        <input type="range" id="slider-mass" min="0.5" max="20" step="0.01" value="1.00">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>0.5 M☉</span>
+                            <span>10 M☉</span>
+                            <span>20 M☉</span>
+                        </div>
+                    </div>
+
+                    <!-- Variable 2: Mass-Luminosity Exponent n -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center text-xs">
+                            <label class="text-slate-300 font-medium">변인 2. 질량-광도 지수 (n)</label>
+                            <span id="val-exponent-display" class="font-bold text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-1.5 py-0.5 rounded font-mono">n = 3.5</span>
+                        </div>
+                        <input type="range" id="slider-exponent" min="3.0" max="4.0" step="0.1" value="3.5">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>3.0</span>
+                            <span>3.5 (태양근방)</span>
+                            <span>4.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Variable 3: Core Hydrogen Content (Xc) -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center text-xs">
+                            <label class="text-slate-300 font-medium">변인 3. 중심 수소 함량 (X_c)</label>
+                            <span id="val-hydrogen-display" class="font-bold text-purple-400 bg-purple-950/60 border border-purple-800/60 px-1.5 py-0.5 rounded font-mono">70.0%</span>
+                        </div>
+                        <input type="range" id="slider-hydrogen" min="0.0" max="0.70" step="0.01" value="0.70">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>0% (수소 소모)</span>
+                            <span>35%</span>
+                            <span>70% (주계열 진입)</span>
+                        </div>
+                    </div>
+
+                    <!-- Variable 4: Elapsed Time -->
+                    <div class="space-y-1 bg-slate-950/60 p-2.5 rounded border border-slate-800">
+                        <div class="flex justify-between items-center text-xs mb-1">
+                            <label class="text-slate-300 font-medium">변인 4. 경과 시간</label>
+                            <span id="val-time-display" class="font-bold text-emerald-400 font-mono">0 년</span>
+                        </div>
+                        <input type="range" id="slider-time" min="0" max="1000" step="1" value="0">
+                        <div class="flex justify-between text-[9px] text-slate-500 font-mono">
+                            <span>탄생 (0)</span>
+                            <span>주계열 종료</span>
+                            <span>거성·성운·잔재</span>
+                        </div>
+                        <div class="pt-1.5">
+                            <button id="btn-play-time" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded text-xs transition flex items-center justify-center space-x-1 shadow-lg shadow-emerald-900/30">
+                                <span id="play-icon">▶</span>
+                                <span id="play-text">진화 과정 천천히 재생</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Toggle Real Stars -->
+                    <div class="pt-1">
+                        <button id="btn-toggle-stars" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold rounded text-xs transition flex items-center justify-center space-x-1.5">
+                            <span>⭐ 관측된 실제 주계열성 보기:</span>
+                            <span id="star-toggle-status" class="text-amber-400 font-bold">OFF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Star Spectral Type Info Badge -->
+                <div class="mt-2 p-2.5 bg-slate-950/80 rounded border border-slate-800 text-xs space-y-1 font-mono">
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>현재 진화 단계:</span>
+                        <span id="star-phase-badge" class="font-bold text-amber-300">주계열성 (MS)</span>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>분광형 / 표면온도:</span>
+                        <span id="spectral-badge" class="font-bold text-amber-400">G형 (5800 K)</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER CANVAS PANEL (Visual Comparison) -->
+            <main class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden">
+                <!-- Visual Canvas -->
+                <div class="flex-1 relative flex items-center justify-center">
+                    <canvas id="star-canvas" class="w-full h-full block"></canvas>
+
+                    <!-- 망원경 확대 뷰 토글 버튼 (우측 상단) -->
+                    <button id="btn-toggle-telescope" class="absolute top-3 right-3 z-20 text-xs bg-slate-900/90 hover:bg-slate-800 text-sky-300 font-bold px-2.5 py-1.5 rounded-full border border-sky-500/60 shadow-lg backdrop-blur transition flex items-center space-x-1" title="망원경 확대 뷰 열기/닫기">
+                        <span>🔭</span>
+                        <span id="telescope-btn-text">망원경</span>
+                    </button>
+                    
+                    <!-- Overlay Progress Text -->
+                    <div id="overlay-star-expired" class="hidden absolute bottom-3 left-3 bg-red-950/90 border border-red-700 text-red-200 px-2.5 py-1 rounded text-[11px] font-bold shadow-lg backdrop-blur">
+                        ⚠️ 주계열 단계 종료 (후속 진화 단계 진행 중)
+                    </div>
+                    <div id="overlay-sun-expired" class="hidden absolute bottom-3 right-3 bg-red-950/90 border border-red-700 text-red-200 px-2.5 py-1 rounded text-[11px] font-bold shadow-lg backdrop-blur">
+                        ⚠️ 태양 주계열 단계 종료
+                    </div>
+                </div>
+
+                <!-- Bottom Progress Bars (Main Sequence Evolution) -->
+                <div class="h-24 bg-slate-900/80 border-t border-slate-800 p-3 flex flex-col justify-between shrink-0">
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Selected Star Progress -->
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-bold text-amber-400">선택한 별 주계열 진행률</span>
+                                <span id="star-progress-text" class="font-mono text-slate-300">0.0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
+                                <div id="star-progress-bar" class="bg-amber-500 h-full transition-all duration-100" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Sun Progress -->
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-bold text-yellow-300">태양 (1.00 M☉) 주계열 진행률</span>
+                                <span id="sun-progress-text" class="font-mono text-slate-300">0.0%</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
+                                <div id="sun-progress-bar" class="bg-yellow-400 h-full transition-all duration-100" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] text-slate-400 text-center font-sans border-t border-slate-800/60 pt-1">
+                        ※ 주계열 진행률 = (경과 시간 ÷ 주계열 수명) × 100%. 진행률 100% 이후 별은 적색거성 / 초거성을 거쳐 진화 잔재로 이동합니다.
+                    </div>
+                </div>
+            </main>
+
+            <!-- RIGHT PANEL (Numeric Data & Graphs) -->
+            <aside class="w-96 bg-slate-900/80 border-l border-slate-800 p-3 flex flex-col justify-between shrink-0 custom-scroll overflow-y-auto space-y-2">
+                <!-- Numeric Values Table -->
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1.5">
+                    <h3 class="text-xs font-bold text-slate-400 border-b border-slate-800 pb-1 uppercase tracking-wider">현재 주요 계산치</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">별의 광도 (L)</div>
+                            <div id="num-lum" class="font-bold font-mono text-amber-300">1.00 L☉</div>
+                            <div id="num-lum-ratio" class="text-[10px] text-slate-400 mt-0.5">태양의 <b>1.0배</b></div>
+                        </div>
+                        <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">주계열 수명 (t)</div>
+                            <div id="num-life" class="font-bold font-mono text-emerald-400">100억 년</div>
+                            <div id="num-life-ratio" class="text-[10px] text-slate-400 mt-0.5">태양의 <b>1.0배</b></div>
+                        </div>
+                        <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">표면 온도 (T)</div>
+                            <div id="num-temp" class="font-bold font-mono text-cyan-300">5800 K</div>
+                            <div id="num-color" class="text-[10px] text-slate-400 mt-0.5">색: 노랑</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
+                            <div class="text-[10px] text-slate-400">별의 반지름 (R)</div>
+                            <div id="num-radius" class="font-bold font-mono text-purple-300">1.00 R☉</div>
+                            <div id="num-radius-ratio" class="text-[10px] text-slate-400 mt-0.5">태양의 <b>1.0배</b></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Equations Card with KaTeX -->
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1">
+                    <h3 class="text-xs font-bold text-slate-400 border-b border-slate-800 pb-1 uppercase tracking-wider">핵심 수학적 수식</h3>
+                    <div class="text-[11px] text-slate-300 space-y-1 font-mono py-0.5">
+                        <div id="math-eq-luminosity" class="text-center bg-slate-900/50 py-1 rounded"></div>
+                        <div id="math-eq-lifetime" class="text-center bg-slate-900/50 py-1 rounded"></div>
+                        <div id="math-eq-progress" class="text-center bg-slate-900/50 py-1 rounded"></div>
+                    </div>
+                    <div class="text-[9px] text-slate-500 leading-tight pt-0.5">
+                        * 주계열 수명 t는 연료량(질량 M 및 수소함량 X_c)을 연료 소모율(광도 L)로 나눈 값에 비례합니다. 이 근사식은 0.5 M☉ ~ 20 M☉ 범위에서 가장 잘 들어맞습니다.
+                    </div>
+                </div>
+
+                <!-- Graphs Container (Tabbed) -->
+                <div class="bg-slate-950 p-2 rounded border border-slate-800 flex-1 flex flex-col min-h-[235px]">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-1 mb-1">
+                        <div class="flex space-x-1">
+                            <button id="tab-btn-mlr" class="px-2 py-0.5 text-xs font-bold rounded bg-sky-600 text-white">질량-광도 그래프</button>
+                            <button id="tab-btn-hrd" class="px-2 py-0.5 text-xs font-bold rounded bg-slate-800 text-slate-400 hover:text-white">H-R도 (진화 궤적)</button>
+                        </div>
+                    </div>
+
+                    <!-- SVG Graph Canvas Target -->
+                    <div class="flex-1 relative w-full h-full flex items-center justify-center">
+                        <svg id="svg-graph" class="w-full h-full block" viewBox="0 0 360 225"></svg>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- FLOATING INQUIRY QUIZ WINDOW (Draggable, Non-blocking) -->
+        <div id="quiz-window" class="hidden absolute top-14 left-[335px] w-[360px] bg-slate-900/95 border border-indigo-500/70 rounded-lg shadow-2xl z-40 flex flex-col backdrop-blur-md">
+            <!-- Draggable Header -->
+            <div id="quiz-header" class="bg-indigo-950/90 border-b border-indigo-800/80 px-3 py-2 rounded-t-lg flex justify-between items-center cursor-move">
+                <div class="flex items-center space-x-2">
+                    <span class="text-xs font-bold text-indigo-300">📝 탐구 문제</span>
+                    <span id="quiz-badge" class="text-[10px] font-bold bg-indigo-600 text-white px-1.5 py-0.5 rounded">문제 1. 기본</span>
+                </div>
+                <div class="flex items-center space-x-1">
+                    <button id="btn-toggle-calc" class="text-[11px] bg-sky-700 hover:bg-sky-600 text-white font-bold px-2 py-0.5 rounded border border-sky-500/70 transition flex items-center space-x-1" title="공학용 계산기 열기/닫기">
+                        <span>🧮 계산기</span>
+                    </button>
+                    <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded hover:bg-slate-800">✕ 닫기</button>
+                </div>
+            </div>
+
+            <!-- Quiz Body -->
+            <div id="quiz-body" class="p-3.5 space-y-3 text-xs text-slate-200">
+                <p id="quiz-question" class="leading-relaxed font-medium text-slate-100"></p>
+                
+                <!-- Options Container -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- Action Button -->
+                <div class="pt-1 flex justify-end">
+                    <button id="btn-check-answer" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded text-xs transition shadow">정답 확인</button>
+                </div>
+
+                <!-- Feedback & Explanation Box -->
+                <div id="quiz-feedback" class="hidden p-2.5 rounded border text-xs space-y-1 leading-relaxed">
+                    <div id="quiz-result-title" class="font-bold"></div>
+                    <div id="quiz-explanation" class="text-slate-300"></div>
+                </div>
+            </div>
+
+            <!-- Quiz Summary View (Shown after completing all 3) -->
+            <div id="quiz-summary" class="hidden p-4 text-center space-y-3">
+                <div class="text-sm font-bold text-indigo-300">탐구 문제 풀이 완료!</div>
+                <div id="quiz-score-text" class="text-lg font-bold text-white"></div>
+                <p class="text-[11px] text-slate-400">시뮬레이션을 다시 조작하며 개념을 복습해 보세요.</p>
+                <button id="btn-retry-quiz" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded text-xs transition">다시 풀기</button>
+            </div>
+
+            <!-- Quiz Footer Navigation -->
+            <div id="quiz-footer" class="bg-slate-950/80 border-t border-slate-800 px-3 py-2 rounded-b-lg flex justify-between items-center text-xs">
+                <button id="btn-prev-quiz" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 rounded font-medium transition">◀ 이전</button>
+                <span id="quiz-progress-indicator" class="text-[11px] font-mono text-slate-400">1 / 3</span>
+                <button id="btn-next-quiz" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded font-medium transition">다음 ▶</button>
+            </div>
+        </div>
+
+        <!-- FLOATING SCIENTIFIC CALCULATOR WINDOW (Draggable) -->
+        <div id="calc-window" class="hidden absolute top-14 left-[705px] w-[240px] bg-slate-900/95 border border-sky-500/70 rounded-lg shadow-2xl z-40 flex flex-col backdrop-blur-md">
+            <div id="calc-header" class="bg-sky-950/90 border-b border-sky-800/80 px-2.5 py-1.5 rounded-t-lg flex justify-between items-center cursor-move">
+                <span class="text-[11px] font-bold text-sky-300">🧮 공학용 계산기</span>
+                <button id="btn-close-calc" class="text-slate-400 hover:text-white text-xs font-bold px-1 rounded hover:bg-slate-800">✕</button>
+            </div>
+            <div class="p-2.5 space-y-2">
+                <!-- Display Screen -->
+                <div class="bg-slate-950 border border-slate-800 rounded p-2 text-right font-mono">
+                    <div id="calc-expr" class="text-[10px] text-slate-400 h-3.5 overflow-hidden truncate"></div>
+                    <div id="calc-display" class="text-sm font-bold text-emerald-300 overflow-x-auto">0</div>
+                </div>
+                <!-- Keypad Grid -->
+                <div id="calc-keys" class="grid grid-cols-4 gap-1 text-[11px] font-mono">
+                    <button data-key="C" class="py-1.5 bg-rose-900/80 hover:bg-rose-800 text-rose-200 font-bold rounded">AC</button>
+                    <button data-key="DEL" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold rounded">⌫</button>
+                    <button data-key="(" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded">(</button>
+                    <button data-key=")" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded">)</button>
+
+                    <button data-key="^" class="py-1.5 bg-sky-950/90 hover:bg-sky-900 text-sky-300 font-bold rounded">x^y</button>
+                    <button data-key="sqrt(" class="py-1.5 bg-sky-950/90 hover:bg-sky-900 text-sky-300 rounded">√</button>
+                    <button data-key="log(" class="py-1.5 bg-sky-950/90 hover:bg-sky-900 text-sky-300 rounded">log</button>
+                    <button data-key="ln(" class="py-1.5 bg-sky-950/90 hover:bg-sky-900 text-sky-300 rounded">ln</button>
+
+                    <button data-key="7" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">7</button>
+                    <button data-key="8" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">8</button>
+                    <button data-key="9" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">9</button>
+                    <button data-key="/" class="py-1.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 font-bold rounded">÷</button>
+
+                    <button data-key="4" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">4</button>
+                    <button data-key="5" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">5</button>
+                    <button data-key="6" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">6</button>
+                    <button data-key="*" class="py-1.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 font-bold rounded">×</button>
+
+                    <button data-key="1" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">1</button>
+                    <button data-key="2" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">2</button>
+                    <button data-key="3" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">3</button>
+                    <button data-key="-" class="py-1.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 font-bold rounded">−</button>
+
+                    <button data-key="0" class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">0</button>
+                    <button data-key="." class="py-1.5 bg-slate-800/90 hover:bg-slate-700 text-white rounded">.</button>
+                    <button data-key="=" class="py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded">=</button>
+                    <button id="btn-key-plus" data-key="+" class="py-1.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 font-bold rounded">+</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- INFORMATION MODAL DIALOG (Inside #viewport so it appears in fullscreen mode too) -->
+        <div id="modal-info" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-700 rounded-lg max-w-xl w-full flex flex-col max-h-[82%] shadow-2xl">
+                <!-- Modal Header -->
+                <div class="flex justify-between items-center border-b border-slate-800 px-5 py-3 shrink-0">
+                    <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                        <span>ℹ️ 시뮬레이션 설명</span>
+                    </h3>
+                    <button id="btn-close-info" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1 rounded hover:bg-slate-800 transition">✕ 닫기</button>
+                </div>
+                
+                <!-- Scrollable Content Body -->
+                <div class="p-5 space-y-4 text-sm text-slate-200 leading-relaxed overflow-y-auto custom-scroll">
+                    <section class="bg-slate-950/70 border border-slate-800/90 rounded-lg p-3.5 space-y-1.5">
+                        <h4 class="text-sm font-bold text-sky-400">목적</h4>
+                        <p class="text-slate-200">주계열성의 질량과 실제 계산에 필요한 질량-광도 계수와 중심수소의 함량을 시뮬레이션을 통해 바꾸면서 별의 진화 단계를 시간에 따라 확인할 수 있다. 그리고 실제로 어떻게 진화를 해서 최종적인 상태와 중간 과정까지 세세하게 확인할 수 있다.</p>
+                    </section>
+
+                    <section class="bg-slate-950/70 border border-slate-800/90 rounded-lg p-3.5 space-y-2">
+                        <h4 class="text-sm font-bold text-amber-400">원리와 수식</h4>
+                        <div class="space-y-2 text-slate-200">
+                            <div>주계열성의 질량 - 광도 관계 수식</div>
+                            <div id="info-eq-1" class="bg-slate-900/90 border border-slate-800 rounded px-3 py-2 text-center overflow-x-auto"></div>
+                            <div id="info-eq-2" class="bg-slate-900/90 border border-slate-800 rounded px-3 py-2 text-center overflow-x-auto"></div>
+                            <div id="info-eq-3" class="bg-slate-900/90 border border-slate-800 rounded px-3 py-2 text-center overflow-x-auto"></div>
+                        </div>
+                    </section>
+
+                    <section class="bg-slate-950/70 border border-slate-800/90 rounded-lg p-3.5 space-y-1.5">
+                        <h4 class="text-sm font-bold text-emerald-400">사용 방법</h4>
+                        <p class="text-slate-200">왼쪽에서 변인1인 별의 질량과 변인2인 질량 - 광도 지수와 변인3인 중심 수소 함량을 스크롤 해서 "진화 과정 천천히 재생"을 통해서 태양과 설정한 별의 진화 속도와 진화 단계를 비교하면서 시간적으로 동시에 확인할 수 있으며, 오른쪽에 질량 - 광도 그래프와 H-R도 (진화 궤적) 그래프를 통해서 어느 진화 단계에 있는지 확인할 수 있다. "탐구 문제" 버튼을 누르면 문제 3개를 풀어 볼 수 있다.</p>
+                    </section>
+
+                    <section class="bg-slate-950/70 border border-slate-800/90 rounded-lg p-3.5 space-y-1.5">
+                        <h4 class="text-sm font-bold text-rose-400">한계점</h4>
+                        <p class="text-slate-200">진화 단계의 마지막 부분에서 별의 진화가 너무 빨리 일어나기 때문에 진화 과정의 재생의 시간을 균등하지 않게 즉, 시간 비율을 계속해서 다르게 해서 태양과는 동시간대에서 비교하려고 단순화 하였다. 하지만 이는 실제로 진화되는 속도와 다른 부분이 한계점인 것 같다. 그리고 별의 진화 과정에 영향을 미치는 다른 많은 요인들도 확인하지 않아서 정확하지 않은 부분이 있을 수도 있다고 생각한다.</p>
+                    </section>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="border-t border-slate-800 px-5 py-3 text-right shrink-0">
+                    <button id="btn-close-info-bottom" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded transition">닫기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT LOGIC -->
+    <script>
+        /* ==========================================================================
+           1. CONSTANTS & INITIAL STATE
+           ========================================================================== */
+        const SUN_MASS = 1.0;
+        const SUN_LUM = 1.0;
+        const SUN_LIFETIME = 10000000000.0; // 100억 년
+
+        const REAL_STARS = [
+            { name: "시리우스 A", mass: 2.06, lum: 25.4, temp: 9940 },
+            { name: "알파 센타우리 A", mass: 1.10, lum: 1.5, temp: 5790 },
+            { name: "프록시마 센타우리", mass: 0.12, lum: 0.0016, temp: 3040 }
+        ];
+
+        /* Simulation State */
+        const state = {
+            mass: 1.0,
+            exponent: 3.5,
+            coreHydrogen: 0.70, // 0.70 = 70%
+            timeYears: 0,
+            showRealStars: false,
+            showTelescope: false, // 망원경 버튼 클릭 시 열림
+            activeTab: 'mlr', // 'mlr' or 'hrd'
+            isPlaying: false,
+            animStartTime: null,
+            animStartSliderVal: 0,
+            animDuration: 36000 // 전체 36초 (후속 진화 단계에 충분한 관찰 시간 할당)
+        };
+
+        /* 부드러운 S자형 보간 함수 (0~1 구간에서 경계 기울기가 0이 되어 뚝뚝 끊김 방지) */
+        function smoothstep(edge0, edge1, x) {
+            const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+            return t * t * (3 - 2 * t);
+        }
+
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        /* ==========================================================================
+           2. PHYSICAL CALCULATION & EVOLUTION STATE FUNCTIONS
+           ========================================================================== */
+        function calcLuminosity(m, n, Xc) {
+            // 수소 함량이 줄어들수록 중심부 수축으로 광도가 소폭 상승
+            const hydrogenFactor = 1.0 + 0.35 * (1.0 - (Xc / 0.70));
+            return Math.pow(m, n) * hydrogenFactor;
+        }
+
+        function calcLifetime(m, n, Xc) {
+            const baseLifetime = SUN_LIFETIME * Math.pow(m, 1.0 - n);
+            return baseLifetime * (Xc / 0.70);
+        }
+
+        function calcRadius(m) {
+            return Math.pow(m, 0.8);
+        }
+
+        function calcTemperature(m, n, Xc) {
+            const lum = calcLuminosity(m, n, Xc);
+            const rad = calcRadius(m);
+            return 5800.0 * Math.pow(lum / Math.pow(rad, 2), 0.25);
+        }
+
+        /* 
+         * getEvolvingStarProperties: 진화 단계별 물리량 산출 (경계값 연속 보간 적용)
+         */
+        function getEvolvingStarProperties(m, n, Xc, elapsedYears) {
+            const msLifetime = calcLifetime(m, n, Xc);
+            const msLum = calcLuminosity(m, n, Xc);
+            const msRadius = calcRadius(m);
+            const msTemp = calcTemperature(m, n, Xc);
+
+            // 주계열 끝단 값 (t=0 지점과 정확히 일치시켜 전이 시 끊김 제거)
+            const endMsLum = msLum * 1.25;
+            const endMsRadius = msRadius * 1.15;
+            const endMsTemp = msTemp * Math.pow(endMsLum / Math.pow(endMsRadius, 2), 0.25);
+
+            if (elapsedYears <= msLifetime) {
+                // 1. 주계열성 단계
+                const ageRatio = elapsedYears / Math.max(1, msLifetime);
+                const sRatio = smoothstep(0, 1, ageRatio);
+                const currentLum = lerp(msLum, endMsLum, sRatio);
+                const currentRadius = lerp(msRadius, endMsRadius, sRatio);
+                const currentTemp = msTemp * Math.pow(currentLum / Math.pow(currentRadius, 2), 0.25);
+                return {
+                    stage: "주계열성 (MS)",
+                    lum: currentLum,
+                    radius: currentRadius,
+                    temp: currentTemp,
+                    isRemnant: false,
+                    isSupernova: false,
+                    isNebula: false
+                };
+            }
+
+            // 주계열 이후 후속 진화 기간
+            const postYears = elapsedYears - msLifetime;
+            const postDuration = Math.max(msLifetime * 0.15, 2e7);
+            const t = Math.min(1.0, postYears / postDuration);
+
+            if (m < 8.0) {
+                // [소/중질량 별 진화 경로 - 모든 경계값 연속 연결]
+                const sgbEndLum = endMsLum * 1.65;
+                const sgbEndRad = endMsRadius * 2.8;
+                const sgbEndTemp = Math.min(endMsTemp, 4850);
+
+                const rgbEndLum = msLum * 130;
+                const rgbEndRad = msRadius * 42;
+                const rgbEndTemp = 3400;
+
+                const hbMidLum = msLum * 45;
+                const hbMidRad = msRadius * 11;
+                const hbMidTemp = 5400;
+
+                const agbEndLum = msLum * 360;
+                const agbEndRad = msRadius * 82;
+                const agbEndTemp = 3050;
+
+                if (t < 0.16) {
+                    const p = smoothstep(0.0, 0.16, t);
+                    return {
+                        stage: "준거성 (SGB)",
+                        lum: lerp(endMsLum, sgbEndLum, p),
+                        radius: lerp(endMsRadius, sgbEndRad, p),
+                        temp: lerp(endMsTemp, sgbEndTemp, p),
+                        isRemnant: false
+                    };
+                } else if (t < 0.46) {
+                    const p = smoothstep(0.16, 0.46, t);
+                    const pLum = Math.pow(p, 1.6);
+                    return {
+                        stage: "적색거성 (RGB)",
+                        lum: lerp(sgbEndLum, rgbEndLum, pLum),
+                        radius: lerp(sgbEndRad, rgbEndRad, Math.pow(p, 1.3)),
+                        temp: lerp(sgbEndTemp, rgbEndTemp, p),
+                        isRemnant: false
+                    };
+                } else if (t < 0.66) {
+                    // 적색거성 -> 수평가지 -> 점근거성 시작점까지 부드럽게 아치형 연결
+                    const rawP = (t - 0.46) / 0.20;
+                    const p = smoothstep(0, 1, rawP);
+                    const arch = Math.sin(p * Math.PI);
+                    const baseLum = lerp(rgbEndLum, rgbEndLum * 0.85, p);
+                    const baseRad = lerp(rgbEndRad, rgbEndRad * 0.75, p);
+                    const baseTemp = lerp(rgbEndTemp, 3700, p);
+                    return {
+                        stage: "수평가지 (HB/Red Clump)",
+                        lum: lerp(baseLum, hbMidLum, arch),
+                        radius: lerp(baseRad, hbMidRad, arch),
+                        temp: lerp(baseTemp, hbMidTemp, arch),
+                        isRemnant: false
+                    };
+                } else if (t < 0.84) {
+                    const p = smoothstep(0.66, 0.84, t);
+                    return {
+                        stage: "점근거성 (AGB)",
+                        lum: lerp(rgbEndLum * 0.85, agbEndLum, Math.pow(p, 1.5)),
+                        radius: lerp(rgbEndRad * 0.75, agbEndRad, Math.pow(p, 1.2)),
+                        temp: lerp(3700, agbEndTemp, p),
+                        isRemnant: false
+                    };
+                } else if (t < 0.93) {
+                    // 외피 방출 및 중심핵 노출의 연속적 전이
+                    const p = smoothstep(0.84, 0.93, t);
+                    return {
+                        stage: "행성상성운 (PN)",
+                        lum: lerp(agbEndLum, 0.15, Math.pow(p, 1.4)),
+                        radius: lerp(agbEndRad, 0.08, Math.pow(p, 0.7)),
+                        temp: lerp(agbEndTemp, 55000, p),
+                        isRemnant: false,
+                        isNebula: true,
+                        nebulaProgress: p
+                    };
+                } else {
+                    const p = smoothstep(0.93, 1.0, t);
+                    return {
+                        stage: "백색왜성 (WD)",
+                        lum: lerp(0.15, 0.001, p),
+                        radius: lerp(0.08, 0.012, p),
+                        temp: lerp(55000, 26000, p),
+                        isRemnant: true,
+                        remnantType: "WhiteDwarf",
+                        nebulaFade: 1.0 - p
+                    };
+                }
+            } else {
+                // [대질량 별 진화 경로 - 경계값 연속 연결]
+                const rsgEndLum = endMsLum * 3.2;
+                const rsgEndRad = endMsRadius * 175;
+                const rsgEndTemp = 3400;
+
+                if (t < 0.36) {
+                    const p = smoothstep(0.0, 0.36, t);
+                    return {
+                        stage: "적색초거성 (RSG)",
+                        lum: lerp(endMsLum, rsgEndLum, p),
+                        radius: lerp(endMsRadius, rsgEndRad, Math.pow(p, 1.3)),
+                        temp: lerp(endMsTemp, rsgEndTemp, p),
+                        isRemnant: false
+                    };
+                } else if (t < 0.72) {
+                    const rawP = (t - 0.36) / 0.36;
+                    const env = Math.sin(rawP * Math.PI); // 양 끝에서 진폭 0으로 부드럽게 수렴
+                    const wave = Math.sin(rawP * Math.PI * 4) * env;
+                    return {
+                        stage: "맥동 초거성",
+                        lum: rsgEndLum * (1.05 + 0.18 * wave),
+                        radius: rsgEndRad * (1.02 + 0.12 * wave),
+                        temp: rsgEndTemp + 1600 * env + 900 * wave,
+                        isRemnant: false
+                    };
+                } else if (t < 0.84) {
+                    const p = smoothstep(0.72, 0.84, t);
+                    return {
+                        stage: "초신성 전이 단계",
+                        lum: lerp(rsgEndLum * 1.05, rsgEndLum * 1.5, p),
+                        radius: lerp(rsgEndRad * 1.02, rsgEndRad * 1.15, p),
+                        temp: lerp(rsgEndTemp, 3800, p),
+                        isRemnant: false
+                    };
+                } else if (t < 0.92) {
+                    const p = smoothstep(0.84, 0.92, t);
+                    const flashCurve = Math.sin(p * Math.PI);
+                    return {
+                        stage: "초신성 폭발 (SN)",
+                        lum: lerp(rsgEndLum * 1.5, msLum * 18000, flashCurve),
+                        radius: lerp(rsgEndRad * 1.15, rsgEndRad * 1.6, p),
+                        temp: lerp(3800, 48000, flashCurve),
+                        isRemnant: false,
+                        isSupernova: true,
+                        snProgress: p
+                    };
+                } else {
+                    const p = smoothstep(0.92, 1.0, t);
+                    if (m < 15.0) {
+                        return {
+                            stage: "중성자별 (NS)",
+                            lum: lerp(0.05, 0.0001, p),
+                            radius: lerp(0.05, 0.005, p),
+                            temp: lerp(150000, 95000, p),
+                            isRemnant: true,
+                            remnantType: "NeutronStar",
+                            snFade: 1.0 - p
+                        };
+                    } else {
+                        return {
+                            stage: "블랙홀 (BH)",
+                            lum: lerp(0.01, 0.00001, p),
+                            radius: lerp(0.02, 0.002, p),
+                            temp: lerp(8000, 1200, p),
+                            isRemnant: true,
+                            remnantType: "BlackHole",
+                            snFade: 1.0 - p
+                        };
+                    }
+                }
+            }
+        }
+
+        function getStarColorAndName(tempK) {
+            if (tempK < 3700) return { name: "빨강 (M형)", hex: "#ef4444", color: "rgb(239, 68, 68)" };
+            if (tempK < 5200) return { name: "주황 (K형)", hex: "#f97316", color: "rgb(249, 115, 22)" };
+            if (tempK < 6000) return { name: "노랑 (G형)", hex: "#eab308", color: "rgb(234, 179, 8)" };
+            if (tempK < 7500) return { name: "황백색 (F형)", hex: "#fef08a", color: "rgb(254, 240, 138)" };
+            if (tempK < 10000) return { name: "흰색 (A형)", hex: "#f8fafc", color: "rgb(248, 250, 252)" };
+            if (tempK < 30000) return { name: "청백색 (B형)", hex: "#38bdf8", color: "rgb(56, 189, 248)" };
+            return { name: "파랑 (O형)", hex: "#3b82f6", color: "rgb(59, 130, 246)" };
+        }
+
+        function formatNumber(num) {
+            if (num >= 100000) return num.toExponential(2);
+            if (num >= 100) return num.toFixed(1);
+            if (num >= 1) return num.toFixed(2);
+            if (num >= 0.01) return num.toFixed(3);
+            return num.toExponential(2);
+        }
+
+        function formatLifetimeText(years) {
+            if (years >= 1e8) {
+                return `${(years / 1e8).toFixed(2)}억 년`;
+            } else if (years >= 1e4) {
+                return `${Math.round(years / 1e4).toLocaleString()}만 년`;
+            } else {
+                return `${Math.round(years).toLocaleString()} 년`;
+            }
+        }
+
+        /*
+         * 슬라이더(0 ~ 1000)를 실제 경과 시간(년)으로 변환:
+         * - 0 ~ 500 (전반 50%): 주계열성 탄생(0) ~ 주계열 수명 완료(msLifetime)까지 선형적으로 천천히 진행
+         * - 500 ~ 1000 (후반 50%): 주계열 이후 핵심 진화 단계(준거성 -> 적색거성 -> 수평가지 -> 점근거성 -> 성운/초신성 -> 잔재)를 50% 구간에 넓게 펼쳐 또렷하게 관찰
+         */
+        function sliderValToYears(val) {
+            const v = Math.max(0, Math.min(1000, val));
+            if (v <= 0) return 0;
+
+            const msLifetime = calcLifetime(state.mass, state.exponent, state.coreHydrogen);
+            const postDuration = Math.max(msLifetime * 0.15, 2e7);
+
+            if (v <= 500) {
+                return (v / 500) * msLifetime;
+            } else {
+                const postRatio = (v - 500) / 500;
+                return msLifetime + postRatio * postDuration;
+            }
+        }
+
+        function yearsToSliderVal(years) {
+            if (years <= 0) return 0;
+            const msLifetime = calcLifetime(state.mass, state.exponent, state.coreHydrogen);
+            const postDuration = Math.max(msLifetime * 0.15, 2e7);
+
+            if (years <= msLifetime) {
+                return (years / Math.max(1, msLifetime)) * 500;
+            } else {
+                const postRatio = Math.min(1.0, (years - msLifetime) / postDuration);
+                return 500 + postRatio * 500;
+            }
+        }
+
+        /* ==========================================================================
+           3. CANVAS VISUALIZATION RENDERER
+           ========================================================================== */
+        let canvas, ctx;
+        let bgStars = [];
+
+        function generateBackgroundStars() {
+            bgStars = [];
+            // 결정론적 시드 기반 은은한 배경 별빛 생성 (과하지 않게 85개 내외)
+            let seed = 4219;
+            function nextRand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+            const starTints = ['#ffffff', '#e0f2fe', '#fef3c7', '#bae6fd', '#fde68a'];
+            for (let i = 0; i < 85; i++) {
+                // 대각선 은하수 띠 주변에 약간 더 밀집되도록 배치
+                const u = nextRand();
+                const isBand = i < 38;
+                const nx = u;
+                const ny = isBand
+                    ? Math.max(0.03, Math.min(0.97, (1 - u * 0.75) * 0.78 + (nextRand() - 0.5) * 0.28))
+                    : nextRand();
+                bgStars.push({
+                    nx,
+                    ny,
+                    radius: isBand ? (0.45 + nextRand() * 0.9) : (0.6 + nextRand() * 1.15),
+                    alpha: isBand ? (0.18 + nextRand() * 0.35) : (0.25 + nextRand() * 0.45),
+                    color: starTints[Math.floor(nextRand() * starTints.length)],
+                    twinkleSpeed: 0.6 + nextRand() * 1.4,
+                    phase: nextRand() * Math.PI * 2
+                });
+            }
+        }
+
+        function drawCosmicBackground(ctx, w, h) {
+            ctx.save();
+
+            // 1. 깊은 우주 배경 방사형 그라디언트
+            const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+            bgGrad.addColorStop(0, '#091224');
+            bgGrad.addColorStop(0.55, '#050914');
+            bgGrad.addColorStop(1, '#02040a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. 대각선 방향으로 흐르는 은은한 은하수 성운 띠
+            ctx.save();
+            ctx.translate(w * 0.5, h * 0.5);
+            ctx.rotate(-0.56);
+            const bandGrad = ctx.createLinearGradient(0, -h * 0.24, 0, h * 0.24);
+            bandGrad.addColorStop(0, 'rgba(30, 58, 138, 0)');
+            bandGrad.addColorStop(0.32, 'rgba(56, 189, 248, 0.045)');
+            bandGrad.addColorStop(0.5, 'rgba(139, 92, 246, 0.065)');
+            bandGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.04)');
+            bandGrad.addColorStop(1, 'rgba(30, 58, 138, 0)');
+            ctx.fillStyle = bandGrad;
+            ctx.fillRect(-w * 0.85, -h * 0.24, w * 1.7, h * 0.48);
+            ctx.restore();
+
+            // 3. 원거리 미니 은하 실루엣 몇 개 추가 (나선은하·막대나선은하·타원은하, 과하지 않은 은은한 투명도)
+            const miniGalaxies = [
+                { x: w * 0.14, y: h * 0.74, rx: 19, ry: 7.5, rot: -0.45, alpha: 0.22, type: 'spiral', tint: '129, 140, 248' },
+                { x: w * 0.88, y: h * 0.22, rx: 16, ry: 6.5, rot: 0.38, alpha: 0.20, type: 'spiral', tint: '56, 189, 248' },
+                { x: w * 0.83, y: h * 0.79, rx: 15, ry: 5.5, rot: -0.28, alpha: 0.18, type: 'barred', tint: '168, 85, 247' },
+                { x: w * 0.22, y: h * 0.18, rx: 12, ry: 7.0, rot: 0.55, alpha: 0.16, type: 'elliptical', tint: '253, 230, 138' },
+                { x: w * 0.53, y: h * 0.15, rx: 14, ry: 4.8, rot: -0.62, alpha: 0.17, type: 'spiral', tint: '125, 211, 252' }
+            ];
+            miniGalaxies.forEach(g => {
+                ctx.save();
+                ctx.translate(g.x, g.y);
+                ctx.rotate(g.rot);
+
+                // 은하 헤일로 및 중심 팽대부(Bulge)
+                const gGrad = ctx.createRadialGradient(0, 0, 0.8, 0, 0, g.rx);
+                gGrad.addColorStop(0, `rgba(255, 251, 235, ${g.alpha * 1.9})`);
+                gGrad.addColorStop(0.28, `rgba(224, 242, 254, ${g.alpha * 1.3})`);
+                gGrad.addColorStop(0.6, `rgba(${g.tint}, ${g.alpha * 0.85})`);
+                gGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = gGrad;
+                ctx.save();
+                ctx.scale(1, g.ry / g.rx);
+                ctx.beginPath();
+                ctx.arc(0, 0, g.rx, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 나선팔(Spiral Arms) 또는 막대 구조 디테일
+                if (g.type === 'spiral' || g.type === 'barred') {
+                    ctx.strokeStyle = `rgba(${g.tint}, ${g.alpha * 1.15})`;
+                    ctx.lineWidth = 1.1;
+
+                    if (g.type === 'barred') {
+                        ctx.beginPath();
+                        ctx.moveTo(-g.rx * 0.35, 0);
+                        ctx.lineTo(g.rx * 0.35, 0);
+                        ctx.stroke();
+                    }
+
+                    // 두 갈래 대칭 나선팔 곡선
+                    for (let arm = 0; arm < 2; arm++) {
+                        const dir = arm === 0 ? 1 : -1;
+                        ctx.beginPath();
+                        for (let s = 0; s <= 14; s++) {
+                            const t = s / 14;
+                            const theta = t * Math.PI * 1.35;
+                            const r = (g.type === 'barred' ? g.rx * 0.32 : g.rx * 0.14) + t * g.rx * 0.68;
+                            const px = dir * Math.cos(theta) * r;
+                            const py = dir * Math.sin(theta) * r;
+                            if (s === 0) ctx.moveTo(px, py);
+                            else ctx.lineTo(px, py);
+                        }
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+                ctx.restore();
+            });
+
+            // 4. 배경 잔별 및 미세 반짝임
+            const nowSec = performance.now() * 0.001;
+            bgStars.forEach(s => {
+                const sx = s.nx * w;
+                const sy = s.ny * h;
+                const twinkle = 0.78 + 0.22 * Math.sin(nowSec * s.twinkleSpeed + s.phase);
+                ctx.globalAlpha = s.alpha * twinkle;
+                ctx.fillStyle = s.color;
+                ctx.beginPath();
+                ctx.arc(sx, sy, s.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        function initCanvas() {
+            canvas = document.getElementById('star-canvas');
+            ctx = canvas.getContext('2d');
+            generateBackgroundStars();
+            resizeCanvas();
+        }
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        /* 선택한 별의 진화 모습(일반 캔버스 및 망원경 확대 뷰 공용) 렌더링 헬퍼 */
+        function renderSingleStarObject(ctx, cx, cy, baseRadius, starEvo, starColorObj, isZoomed = false) {
+            ctx.save();
+
+            // 잔재 단계 초입의 부드러운 잔광(성운/초신성 여운) 표현
+            if (starEvo.isRemnant && starEvo.nebulaFade && starEvo.nebulaFade > 0.02) {
+                const fadeR = baseRadius * (isZoomed ? 3.5 : 3.8);
+                const fadeGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, fadeR);
+                fadeGrad.addColorStop(0, `rgba(56, 189, 248, ${0.38 * starEvo.nebulaFade})`);
+                fadeGrad.addColorStop(0.55, `rgba(168, 85, 247, ${0.22 * starEvo.nebulaFade})`);
+                fadeGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = fadeGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, fadeR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (starEvo.isRemnant && starEvo.snFade && starEvo.snFade > 0.02) {
+                const shockR = baseRadius * (isZoomed ? 3.8 : 4.2);
+                const fadeGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, shockR);
+                fadeGrad.addColorStop(0, `rgba(254, 240, 138, ${0.42 * starEvo.snFade})`);
+                fadeGrad.addColorStop(0.5, `rgba(244, 63, 94, ${0.28 * starEvo.snFade})`);
+                fadeGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = fadeGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, shockR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (starEvo.isNebula) {
+                // 1. 행성상 성운 (이중 쉘 구조 + 방출 필라멘트 + 중심 백색왜성)
+                const p = starEvo.nebulaProgress || 0.5;
+                const outerR = isZoomed ? (32 + p * 46) : (baseRadius * (1.8 + p * 2.5));
+                const innerR = outerR * 0.56;
+
+                // 외곽 성운 확산 구름
+                const nebGrad = ctx.createRadialGradient(cx, cy, innerR * 0.25, cx, cy, outerR);
+                nebGrad.addColorStop(0, 'rgba(186, 230, 253, 0.92)');
+                nebGrad.addColorStop(0.35, 'rgba(56, 189, 248, 0.72)');
+                nebGrad.addColorStop(0.65, 'rgba(168, 85, 247, 0.52)');
+                nebGrad.addColorStop(0.86, 'rgba(244, 63, 94, 0.30)');
+                nebGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = nebGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 내부 팽창 가스 고리 (이중 쉘 디테일)
+                ctx.strokeStyle = `rgba(125, 211, 252, ${0.55 - p * 0.2})`;
+                ctx.lineWidth = isZoomed ? 3.2 : 2.0;
+                ctx.beginPath();
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 외곽 타원형 가스 껍질
+                ctx.strokeStyle = `rgba(232, 121, 249, ${0.42 - p * 0.15})`;
+                ctx.lineWidth = isZoomed ? 2.2 : 1.4;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, outerR * 0.86, outerR * 0.68, Math.PI / 5, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 중심 노출된 백색왜성 핵 및 광채
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#7dd3fc';
+                ctx.shadowBlur = isZoomed ? 14 : 9;
+                ctx.beginPath();
+                ctx.arc(cx, cy, isZoomed ? 6.5 : 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+            } else if (starEvo.isSupernova) {
+                // 2. 초신성 폭발 (고휘도 섬광 + 방사형 플레어 + 이중 충격파 링)
+                const p = starEvo.snProgress || 0.5;
+                const shockR = isZoomed ? (30 + p * 52) : (baseRadius * (1.4 + p * 2.2));
+                const intensity = Math.sin(p * Math.PI);
+
+                // 외곽 폭발 화염 구름
+                const flashGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, shockR);
+                flashGrad.addColorStop(0, '#ffffff');
+                flashGrad.addColorStop(0.22, '#fef08a');
+                flashGrad.addColorStop(0.48, '#fb7185');
+                flashGrad.addColorStop(0.76, 'rgba(168, 85, 247, 0.52)');
+                flashGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = flashGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, shockR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 방사형 폭발 파편/플레어 광선
+                const rayCount = 12;
+                for (let i = 0; i < rayCount; i++) {
+                    const angle = (i / rayCount) * Math.PI * 2 + p * 0.35;
+                    const rayLen = shockR * (i % 2 === 0 ? 1.15 : 0.85);
+                    ctx.strokeStyle = i % 2 === 0
+                        ? `rgba(254, 249, 195, ${0.65 * intensity + 0.15})`
+                        : `rgba(125, 211, 252, ${0.5 * intensity + 0.1})`;
+                    ctx.lineWidth = isZoomed ? 2.0 : 1.3;
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(angle) * 6, cy + Math.sin(angle) * 6);
+                    ctx.lineTo(cx + Math.cos(angle) * rayLen, cy + Math.sin(angle) * rayLen);
+                    ctx.stroke();
+                }
+
+                // 팽창하는 초음속 충격파 고리
+                ctx.strokeStyle = `rgba(254, 240, 138, ${0.75 * (1 - p * 0.5)})`;
+                ctx.lineWidth = isZoomed ? 2.5 : 1.6;
+                ctx.beginPath();
+                ctx.arc(cx, cy, shockR * 0.82, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 중심 초고밀도 섬광 코어
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#fef08a';
+                ctx.shadowBlur = isZoomed ? 20 : 12;
+                ctx.beginPath();
+                ctx.arc(cx, cy, isZoomed ? 11 : 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+            } else if (starEvo.isRemnant && starEvo.remnantType === "BlackHole") {
+                // 3. 블랙홀
+                const diskRx = isZoomed ? 46 : 50;
+                const diskRy = isZoomed ? 15 : 16;
+                const coreR = isZoomed ? 13 : 9;
+
+                const diskGrad = ctx.createRadialGradient(cx, cy, coreR, cx, cy, diskRx);
+                diskGrad.addColorStop(0, '#000000');
+                diskGrad.addColorStop(0.25, '#ea580c');
+                diskGrad.addColorStop(0.65, 'rgba(234, 179, 8, 0.45)');
+                diskGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = diskGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, diskRx, diskRy, Math.PI / 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+            } else if (starEvo.isRemnant && starEvo.remnantType === "NeutronStar") {
+                // 4. 중성자별 / 펄사
+                const jetLen = isZoomed ? 44 : 35;
+                const coreR = isZoomed ? 11 : 6;
+
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+                ctx.lineWidth = isZoomed ? 2.5 : 2;
+                ctx.beginPath();
+                ctx.moveTo(cx - jetLen, cy - jetLen);
+                ctx.lineTo(cx + jetLen, cy + jetLen);
+                ctx.stroke();
+
+                ctx.fillStyle = '#60a5fa';
+                ctx.shadowColor = '#93c5fd';
+                ctx.shadowBlur = 16;
+                ctx.beginPath();
+                ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+            } else {
+                // 5. 항성 구체 (백색왜성 포함)
+                const r = isZoomed ? 28 : baseRadius;
+                const glowR = r * (starEvo.stage.includes("거성") ? 1.35 : 2.1);
+                const glowGrad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, glowR);
+                glowGrad.addColorStop(0, starColorObj.color);
+                glowGrad.addColorStop(0.6, starColorObj.color.replace('rgb', 'rgba').replace(')', ', 0.3)'));
+                glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bodyGrad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+                bodyGrad.addColorStop(0, '#ffffff');
+                bodyGrad.addColorStop(0.75, starColorObj.hex);
+                bodyGrad.addColorStop(1, '#0f172a');
+
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawStarVisuals() {
+            if (!canvas.width || !canvas.height) resizeCanvas();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // 은은한 은하와 배경 별빛 렌더링
+            drawCosmicBackground(ctx, w, h);
+
+            const m = state.mass;
+            const n = state.exponent;
+            const Xc = state.coreHydrogen;
+
+            const starEvo = getEvolvingStarProperties(m, n, Xc, state.timeYears);
+            const sunEvo = getEvolvingStarProperties(SUN_MASS, 3.5, 0.70, state.timeYears);
+
+            const starColorObj = getStarColorAndName(starEvo.temp);
+            const sunColorObj = getStarColorAndName(sunEvo.temp);
+
+            // 화면 기준 반지름 계산 (태양 기본 반지름 24px 기준, 거성/초거성 팽창 및 왜성 수축 스케일링)
+            const baseSunPx = 24;
+            const sunDisplayRadius = Math.max(4, Math.min(82, baseSunPx * Math.pow(sunEvo.radius, 0.45)));
+            const starDisplayRadius = Math.max(4, Math.min(115, baseSunPx * Math.pow(starEvo.radius, 0.45)));
+
+            const leftX = w * 0.34;
+            const rightX = w * 0.72;
+            const centerY = h * 0.54;
+
+            // 1. 선택한 별 렌더링 (왼쪽)
+            renderSingleStarObject(ctx, leftX, centerY, starDisplayRadius, starEvo, starColorObj, false);
+
+            // 2. 태양 렌더링 (오른쪽 비교 기준)
+            renderSingleStarObject(ctx, rightX, centerY, sunDisplayRadius, sunEvo, sunColorObj, false);
+
+            // 별 하단 라벨 텍스트
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText(`선택한 별 (${m.toFixed(2)} M☉)`, leftX, h - 42);
+            ctx.font = '11px monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(`${starEvo.stage} · ${starEvo.radius.toFixed(2)} R☉`, leftX, h - 25);
+
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(`태양 (1.00 M☉)`, rightX, h - 42);
+            ctx.font = '11px monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(`${sunEvo.stage} · ${sunEvo.radius.toFixed(2)} R☉`, rightX, h - 25);
+            ctx.restore();
+
+            // 주계열 종료 오버레이 알림
+            const starExpiredEl = document.getElementById('overlay-star-expired');
+            const sunExpiredEl = document.getElementById('overlay-sun-expired');
+            if (state.timeYears > calcLifetime(m, n, Xc)) {
+                starExpiredEl.classList.remove('hidden');
+            } else {
+                starExpiredEl.classList.add('hidden');
+            }
+            if (state.timeYears > SUN_LIFETIME) {
+                sunExpiredEl.classList.remove('hidden');
+            } else {
+                sunExpiredEl.classList.add('hidden');
+            }
+
+            // 3. 망원경 확대 뷰 (제2사분면 좌측 상단 직사각형 프레임)
+            if (state.showTelescope) {
+                ctx.save();
+                const boxX = 14;
+                const boxY = 14;
+                const boxW = 380;
+                const boxH = 198;
+                const radius = 12;
+
+                // 둥근 직사각형 배경 및 테두리
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, radius);
+                ctx.fillStyle = 'rgba(6, 12, 26, 0.92)';
+                ctx.fill();
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+                ctx.stroke();
+
+                // 클리핑 영역 내 확대된 별 렌더링
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(boxX + 2, boxY + 2, boxW - 4, boxH - 4, radius - 2);
+                ctx.clip();
+
+                // 십자 조준선(레티클) 가이드
+                const zoomCx = boxX + boxW * 0.5;
+                const zoomCy = boxY + boxH * 0.54;
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(boxX + 12, zoomCy);
+                ctx.lineTo(boxX + boxW - 12, zoomCy);
+                ctx.moveTo(zoomCx, boxY + 24);
+                ctx.lineTo(zoomCx, boxY + boxH - 12);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 확대된 별 객체 그리기
+                renderSingleStarObject(ctx, zoomCx, zoomCy, 34, starEvo, starColorObj, true);
+                ctx.restore();
+
+                // 망원경 상단 정보 헤더
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(`🔭 망원경 확대 관측 (선택한 별: ${m.toFixed(2)} M☉)`, boxX + 12, boxY + 18);
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '10px monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(`${starEvo.stage} | ${Math.round(starEvo.temp)} K`, boxX + boxW - 12, boxY + 18);
+
+                ctx.restore();
+            }
+        }
+
+        /* ==========================================================================
+           4. SVG GRAPH RENDERER (Mass-Luminosity & H-R Diagram)
+           ========================================================================== */
+        let svgGraph;
+
+        function initSVGGraph() {
+            svgGraph = document.getElementById('svg-graph');
+        }
+
+        function createSmoothSVGPath(points, clampBounds = null) {
+            if (!points || points.length === 0) return '';
+            if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+
+            const clampPt = (pt) => {
+                if (!clampBounds) return pt;
+                return {
+                    x: Math.max(clampBounds.minX, Math.min(clampBounds.maxX, pt.x)),
+                    y: Math.max(clampBounds.minY, Math.min(clampBounds.maxY, pt.y))
+                };
+            };
+
+            let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+            for (let i = 0; i < points.length - 1; i++) {
+                const p0 = points[i === 0 ? i : i - 1];
+                const p1 = points[i];
+                const p2 = points[i + 1];
+                const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+
+                const cp1 = clampPt({
+                    x: p1.x + (p2.x - p0.x) / 6,
+                    y: p1.y + (p2.y - p0.y) / 6
+                });
+                const cp2 = clampPt({
+                    x: p2.x - (p3.x - p1.x) / 6,
+                    y: p2.y - (p3.y - p1.y) / 6
+                });
+
+                d += ` C ${cp1.x.toFixed(1)} ${cp1.y.toFixed(1)}, ${cp2.x.toFixed(1)} ${cp2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+            }
+            return d;
+        }
+
+        function renderSVGGraph() {
+            if (!svgGraph) svgGraph = document.getElementById('svg-graph');
+            if (!svgGraph) return;
+
+            const W = 360;
+            const H = 225;
+            const padL = 44;
+            const padR = 16;
+            const padT = 22;
+            const padB = 32;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+
+            const m = state.mass;
+            const n = state.exponent;
+            const Xc = state.coreHydrogen;
+            const starEvo = getEvolvingStarProperties(m, n, Xc, state.timeYears);
+
+            let html = '';
+
+            if (state.activeTab === 'mlr') {
+                // =================================================================
+                // TAB 1: 질량-광도 그래프 (Log-Log Scale)
+                // =================================================================
+                const logMMin = Math.log10(0.1);  // -1.0
+                const logMMax = Math.log10(25);   // ~1.398
+                const logLMin = -4;               // 10^-4 L☉
+                const logLMax = 6;                // 10^6 L☉
+
+                const mapX = (massVal) => {
+                    const lm = Math.log10(Math.max(0.1, Math.min(25, massVal)));
+                    return padL + ((lm - logMMin) / (logMMax - logMMin)) * plotW;
+                };
+                const mapY = (lumVal) => {
+                    const ll = Math.max(logLMin, Math.min(logLMax, Math.log10(Math.max(1e-4, lumVal))));
+                    return padT + plotH - ((ll - logLMin) / (logLMax - logLMin)) * plotH;
+                };
+
+                // 배경 격자
+                const xTicks = [0.1, 0.5, 1, 2, 5, 10, 20];
+                xTicks.forEach(xt => {
+                    const x = mapX(xt);
+                    html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#1e293b" stroke-width="1"/>`;
+                    html += `<text x="${x}" y="${padT + plotH + 13}" fill="#64748b" font-size="9" text-anchor="middle" font-family="monospace">${xt}</text>`;
+                });
+
+                const yTicks = [-4, -2, 0, 2, 4, 6];
+                yTicks.forEach(yt => {
+                    const y = mapY(Math.pow(10, yt));
+                    html += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="#1e293b" stroke-width="1"/>`;
+                    const label = yt === 0 ? '1' : `10^${yt}`;
+                    html += `<text x="${padL - 5}" y="${y + 3}" fill="#64748b" font-size="8.5" text-anchor="end" font-family="monospace">${label}</text>`;
+                });
+
+                // 축 라벨
+                html += `<text x="${padL + plotW / 2}" y="${H - 4}" fill="#94a3b8" font-size="10" text-anchor="middle">별의 질량 M (M☉, 로그 눈금)</text>`;
+                html += `<text x="12" y="${padT + plotH / 2}" fill="#94a3b8" font-size="10" text-anchor="middle" transform="rotate(-90 12 ${padT + plotH / 2})">광도 L (L☉)</text>`;
+
+                // 기준선 (n = 3.5, Xc = 0.70 점선)
+                const refStart = { x: mapX(0.5), y: mapY(calcLuminosity(0.5, 3.5, 0.70)) };
+                const refEnd = { x: mapX(20), y: mapY(calcLuminosity(20, 3.5, 0.70)) };
+                html += `<line x1="${refStart.x}" y1="${refStart.y}" x2="${refEnd.x}" y2="${refEnd.y}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>`;
+
+                // 현재 설정된 지수(n) 및 수소함량(Xc) 선형 관계선
+                const curStart = { x: mapX(0.5), y: mapY(calcLuminosity(0.5, n, Xc)) };
+                const curEnd = { x: mapX(20), y: mapY(calcLuminosity(20, n, Xc)) };
+                html += `<line x1="${curStart.x}" y1="${curStart.y}" x2="${curEnd.x}" y2="${curEnd.y}" stroke="#38bdf8" stroke-width="2.2"/>`;
+
+                // 실제 주계열성 표시 (ON일 때)
+                if (state.showRealStars) {
+                    REAL_STARS.forEach(rs => {
+                        const rx = mapX(rs.mass);
+                        const ry = mapY(rs.lum);
+                        html += `<circle cx="${rx}" cy="${ry}" r="3.5" fill="#10b981" stroke="#ecfdf5" stroke-width="1"/>`;
+                        html += `<text x="${rx + 5}" y="${ry - 4}" fill="#6ee7b7" font-size="8.5" font-weight="bold">${rs.name}</text>`;
+                    });
+                }
+
+                // 태양 위치 표시
+                const sunX = mapX(1.0);
+                const sunY = mapY(1.0);
+                html += `<circle cx="${sunX}" cy="${sunY}" r="4" fill="#facc15" stroke="#fef08a" stroke-width="1"/>`;
+                html += `<text x="${sunX + 6}" y="${sunY + 11}" fill="#fde047" font-size="8.5">태양</text>`;
+
+                // 현재 선택한 별 위치 표시
+                const starX = mapX(m);
+                const starY = mapY(starEvo.lum);
+                const cHex = getStarColorAndName(starEvo.temp).hex;
+                html += `<circle cx="${starX}" cy="${starY}" r="6" fill="${cHex}" stroke="#ffffff" stroke-width="1.5"/>`;
+                html += `<text x="${Math.min(padL + plotW - 35, starX + 8)}" y="${Math.max(padT + 10, starY - 6)}" fill="#ffffff" font-size="9" font-weight="bold">선택한 별</text>`;
+
+            } else {
+                // =================================================================
+                // TAB 2: H-R도 (진화 궤적) - 온도 역순(좌: 고온, 우: 저온)
+                // =================================================================
+                const logTMin = Math.log10(2500);   // 오른쪽 끝 (저온)
+                const logTMax = Math.log10(60000);  // 왼쪽 끝 (고온)
+                const logLMin = -4.2;
+                const logLMax = 6.2;
+
+                const mapHRX = (tempVal) => {
+                    const clampedT = Math.max(2500, Math.min(60000, tempVal));
+                    const lt = Math.log10(clampedT);
+                    return padL + ((logTMax - lt) / (logTMax - logTMin)) * plotW;
+                };
+                const mapHRY = (lumVal) => {
+                    const clampedL = Math.max(Math.pow(10, logLMin), Math.min(Math.pow(10, logLMax), lumVal));
+                    const ll = Math.log10(clampedL);
+                    return padT + plotH - ((ll - logLMin) / (logLMax - logLMin)) * plotH;
+                };
+
+                // 상단 분광형 색상 스펙트럼 바 (O B A F G K M)
+                const spectralLabels = [
+                    { label: 'O', temp: 40000, color: '#3b82f6' },
+                    { label: 'B', temp: 20000, color: '#38bdf8' },
+                    { label: 'A', temp: 9000, color: '#f8fafc' },
+                    { label: 'F', temp: 6800, color: '#fef08a' },
+                    { label: 'G', temp: 5600, color: '#eab308' },
+                    { label: 'K', temp: 4400, color: '#f97316' },
+                    { label: 'M', temp: 3100, color: '#ef4444' }
+                ];
+                html += `<defs>
+                    <linearGradient id="hr-spec-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#3b82f6"/>
+                        <stop offset="25%" stop-color="#38bdf8"/>
+                        <stop offset="48%" stop-color="#f8fafc"/>
+                        <stop offset="65%" stop-color="#eab308"/>
+                        <stop offset="82%" stop-color="#f97316"/>
+                        <stop offset="100%" stop-color="#ef4444"/>
+                    </linearGradient>
+                </defs>`;
+                html += `<rect x="${padL}" y="6" width="${plotW}" height="6" rx="2" fill="url(#hr-spec-grad)" opacity="0.85"/>`;
+                spectralLabels.forEach(sp => {
+                    const sx = mapHRX(sp.temp);
+                    html += `<text x="${sx}" y="20" fill="${sp.color}" font-size="8" font-weight="bold" text-anchor="middle">${sp.label}</text>`;
+                });
+
+                // 격자 및 눈금
+                const tTicks = [40000, 20000, 10000, 6000, 3000];
+                tTicks.forEach(tt => {
+                    const x = mapHRX(tt);
+                    html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#1e293b" stroke-width="1"/>`;
+                    html += `<text x="${x}" y="${padT + plotH + 12}" fill="#64748b" font-size="8.5" text-anchor="middle" font-family="monospace">${tt >= 10000 ? (tt / 1000) + 'k' : tt}</text>`;
+                });
+
+                const lTicks = [-4, -2, 0, 2, 4, 6];
+                lTicks.forEach(lt => {
+                    const y = mapHRY(Math.pow(10, lt));
+                    html += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="#1e293b" stroke-width="1"/>`;
+                    const label = lt === 0 ? '1' : `10^${lt}`;
+                    html += `<text x="${padL - 5}" y="${y + 3}" fill="#64748b" font-size="8.5" text-anchor="end" font-family="monospace">${label}</text>`;
+                });
+
+                // H-R도 영역 가이드 라벨
+                html += `<text x="${padL + plotW * 0.25}" y="${padT + 18}" fill="#475569" font-size="8.5" font-weight="bold">초거성</text>`;
+                html += `<text x="${padL + plotW * 0.78}" y="${padT + 46}" fill="#475569" font-size="8.5" font-weight="bold">적색거성</text>`;
+                html += `<text x="${padL + plotW * 0.28}" y="${padT + plotH - 14}" fill="#475569" font-size="8.5" font-weight="bold">백색왜성</text>`;
+
+                // 주계열성 기준 밴드 (부드러운 곡선)
+                const msBandPts = [];
+                [0.5, 0.8, 1.0, 1.5, 2.5, 5.0, 10.0, 20.0].forEach(bm => {
+                    msBandPts.push({
+                        x: mapHRX(calcTemperature(bm, n, 0.70)),
+                        y: mapHRY(calcLuminosity(bm, n, 0.70))
+                    });
+                });
+                const bounds = { minX: padL, maxX: padL + plotW, minY: padT, maxY: padT + plotH };
+                const msBandD = createSmoothSVGPath(msBandPts, bounds);
+                html += `<path d="${msBandD}" fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="10" stroke-linecap="round"/>`;
+                html += `<path d="${msBandD}" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3"/>`;
+
+                // 예상 전체 진화 궤적 (연한 가이드) 및 현재까지 진행된 궤적 (강조 선)
+                const fullTrackPts = [];
+                const activeTrackPts = [];
+                const currentSliderVal = yearsToSliderVal(state.timeYears);
+                const steps = 60;
+
+                for (let i = 0; i <= steps; i++) {
+                    const sVal = (i / steps) * 1000;
+                    const yr = sliderValToYears(sVal);
+                    const props = getEvolvingStarProperties(m, n, Xc, yr);
+                    const pt = { x: mapHRX(props.temp), y: mapHRY(props.lum) };
+                    fullTrackPts.push(pt);
+                    if (sVal <= currentSliderVal) {
+                        activeTrackPts.push(pt);
+                    }
+                }
+                // 현재 정확한 시점 포인트 추가
+                const curPt = { x: mapHRX(starEvo.temp), y: mapHRY(starEvo.lum) };
+                activeTrackPts.push(curPt);
+
+                const fullD = createSmoothSVGPath(fullTrackPts, bounds);
+                html += `<path d="${fullD}" fill="none" stroke="rgba(56, 189, 248, 0.25)" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+
+                if (activeTrackPts.length >= 2) {
+                    const activeD = createSmoothSVGPath(activeTrackPts, bounds);
+                    html += `<path d="${activeD}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>`;
+                }
+
+                // 실제 주계열성 표시 (ON일 때)
+                if (state.showRealStars) {
+                    REAL_STARS.forEach(rs => {
+                        const rx = mapHRX(rs.temp);
+                        const ry = mapHRY(rs.lum);
+                        html += `<circle cx="${rx}" cy="${ry}" r="3.5" fill="#10b981" stroke="#ecfdf5" stroke-width="1"/>`;
+                        html += `<text x="${rx + 5}" y="${ry - 3}" fill="#6ee7b7" font-size="8" font-weight="bold">${rs.name}</text>`;
+                    });
+                }
+
+                // 현재 별 위치 마커
+                const cHex = getStarColorAndName(starEvo.temp).hex;
+                html += `<circle cx="${curPt.x}" cy="${curPt.y}" r="5.5" fill="${cHex}" stroke="#ffffff" stroke-width="1.5"/>`;
+
+                // 축 라벨
+                html += `<text x="${padL + plotW / 2}" y="${H - 4}" fill="#94a3b8" font-size="9.5" text-anchor="middle">표면 온도 T (K, 왼쪽일수록 고온)</text>`;
+                html += `<text x="12" y="${padT + plotH / 2}" fill="#94a3b8" font-size="9.5" text-anchor="middle" transform="rotate(-90 12 ${padT + plotH / 2})">광도 L (L☉)</text>`;
+            }
+
+            svgGraph.innerHTML = html;
+        }
+
+        /* ==========================================================================
+           5. MASTER UI & EQUATION UPDATE
+           ========================================================================== */
+        function updateAllUI() {
+            const m = state.mass;
+            const n = state.exponent;
+            const Xc = state.coreHydrogen;
+
+            const starEvo = getEvolvingStarProperties(m, n, Xc, state.timeYears);
+            const lifetime = calcLifetime(m, n, Xc);
+            const colorObj = getStarColorAndName(starEvo.temp);
+
+            document.getElementById('val-mass-display').innerText = `${m.toFixed(2)} M☉`;
+            document.getElementById('val-exponent-display').innerText = `n = ${n.toFixed(1)}`;
+            document.getElementById('val-hydrogen-display').innerText = `${(Xc * 100).toFixed(1)}%`;
+
+            const timeVal = state.timeYears;
+            document.getElementById('val-time-display').innerText = timeVal === 0 ? "0 년" : formatLifetimeText(timeVal);
+
+            // Badges
+            document.getElementById('star-phase-badge').innerText = starEvo.stage;
+
+            const badge = document.getElementById('spectral-badge');
+            badge.innerText = `${colorObj.name} (${Math.round(starEvo.temp)} K)`;
+            badge.style.borderColor = colorObj.hex;
+            badge.style.color = colorObj.hex;
+
+            // Progress Bars
+            const starProg = Math.min(100, (timeVal / lifetime) * 100);
+            const sunProg = Math.min(100, (timeVal / SUN_LIFETIME) * 100);
+
+            document.getElementById('star-progress-bar').style.width = `${starProg}%`;
+            document.getElementById('star-progress-text').innerText = `${starProg.toFixed(1)}%`;
+
+            document.getElementById('sun-progress-bar').style.width = `${sunProg}%`;
+            document.getElementById('sun-progress-text').innerText = `${sunProg.toFixed(1)}%`;
+
+            // Numeric Table
+            document.getElementById('num-lum').innerText = `${formatNumber(starEvo.lum)} L☉`;
+            document.getElementById('num-lum-ratio').innerHTML = `태양의 <b>${formatNumber(starEvo.lum)}배</b>`;
+
+            document.getElementById('num-life').innerText = formatLifetimeText(lifetime);
+            document.getElementById('num-life-ratio').innerHTML = `태양의 <b>${(lifetime / SUN_LIFETIME).toFixed(3)}배</b>`;
+
+            document.getElementById('num-temp').innerText = `${Math.round(starEvo.temp)} K`;
+            document.getElementById('num-color').innerText = `색: ${colorObj.name}`;
+
+            document.getElementById('num-radius').innerText = `${starEvo.radius.toFixed(2)} R☉`;
+            document.getElementById('num-radius-ratio').innerHTML = `태양의 <b>${starEvo.radius.toFixed(2)}배</b>`;
+
+            drawStarVisuals();
+            renderSVGGraph();
+            renderMathEquations();
+        }
+
+        function renderMathEquations() {
+            const nStr = state.exponent.toFixed(1);
+
+            katex.render(
+                `\\frac{L}{L_\\odot} = \\left(\\frac{M}{M_\\odot}\\right)^{${nStr}} \\times \\left(1 + 0.35\\left(1-\\frac{X_c}{0.70}\\right)\\right)`,
+                document.getElementById('math-eq-luminosity'),
+                { displayMode: false }
+            );
+
+            const expVal = (1.0 - state.exponent).toFixed(1);
+            katex.render(
+                `t = 100\\text{억 년} \\times \\left(\\frac{M}{M_\\odot}\\right)^{${expVal}} \\times \\left(\\frac{X_c}{0.70}\\right)`,
+                document.getElementById('math-eq-lifetime'),
+                { displayMode: false }
+            );
+
+            katex.render(
+                `\\text{진행률} = \\frac{\\text{경과 시간}}{t} \\times 100\\%`,
+                document.getElementById('math-eq-progress'),
+                { displayMode: false }
+            );
+        }
+
+        /* Animation Playback Step (진화 단계별 정속/정밀 관찰 재생) */
+        function stepPlayback(timestamp) {
+            if (!state.isPlaying) return;
+            if (!state.animStartTime) state.animStartTime = timestamp;
+
+            const startVal = state.animStartSliderVal;
+            const remainingRange = Math.max(1, 1000 - startVal);
+            const scaledDuration = state.animDuration * (remainingRange / 1000);
+            const progress = (timestamp - state.animStartTime) / scaledDuration;
+
+            if (progress >= 1.0) {
+                state.isPlaying = false;
+                document.getElementById('slider-time').value = 1000;
+                state.timeYears = sliderValToYears(1000);
+                document.getElementById('play-icon').innerText = '▶';
+                document.getElementById('play-text').innerText = '진화 과정 천천히 재생';
+                updateAllUI();
+                return;
+            }
+
+            const currentSliderVal = startVal + progress * remainingRange;
+            document.getElementById('slider-time').value = currentSliderVal;
+            state.timeYears = sliderValToYears(currentSliderVal);
+
+            updateAllUI();
+            requestAnimationFrame(stepPlayback);
+        }
+
+        /* ==========================================================================
+           6. EVENT LISTENERS SETUP
+           ========================================================================== */
+        function setupEventListeners() {
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                drawStarVisuals();
+            });
+
+            // Slider 1: Mass
+            document.getElementById('slider-mass').addEventListener('input', (e) => {
+                state.mass = parseFloat(e.target.value);
+                state.timeYears = sliderValToYears(parseFloat(document.getElementById('slider-time').value));
+                updateAllUI();
+            });
+
+            // Slider 2: Exponent
+            document.getElementById('slider-exponent').addEventListener('input', (e) => {
+                state.exponent = parseFloat(e.target.value);
+                state.timeYears = sliderValToYears(parseFloat(document.getElementById('slider-time').value));
+                updateAllUI();
+            });
+
+            // Slider 3: Hydrogen
+            document.getElementById('slider-hydrogen').addEventListener('input', (e) => {
+                state.coreHydrogen = parseFloat(e.target.value);
+                state.timeYears = sliderValToYears(parseFloat(document.getElementById('slider-time').value));
+                updateAllUI();
+            });
+
+            // Slider 4: Time
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                state.timeYears = sliderValToYears(parseFloat(e.target.value));
+                if (state.isPlaying) {
+                    state.isPlaying = false;
+                    document.getElementById('play-icon').innerText = '▶';
+                    document.getElementById('play-text').innerText = '진화 과정 천천히 재생';
+                }
+                updateAllUI();
+            });
+
+            // Play Button
+            document.getElementById('btn-play-time').addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                if (state.isPlaying) {
+                    const timeSlider = document.getElementById('slider-time');
+                    if (parseFloat(timeSlider.value) >= 999) {
+                        timeSlider.value = 0;
+                        state.timeYears = 0;
+                    }
+                    state.animStartSliderVal = parseFloat(timeSlider.value);
+                    state.animStartTime = null;
+                    document.getElementById('play-icon').innerText = '❚❚';
+                    document.getElementById('play-text').innerText = '일시정지';
+                    requestAnimationFrame(stepPlayback);
+                } else {
+                    document.getElementById('play-icon').innerText = '▶';
+                    document.getElementById('play-text').innerText = '진화 과정 천천히 재생';
+                }
+            });
+
+            // Real Stars Toggle Button
+            document.getElementById('btn-toggle-stars').addEventListener('click', () => {
+                state.showRealStars = !state.showRealStars;
+                const statusSpan = document.getElementById('star-toggle-status');
+                statusSpan.innerText = state.showRealStars ? "ON" : "OFF";
+                statusSpan.className = state.showRealStars ? "text-emerald-400 font-bold" : "text-amber-400 font-bold";
+                renderSVGGraph();
+            });
+
+            // Telescope Zoom Viewport Toggle Button
+            document.getElementById('btn-toggle-telescope').addEventListener('click', () => {
+                state.showTelescope = !state.showTelescope;
+                const btn = document.getElementById('btn-toggle-telescope');
+                if (state.showTelescope) {
+                    btn.className = "absolute top-3 right-3 z-20 text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold px-2.5 py-1.5 rounded-full border border-sky-300 shadow-lg transition flex items-center space-x-1";
+                } else {
+                    btn.className = "absolute top-3 right-3 z-20 text-xs bg-slate-900/90 hover:bg-slate-800 text-sky-300 font-bold px-2.5 py-1.5 rounded-full border border-sky-500/60 shadow-lg backdrop-blur transition flex items-center space-x-1";
+                }
+                drawStarVisuals();
+            });
+
+            // Tab Buttons
+            document.getElementById('tab-btn-mlr').addEventListener('click', () => {
+                state.activeTab = 'mlr';
+                document.getElementById('tab-btn-mlr').className = "px-2 py-0.5 text-xs font-bold rounded bg-sky-600 text-white";
+                document.getElementById('tab-btn-hrd').className = "px-2 py-0.5 text-xs font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+                renderSVGGraph();
+            });
+
+            document.getElementById('tab-btn-hrd').addEventListener('click', () => {
+                state.activeTab = 'hrd';
+                document.getElementById('tab-btn-hrd').className = "px-2 py-0.5 text-xs font-bold rounded bg-sky-600 text-white";
+                document.getElementById('tab-btn-mlr').className = "px-2 py-0.5 text-xs font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+                renderSVGGraph();
+            });
+
+            // Reset Button
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.mass = 1.0;
+                state.exponent = 3.5;
+                state.coreHydrogen = 0.70;
+                state.timeYears = 0;
+                state.showRealStars = false;
+                state.showTelescope = false;
+                state.isPlaying = false;
+
+                document.getElementById('slider-mass').value = 1.0;
+                document.getElementById('slider-exponent').value = 3.5;
+                document.getElementById('slider-hydrogen').value = 0.70;
+                document.getElementById('slider-time').value = 0;
+
+                document.getElementById('play-icon').innerText = '▶';
+                document.getElementById('play-text').innerText = '진화 과정 천천히 재생';
+
+                const statusSpan = document.getElementById('star-toggle-status');
+                statusSpan.innerText = "OFF";
+                statusSpan.className = "text-amber-400 font-bold";
+
+                const scopeBtn = document.getElementById('btn-toggle-telescope');
+                scopeBtn.className = "absolute top-3 right-3 z-20 text-xs bg-slate-900/90 hover:bg-slate-800 text-sky-300 font-bold px-2.5 py-1.5 rounded-full border border-sky-500/60 shadow-lg backdrop-blur transition flex items-center space-x-1";
+
+                updateAllUI();
+            });
+
+            // Fullscreen Button
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                const elem = document.getElementById('viewport');
+                if (!document.fullscreenElement) {
+                    if (elem.requestFullscreen) {
+                        elem.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+            });
+
+            // Info Modal
+            document.getElementById('btn-info').addEventListener('click', () => {
+                document.getElementById('modal-info').classList.remove('hidden');
+                katex.render(
+                    `\\left(\\frac{L}{L_s}\\right) = \\left(\\frac{M}{M_s}\\right) \\times \\left(1 + 0.35\\left(1 - \\frac{X_c}{0.70}\\right)\\right)`,
+                    document.getElementById('info-eq-1'),
+                    { displayMode: false, throwOnError: false }
+                );
+                katex.render(
+                    `t_{\\text{수명}} = 10^{10} \\times \\left(\\frac{M}{M_s}\\right)^{-2.5} \\times \\left(\\frac{X_c}{0.70}\\right)`,
+                    document.getElementById('info-eq-2'),
+                    { displayMode: false, throwOnError: false }
+                );
+                katex.render(
+                    `\\text{진행률} = \\frac{\\text{경과 시간}}{t_{\\text{수명}}} \\times 100\\%`,
+                    document.getElementById('info-eq-3'),
+                    { displayMode: false, throwOnError: false }
+                );
+            });
+            document.getElementById('btn-close-info').addEventListener('click', () => {
+                document.getElementById('modal-info').classList.add('hidden');
+            });
+            document.getElementById('btn-close-info-bottom').addEventListener('click', () => {
+                document.getElementById('modal-info').classList.add('hidden');
+            });
+
+            // Inquiry Quiz Setup
+            setupQuizLogic();
+
+            // Scientific Calculator Setup
+            setupCalculatorLogic();
+        }
+
+        /* ==========================================================================
+           7. INQUIRY QUIZ LOGIC & DRAGGABLE WINDOW
+           ========================================================================== */
+        const QUIZ_DATA = [
+            {
+                badge: "문제 1. 기본",
+                question: "질량-광도 지수를 3.5로 두고 별의 질량을 태양의 2배로 놓으면, 별의 광도는 태양의 약 11.3배이다.",
+                options: [
+                    { value: "O", label: "O" },
+                    { value: "X", label: "X" }
+                ],
+                answer: "O",
+                explanation: "광도는 질량의 3.5제곱에 비례한다. 질량이 2배이면 광도는 $2^{3.5} = 2^3 \\times 2^{0.5} = 8 \\times 1.41 = $ 약 11.3배이다."
+            },
+            {
+                badge: "문제 2. 변화",
+                question: "별의 질량을 태양의 2배로 두고 질량-광도 지수를 3.0에서 4.0으로 바꾸면, 별의 광도는 처음의 몇 배가 되는가?",
+                options: [
+                    { value: "1", label: "1) 1배" },
+                    { value: "2", label: "2) 2배" },
+                    { value: "3", label: "3) 3배" },
+                    { value: "4", label: "4) 4배" }
+                ],
+                answer: "2",
+                explanation: "광도는 질량의 $n$제곱($n$은 질량-광도 지수) 이다. 지수가 3.0이면 광도는 $2^3 = 8$배, 지수가 4.0이면 $2^4 = 16$배이므로 광도는 2배가 된다. 지수가 커지면 질량-광도 그래프의 기울기가 더 가파르게 된다."
+            },
+            {
+                badge: "문제 3. 적용",
+                question: "'시리우스 A' 는 질량이 태양의 약 2배이고, 나이는 약 2.5억 년이다. 질량-광도 지수를 3.5로 두고 질량을 2, 경과 시간을 2.5억 년으로 놓으면 시리우스 A의 주계열 진행률은 약 몇 %인가?",
+                options: [
+                    { value: "1", label: "1) 약 1.4%" },
+                    { value: "2", label: "2) 약 14%" },
+                    { value: "3", label: "3) 약 50%" },
+                    { value: "4", label: "4) 이미 주계열 단계가 끝났다" }
+                ],
+                answer: "2",
+                explanation: "주계열성의 수명은 $100\\text{억 년} \\times \\text{질량의 } (1-3.5)\\text{제곱}$이므로, 질량이 2이면 $100\\text{억 년} \\div 2^{2.5} = 100\\text{억 년} \\div 5.66 = $ 약 17.7억 년이다. 진행률은 $2.5\\text{억 년} \\div 17.7\\text{억 년} \\times 100 = $ 약 14%이다. 시리우스 A는 태양보다 무거워서 수명이 짧지만, 아직 주계열성 단계의 초반에 있다."
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selectedAnswers: [null, null, null],
+            checked: [false, false, false],
+            isSummary: false
+        };
+
+        function renderMathText(element, text) {
+            const parts = text.split(/(\$[^$]+\$)/g);
+            element.innerHTML = '';
+            parts.forEach(part => {
+                if (part.startsWith('$') && part.endsWith('$')) {
+                    const span = document.createElement('span');
+                    const latex = part.slice(1, -1);
+                    katex.render(latex, span, { throwOnError: false });
+                    element.appendChild(span);
+                } else {
+                    element.appendChild(document.createTextNode(part));
+                }
+            });
+        }
+
+        function renderQuiz() {
+            const bodyEl = document.getElementById('quiz-body');
+            const summaryEl = document.getElementById('quiz-summary');
+            const footerEl = document.getElementById('quiz-footer');
+
+            if (quizState.isSummary) {
+                bodyEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+                summaryEl.classList.remove('hidden');
+
+                let correctCount = 0;
+                QUIZ_DATA.forEach((q, idx) => {
+                    if (quizState.selectedAnswers[idx] === q.answer) correctCount++;
+                });
+                document.getElementById('quiz-badge').innerText = "결과 요약";
+                document.getElementById('quiz-score-text').innerText = `총 ${QUIZ_DATA.length}문제 중 ${correctCount}문제 정답!`;
+                return;
+            }
+
+            bodyEl.classList.remove('hidden');
+            footerEl.classList.remove('hidden');
+            summaryEl.classList.add('hidden');
+
+            const idx = quizState.currentIndex;
+            const item = QUIZ_DATA[idx];
+            const selected = quizState.selectedAnswers[idx];
+            const isChecked = quizState.checked[idx];
+
+            document.getElementById('quiz-badge').innerText = item.badge;
+            document.getElementById('quiz-progress-indicator').innerText = `${idx + 1} / ${QUIZ_DATA.length}`;
+            renderMathText(document.getElementById('quiz-question'), item.question);
+
+            const optionsEl = document.getElementById('quiz-options');
+            optionsEl.innerHTML = '';
+            item.options.forEach(opt => {
+                const btn = document.createElement('button');
+                const isSelected = selected === opt.value;
+                let baseClass = "w-full text-left px-3 py-2 rounded border text-xs transition font-medium ";
+                if (isChecked) {
+                    if (opt.value === item.answer) {
+                        baseClass += "bg-emerald-950/80 border-emerald-500 text-emerald-200";
+                    } else if (isSelected) {
+                        baseClass += "bg-red-950/80 border-red-500 text-red-200";
+                    } else {
+                        baseClass += "bg-slate-950/60 border-slate-800 text-slate-400";
+                    }
+                } else {
+                    if (isSelected) {
+                        baseClass += "bg-indigo-900/70 border-indigo-400 text-white";
+                    } else {
+                        baseClass += "bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800/80";
+                    }
+                }
+                btn.className = baseClass;
+                btn.innerText = opt.label;
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[idx]) return;
+                    quizState.selectedAnswers[idx] = opt.value;
+                    renderQuiz();
+                });
+                optionsEl.appendChild(btn);
+            });
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const checkBtn = document.getElementById('btn-check-answer');
+            if (isChecked) {
+                checkBtn.classList.add('hidden');
+                feedbackEl.classList.remove('hidden');
+                const isCorrect = selected === item.answer;
+                feedbackEl.className = isCorrect
+                    ? "p-2.5 rounded border border-emerald-700/80 bg-emerald-950/50 text-xs space-y-1 leading-relaxed"
+                    : "p-2.5 rounded border border-red-700/80 bg-red-950/50 text-xs space-y-1 leading-relaxed";
+                const titleEl = document.getElementById('quiz-result-title');
+                titleEl.innerText = isCorrect ? "⭕ 정답입니다!" : "❌ 오답입니다.";
+                titleEl.className = isCorrect ? "font-bold text-emerald-400" : "font-bold text-red-400";
+                renderMathText(document.getElementById('quiz-explanation'), item.explanation);
+            } else {
+                checkBtn.classList.remove('hidden');
+                feedbackEl.classList.add('hidden');
+            }
+
+            document.getElementById('btn-prev-quiz').disabled = idx === 0;
+            const nextBtn = document.getElementById('btn-next-quiz');
+            nextBtn.innerText = idx === QUIZ_DATA.length - 1 ? "결과 보기 ▶" : "다음 ▶";
+        }
+
+        function setupQuizLogic() {
+            const quizWin = document.getElementById('quiz-window');
+            const quizHeader = document.getElementById('quiz-header');
+
+            document.getElementById('btn-quiz').addEventListener('click', () => {
+                quizWin.classList.toggle('hidden');
+                if (!quizWin.classList.contains('hidden')) {
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                quizWin.classList.add('hidden');
+                document.getElementById('calc-window').classList.add('hidden');
+            });
+
+            document.getElementById('btn-check-answer').addEventListener('click', () => {
+                const idx = quizState.currentIndex;
+                if (!quizState.selectedAnswers[idx]) return;
+                quizState.checked[idx] = true;
+                renderQuiz();
+            });
+
+            document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-next-quiz').addEventListener('click', () => {
+                if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                } else {
+                    const allChecked = quizState.checked.every(Boolean);
+                    if (allChecked) {
+                        quizState.isSummary = true;
+                        renderQuiz();
+                    }
+                }
+            });
+
+            document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+                quizState.currentIndex = 0;
+                quizState.selectedAnswers = [null, null, null];
+                quizState.checked = [false, false, false];
+                quizState.isSummary = false;
+                renderQuiz();
+            });
+
+            // Drag functionality accounting for #viewport scale
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let origLeft = 0, origTop = 0;
+
+            function getViewportScale() {
+                const scaleX = window.innerWidth / 1280;
+                const scaleY = window.innerHeight / 720;
+                return Math.min(scaleX, scaleY);
+            }
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = quizWin.offsetLeft;
+                origTop = quizWin.offsetTop;
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const scale = getViewportScale();
+                const dx = (e.clientX - startX) / scale;
+                const dy = (e.clientY - startY) / scale;
+                const maxLeft = 1280 - quizWin.offsetWidth;
+                const maxTop = 720 - quizWin.offsetHeight;
+                const newLeft = Math.max(0, Math.min(maxLeft, origLeft + dx));
+                const newTop = Math.max(48, Math.min(maxTop, origTop + dy));
+                quizWin.style.left = `${newLeft}px`;
+                quizWin.style.top = `${newTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            quizHeader.addEventListener('touchstart', (e) => {
+                if (e.target.closest('button')) return;
+                const touch = e.touches[0];
+                isDragging = true;
+                startX = touch.clientX;
+                startY = touch.clientY;
+                origLeft = quizWin.offsetLeft;
+                origTop = quizWin.offsetTop;
+            }, { passive: true });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const touch = e.touches[0];
+                const scale = getViewportScale();
+                const dx = (touch.clientX - startX) / scale;
+                const dy = (touch.clientY - startY) / scale;
+                const maxLeft = 1280 - quizWin.offsetWidth;
+                const maxTop = 720 - quizWin.offsetHeight;
+                const newLeft = Math.max(0, Math.min(maxLeft, origLeft + dx));
+                const newTop = Math.max(48, Math.min(maxTop, origTop + dy));
+                quizWin.style.left = `${newLeft}px`;
+                quizWin.style.top = `${newTop}px`;
+            }, { passive: true });
+
+            window.addEventListener('touchend', () => {
+                isDragging = false;
+            });
+        }
+
+        /* ==========================================================================
+           8. SCIENTIFIC CALCULATOR LOGIC & DRAGGABLE WINDOW
+           ========================================================================== */
+        function setupCalculatorLogic() {
+            const calcWin = document.getElementById('calc-window');
+            const calcHeader = document.getElementById('calc-header');
+            const displayEl = document.getElementById('calc-display');
+            const exprEl = document.getElementById('calc-expr');
+            let expression = '';
+
+            document.getElementById('btn-toggle-calc').addEventListener('click', () => {
+                calcWin.classList.toggle('hidden');
+            });
+
+            document.getElementById('btn-close-calc').addEventListener('click', () => {
+                calcWin.classList.add('hidden');
+            });
+
+            function evaluateCalc(rawExpr) {
+                try {
+                    if (!rawExpr.trim()) return '0';
+                    // 괄호 자동 닫기 보정
+                    const openCount = (rawExpr.match(/\(/g) || []).length;
+                    const closeCount = (rawExpr.match(/\)/g) || []).length;
+                    let balanced = rawExpr + ')'.repeat(Math.max(0, openCount - closeCount));
+
+                    const jsExpr = balanced
+                        .replace(/\^/g, '**')
+                        .replace(/sqrt\(/g, 'Math.sqrt(')
+                        .replace(/log\(/g, 'Math.log10(')
+                        .replace(/ln\(/g, 'Math.log(');
+
+                    // 안전한 수학 연산자/함수만 허용
+                    if (/[^0-9+\-*/().eE\sMathsqrtlog10*]/.test(jsExpr)) {
+                        return '오류';
+                    }
+                    const result = Function('"use strict"; return (' + jsExpr + ')')();
+                    if (typeof result !== 'number' || !isFinite(result)) return '오류';
+                    return Number(result.toPrecision(8)).toString();
+                } catch (e) {
+                    return '오류';
+                }
+            }
+
+            document.getElementById('calc-keys').addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-key]');
+                if (!btn) return;
+                const key = btn.getAttribute('data-key');
+
+                if (key === 'C') {
+                    expression = '';
+                    exprEl.innerText = '';
+                    displayEl.innerText = '0';
+                } else if (key === 'DEL') {
+                    if (expression.endsWith('sqrt(')) {
+                        expression = expression.slice(0, -5);
+                    } else if (expression.endsWith('log(')) {
+                        expression = expression.slice(0, -4);
+                    } else if (expression.endsWith('ln(')) {
+                        expression = expression.slice(0, -3);
+                    } else {
+                        expression = expression.slice(0, -1);
+                    }
+                    displayEl.innerText = expression || '0';
+                } else if (key === '=') {
+                    if (!expression) return;
+                    exprEl.innerText = expression + ' =';
+                    const res = evaluateCalc(expression);
+                    displayEl.innerText = res;
+                    expression = res === '오류' ? '' : res;
+                } else {
+                    expression += key;
+                    displayEl.innerText = expression;
+                }
+            });
+
+            // Draggable logic for calculator window
+            let isCalcDragging = false;
+            let startX = 0, startY = 0;
+            let origLeft = 0, origTop = 0;
+
+            function getViewportScale() {
+                const scaleX = window.innerWidth / 1280;
+                const scaleY = window.innerHeight / 720;
+                return Math.min(scaleX, scaleY);
+            }
+
+            calcHeader.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                isCalcDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = calcWin.offsetLeft;
+                origTop = calcWin.offsetTop;
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isCalcDragging) return;
+                const scale = getViewportScale();
+                const dx = (e.clientX - startX) / scale;
+                const dy = (e.clientY - startY) / scale;
+                const maxLeft = 1280 - calcWin.offsetWidth;
+                const maxTop = 720 - calcWin.offsetHeight;
+                calcWin.style.left = `${Math.max(0, Math.min(maxLeft, origLeft + dx))}px`;
+                calcWin.style.top = `${Math.max(48, Math.min(maxTop, origTop + dy))}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isCalcDragging = false;
+            });
+
+            calcHeader.addEventListener('touchstart', (e) => {
+                if (e.target.closest('button')) return;
+                const touch = e.touches[0];
+                isCalcDragging = true;
+                startX = touch.clientX;
+                startY = touch.clientY;
+                origLeft = calcWin.offsetLeft;
+                origTop = calcWin.offsetTop;
+            }, { passive: true });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!isCalcDragging) return;
+                const touch = e.touches[0];
+                const scale = getViewportScale();
+                const dx = (touch.clientX - startX) / scale;
+                const dy = (touch.clientY - startY) / scale;
+                const maxLeft = 1280 - calcWin.offsetWidth;
+                const maxTop = 720 - calcWin.offsetHeight;
+                calcWin.style.left = `${Math.max(0, Math.min(maxLeft, origLeft + dx))}px`;
+                calcWin.style.top = `${Math.max(48, Math.min(maxTop, origTop + dy))}px`;
+            }, { passive: true });
+
+            window.addEventListener('touchend', () => {
+                isCalcDragging = false;
+            });
+        }
+
+        /* Scale viewport for aspect ratio fitting */
+        function fitViewport() {
+            const vp = document.getElementById('viewport');
+            const scaleX = window.innerWidth / 1280;
+            const scaleY = window.innerHeight / 720;
+            const scale = Math.min(scaleX, scaleY);
+            vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        }
+
+        window.addEventListener('resize', fitViewport);
+
+        /* Initial Setup On Window Load */
+        window.addEventListener('DOMContentLoaded', () => {
+            fitViewport();
+            initCanvas();
+            initSVGGraph();
+            setupEventListeners();
+            updateAllUI();
+        });
+    </script>
+</body>
+</html>

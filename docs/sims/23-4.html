@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>세페이드 변광성을 이용한 은하 중심 측정 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #020617; color: #f8fafc; overflow: hidden;
+            user-select: none;
+        }
+        #stage-container {
+            width: 100vw; height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden; background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+        }
+        #app-stage {
+            width: 1440px; height: 810px;
+            background-color: #090d16;
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+            display: flex; flex-direction: column;
+            overflow: hidden;
+            transform-origin: center center;
+            position: relative;
+        }
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 6px; background: #1e293b;
+            border-radius: 999px; outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 16px; height: 16px; border-radius: 50%;
+            background: #38bdf8; cursor: pointer;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+        .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.7);
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="stage-container">
+        <div id="app-stage">
+            <!-- Top Header Bar -->
+            <header class="h-14 px-5 border-b border-slate-800/90 bg-slate-950/90 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/30 tracking-wide">행성우주과학</span>
+                    <h1 class="text-base font-bold text-slate-100 tracking-tight">세페이드 변광성을 이용한 은하 중심 측정 시뮬레이션</h1>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <button id="btn-open-quiz" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5 cursor-pointer">
+                        <span>탐구 문제</span>
+                    </button>
+                    <button id="btn-open-help" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                        설명
+                    </button>
+                    <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
+                        전체화면
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Content Grid -->
+            <main class="flex-1 p-3.5 grid grid-cols-12 gap-3.5 min-h-0 overflow-hidden">
+                <!-- Left Panel: Controls & Cluster Data (Width: 3/12) -->
+                <section class="col-span-3 glass-panel p-3.5 flex flex-col gap-3 min-h-0 overflow-y-auto custom-scroll">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <h2 class="text-xs font-bold text-sky-400 uppercase tracking-wider">관측 성단 선택 및 변인 조작</h2>
+                        <button id="btn-reset" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                            초기화
+                        </button>
+                    </div>
+
+                    <!-- Cluster Selector Dropdown -->
+                    <div class="flex flex-col gap-1">
+                        <label for="cluster-select" class="text-xs font-medium text-slate-400">관측 대상 성단 (30개 성단)</label>
+                        <select id="cluster-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"></select>
+                    </div>
+
+                    <!-- Period Slider -->
+                    <div id="period-control-box" class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800/90 flex flex-col gap-1.5 transition-all duration-300">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-300">변광성 주기 (<span class="math-inline" data-tex="P"></span>)</span>
+                            <span id="val-period" class="text-xs font-bold text-sky-400 font-mono">10.0 일</span>
+                        </div>
+                        <input type="range" id="input-period" min="1" max="100" step="0.1" value="10">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>1.0일</span>
+                            <span>50.0일</span>
+                            <span>100.0일</span>
+                        </div>
+                    </div>
+
+                    <!-- Apparent Magnitude Slider -->
+                    <div class="bg-slate-900/75 p-2.5 rounded-xl border border-slate-800/90 flex flex-col gap-1.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-300">겉보기 등급 (<span class="math-inline" data-tex="m"></span>)</span>
+                            <span id="val-app-mag" class="text-xs font-bold text-amber-400 font-mono">10.0 등급</span>
+                        </div>
+                        <input type="range" id="input-app-mag" min="-2" max="22" step="0.1" value="10">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>-2.0등급</span>
+                            <span>10.0등급</span>
+                            <span>22.0등급</span>
+                        </div>
+                    </div>
+
+                    <!-- Light Curve Preview Canvas -->
+                    <div class="bg-slate-950/90 p-2.5 rounded-xl border border-slate-800/90 flex flex-col gap-1">
+                        <div class="flex justify-between items-center text-[11px]">
+                            <span class="font-semibold text-slate-300">실시간 변광 광도곡선 & 분광형</span>
+                            <span id="val-spectral" class="font-bold text-cyan-300">F5 Ib</span>
+                        </div>
+                        <canvas id="lightcurve-canvas" class="w-full h-24 rounded-lg bg-slate-900/60 block"></canvas>
+                    </div>
+
+                    <!-- Calculated Photometric Readout -->
+                    <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800 flex flex-col gap-2 text-xs">
+                        <div class="flex justify-between items-center border-b border-slate-800/80 pb-1.5">
+                            <span class="text-slate-400">평균 절대등급 (<span class="math-inline" data-tex="M_{\text{mean}}"></span>)</span>
+                            <span id="val-abs-mag" class="font-bold text-emerald-400 font-mono">-4.24 등급</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800/80 pb-1.5">
+                            <span class="text-slate-400">거리 지수 (<span class="math-inline" data-tex="m - M"></span>)</span>
+                            <span id="val-dist-mod" class="font-bold text-purple-400 font-mono">14.24</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800/80 pb-1.5">
+                            <span class="text-slate-400">성단까지 거리 (<span class="math-inline" data-tex="d"></span>)</span>
+                            <span id="val-distance" class="font-bold text-sky-300 font-mono">7,047 pc</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-400">은하 좌표 (<span class="math-inline" data-tex="x, y, z"></span>)</span>
+                            <span id="val-coords" class="font-mono text-[11px] text-slate-300">(0, 0, 0) pc</span>
+                        </div>
+                    </div>
+
+                    <!-- Galactic Center Summary Card -->
+                    <div class="bg-rose-950/30 border border-rose-500/30 p-3 rounded-xl flex flex-col gap-1.5 mt-auto">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-rose-400">은하 중심 질량 좌표 (30개 평균)</span>
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                        </div>
+                        <div id="gc-coords-display" class="text-xs font-mono font-bold text-rose-200">
+                            (8,120, -140, 45) pc
+                        </div>
+                        <div id="gc-dist-display" class="text-[11px] text-rose-300/90">
+                            태양으로부터의 거리: 8,121 pc
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Center Panel: 3D Galaxy Canvas (Width: 6/12) -->
+                <section class="col-span-6 glass-panel relative flex flex-col overflow-hidden">
+                    <div class="absolute top-3 left-3 right-3 flex justify-between items-center z-10 pointer-events-none">
+                        <div class="bg-slate-950/80 backdrop-blur border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-2">
+                            <span>우리은하 3D 구조 모형 (원점: 태양 Sun)</span>
+                            <span class="text-[10px] text-slate-500 font-normal">| 좌드래그: 회전 | 휠: 확대/축소 | 우드래그: 이동</span>
+                        </div>
+                        <div class="bg-slate-950/80 backdrop-blur border border-slate-800 px-2.5 py-1 rounded-lg text-[11px] text-slate-400 flex items-center gap-3 pointer-events-auto">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>태양</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>성단</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>은하 중심</span>
+                        </div>
+                    </div>
+
+                    <canvas id="space-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+                    <div class="absolute bottom-3 left-3 right-3 flex justify-between items-center z-10 pointer-events-none text-[11px] text-slate-400">
+                        <div class="bg-slate-950/80 border border-slate-800 px-2.5 py-1 rounded-lg">
+                            성단을 클릭 또는 더블클릭하면 바로 선택되어 좌측에서 정보를 수정할 수 있습니다.
+                        </div>
+                        <button id="btn-reset-view" class="pointer-events-auto bg-slate-900/90 hover:bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-lg text-slate-200 transition cursor-pointer">
+                            시점 초기화
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Right Panel: Formula & Expanded Real-time Period-Luminosity Graph (Width: 3/12) -->
+                <section class="col-span-3 glass-panel p-3.5 flex flex-col gap-2.5 min-h-0 overflow-hidden">
+                    <!-- Compact Formula Summary -->
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 shrink-0 flex flex-col gap-1.5">
+                        <h3 class="text-xs font-bold text-sky-400">세페이드 변광성 거리 측정 원리</h3>
+                        <div class="text-[11px] text-slate-300 bg-slate-950/70 px-2 py-1.5 rounded border border-slate-800/80">
+                            <div class="math-block" data-tex="M_{\text{mean}} = -2.81 \log_{10}(P) - 1.43"></div>
+                        </div>
+                        <div class="text-[11px] text-slate-300 bg-slate-950/70 px-2 py-1.5 rounded border border-slate-800/80">
+                            <div class="math-block" data-tex="m - M = 5 \log_{10}(d) - 5"></div>
+                        </div>
+                    </div>
+
+                    <!-- Expanded Real-time Period-Luminosity Canvas Graph -->
+                    <div class="flex-1 flex flex-col min-h-0 border-t border-slate-800 pt-2">
+                        <h3 class="text-xs font-bold text-cyan-400 mb-1.5 flex justify-between items-center shrink-0">
+                            <span>실시간 주기-광도 관계 그래프</span>
+                            <span class="text-[10px] text-slate-400 font-normal">log P vs M<sub>mean</sub></span>
+                        </h3>
+                        
+                        <div class="flex-1 relative bg-slate-950/90 rounded-lg border border-slate-800 overflow-hidden flex flex-col p-1.5 min-h-0">
+                            <canvas id="pl-graph-canvas" class="w-full h-full cursor-crosshair block"></canvas>
+                            <div class="absolute bottom-1.5 right-2.5 text-[9px] text-slate-400 pointer-events-none bg-slate-900/80 px-1.5 py-0.5 rounded border border-slate-800">
+                                * 그래프 드래그로 주기(P) 조작 가능
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <!-- Floating Draggable Inquiry Quiz Modal -->
+            <div id="quiz-modal" class="hidden absolute top-16 right-6 w-96 bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-2xl shadow-2xl z-40 flex flex-col overflow-hidden">
+                <div id="quiz-modal-header" class="px-4 py-2.5 bg-amber-500/20 border-b border-amber-500/30 flex items-center justify-between cursor-move">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-amber-300">탐구 문제</span>
+                        <span id="quiz-step-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-200 font-semibold">문제 1 / 3 · 기본</span>
+                    </div>
+                    <button id="btn-close-quiz" class="text-slate-300 hover:text-white text-sm font-bold px-1.5 py-0.5 rounded hover:bg-slate-800 cursor-pointer">✕</button>
+                </div>
+                <div id="quiz-body" class="p-4 flex flex-col gap-3 text-xs text-slate-200 max-h-[540px] overflow-y-auto custom-scroll"></div>
+                <div id="quiz-footer" class="px-4 py-2.5 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between">
+                    <button id="btn-quiz-prev" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold disabled:opacity-40 cursor-pointer">이전</button>
+                    <button id="btn-quiz-check" class="px-3.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">정답 확인</button>
+                    <button id="btn-quiz-next" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">다음</button>
+                </div>
+            </div>
+
+            <!-- Help Modal -->
+            <div id="help-modal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+                <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[82%] p-6 shadow-2xl flex flex-col gap-4 overflow-hidden">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+                        <h2 class="text-base font-bold text-sky-400">시뮬레이션 설명</h2>
+                        <button id="btn-close-help" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1 rounded hover:bg-slate-800 cursor-pointer">✕</button>
+                    </div>
+                    <div class="text-sm text-slate-200 space-y-4 leading-relaxed overflow-y-auto custom-scroll pr-2 flex-1 min-h-0">
+                        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <h3 class="text-sm font-bold text-sky-300">목적</h3>
+                            <p class="whitespace-pre-wrap text-slate-200">우리은하의 구조를 한 눈으로 쉽게 알아 볼 수 있게 3차원과 헤일로, 은하 원반 등을 구현하여 우리은하를 나타내었다. 또한,  사용자가 수치들을 자유롭게 조절함으로써 포그슨의 거리 공식과 절대등급과 맥동 변광성의 주기 관계, 등의 공식들을 쉽게 이해할 수 있게 하였다. 또한 그의 수치에 맞게 성단들의 위치가 변함으로써 시각적으로 이해도를 높였다.</p>
+                        </section>
+                        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <h3 class="text-sm font-bold text-amber-300">원리와 수식</h3>
+                            <div class="space-y-2 text-slate-200">
+                                <p>1. <strong>세페이드 변광성의 주기-광도 관계</strong>: 맥동 변광성의 변광 주기(<span class="math-inline" data-tex="P"></span>, 단위: 일)가 길수록 평균 광도가 커져 평균 절대등급(<span class="math-inline" data-tex="M_{\text{mean}}"></span>)이 작아집니다.</p>
+                                <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
+                                    <div class="math-block" data-tex="M_{\text{mean}} = -2.81 \log_{10}(P) - 1.43"></div>
+                                </div>
+                                <p>2. <strong>포그슨의 거리 지수 공식</strong>: 관측으로 얻은 겉보기 등급(<span class="math-inline" data-tex="m"></span>)과 주기-광도 관계로 구한 절대등급(<span class="math-inline" data-tex="M"></span>)의 차이인 거리 지수를 이용해 천체까지의 거리(<span class="math-inline" data-tex="d"></span>, 단위: <span class="math-inline" data-tex="\text{pc}"></span>)를 구합니다.</p>
+                                <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
+                                    <div class="math-block" data-tex="m - M = -5 + 5 \log_{10}(d) \quad \Longrightarrow \quad d = 10^{\frac{m - M + 5}{5}}"></div>
+                                </div>
+                                <p>3. <strong>3차원 은하 좌표 변환 및 성단들의 질량 중심 좌표</strong>: 태양을 원점 <span class="math-inline" data-tex="(0, 0, 0)"></span>으로 하고 각 성단의 은경(<span class="math-inline" data-tex="l"></span>), 은위(<span class="math-inline" data-tex="b"></span>), 거리(<span class="math-inline" data-tex="d"></span>)를 직교 좌표계로 변환한 뒤, 30개 성단 좌표의 산술 평균인 질량 중심 좌표를 계산하여 우리은하의 중심 위치를 구합니다.</p>
+                                <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5">
+                                    <div class="math-block" data-tex="x = d \cos b \cos l, \quad y = d \cos b \sin l, \quad z = d \sin b"></div>
+                                    <div class="math-block" data-tex="(\bar{x}, \bar{y}, \bar{z}) = \left( \frac{1}{N}\sum_{i=1}^{N} x_i, \; \frac{1}{N}\sum_{i=1}^{N} y_i, \; \frac{1}{N}\sum_{i=1}^{N} z_i \right)"></div>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <h3 class="text-sm font-bold text-emerald-300">사용 방법</h3>
+                            <p class="text-slate-200 leading-relaxed">슬라이더(또는 우측 주기-광도 그래프 드래그)로 맥동 변광성의 주기를 조절하면 평균 절대등급이 정해지고, 슬라이더로 성단의 겉보기 등급을 조절하면 거리 지수가 계산되어 최종적으로 성단까지의 거리가 결정됩니다. 3D 모형에서 성단을 직접 클릭하거나 좌측 목록에서 성단을 선택해 각 성단의 변인을 조절하면, 여러 성단들의 공간적 분포에 따라 계산되는 은하의 중심(붉은색 표식) 위치가 실시간으로 변하는 모습을 확인할 수 있습니다. 또한 마우스 좌클릭 드래그로 3D 시점을 회전하고, 마우스 휠로 확대·축소하며, 우클릭 드래그로 화면을 이동하여 우리은하의 입체 구조를 자유롭게 관찰할 수 있습니다.</p>
+                        </section>
+                        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                            <h3 class="text-sm font-bold text-rose-300">한계점</h3>
+                            <p class="text-slate-200 leading-relaxed">처음 해보는 사용자들이 무슨 기능이 있는지 한눈에 파악하기 어렵고, 조금만 시뮬레이션을 하다보면 질릴 수 있다. 또한 과학적 관점에서도 몇 가지 단순화된 한계를 지니고 있다. 실제 우주 공간, 특히 은하 원반 부근을 관측할 때는 성간 먼지와 가스가 별빛을 흡수하고 산란시키는 성간 소광 현상으로 인해 천체가 실제보다 더 어둡게 관측되어 거리가 실제보다 멀게 계산될 수 있으나, 본 시뮬레이션에서는 성간 소광에 의한 등급 보정 효과를 고려하지 않고 이상적인 진공 상태를 가정하였다. 아울러 실제 구상성단의 거리 측정에는 주로 거문고자리 RR형 변광성이나 II형 세페이드 변광성이 활용되지만, 여기서는 고전 세페이드 변광성의 단일 주기-광도 관계식만을 30개의 대표 성단 표본에 일괄 적용하고, 각 성단의 질량 차이를 반영하지 않은 채 좌표의 단순 평균만으로 은하 중심을 산출한다는 한계가 있다.</p>
+                        </section>
+                    </div>
+                    <div class="flex justify-end pt-2 border-t border-slate-800 shrink-0">
+                        <button id="btn-confirm-help" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">닫기</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Real Galactic Globular & Open Clusters Data (30 clusters)
+        const REAL_CLUSTER_PRESETS = [
+            { name: "M3 (NGC 5272)", l: 42.2, b: 78.7, p: 15.2, m: 10.2 },
+            { name: "M5 (NGC 5904)", l: 3.9, b: 46.8, p: 26.5, m: 9.2 },
+            { name: "M13 (NGC 6205)", l: 59.0, b: 40.9, p: 18.4, m: 9.1 },
+            { name: "M15 (NGC 7078)", l: 65.0, b: -27.3, p: 14.8, m: 10.1 },
+            { name: "M92 (NGC 6341)", l: 68.3, b: 34.9, p: 12.6, m: 9.6 },
+            { name: "ω Centauri (NGC 5139)", l: 309.1, b: 15.0, p: 29.4, m: 8.3 },
+            { name: "47 Tucanae (NGC 104)", l: 305.9, b: -44.9, p: 21.0, m: 8.1 },
+            { name: "M2 (NGC 7089)", l: 53.4, b: -35.8, p: 19.5, m: 10.2 },
+            { name: "M4 (NGC 6121)", l: 350.9, b: 16.0, p: 11.2, m: 6.7 },
+            { name: "M10 (NGC 6254)", l: 15.1, b: 23.1, p: 16.3, m: 8.1 },
+            { name: "M12 (NGC 6218)", l: 15.7, b: 26.3, p: 14.1, m: 8.4 },
+            { name: "M14 (NGC 6402)", l: 21.3, b: 14.8, p: 18.8, m: 9.8 },
+            { name: "M19 (NGC 6273)", l: 356.9, b: 9.4, p: 17.5, m: 9.6 },
+            { name: "M22 (NGC 6656)", l: 9.9, b: -7.6, p: 24.0, m: 7.2 },
+            { name: "M28 (NGC 6626)", l: 7.8, b: -5.6, p: 13.5, m: 8.6 },
+            { name: "M30 (NGC 7099)", l: 27.2, b: -46.8, p: 15.8, m: 9.5 },
+            { name: "M53 (NGC 5024)", l: 332.9, b: 79.8, p: 22.4, m: 11.1 },
+            { name: "M54 (NGC 6715)", l: 5.6, b: -14.1, p: 32.0, m: 11.4 },
+            { name: "M55 (NGC 6809)", l: 8.8, b: -23.3, p: 12.9, m: 8.5 },
+            { name: "M62 (NGC 6266)", l: 353.6, b: 7.3, p: 20.6, m: 9.1 },
+            { name: "M68 (NGC 4590)", l: 299.6, b: 36.1, p: 14.7, m: 10.0 },
+            { name: "M69 (NGC 6637)", l: 1.7, b: -10.3, p: 16.9, m: 9.7 },
+            { name: "M70 (NGC 6681)", l: 2.9, b: -12.5, p: 15.4, m: 9.8 },
+            { name: "M75 (NGC 6864)", l: 20.3, b: -25.8, p: 28.1, m: 11.1 },
+            { name: "M79 (NGC 1904)", l: 227.2, b: -29.4, p: 17.2, m: 10.5 },
+            { name: "M80 (NGC 6093)", l: 352.7, b: 19.5, p: 19.1, m: 9.9 },
+            { name: "M107 (NGC 6171)", l: 3.4, b: 23.0, p: 13.8, m: 9.0 },
+            { name: "NGC 2808", l: 282.2, b: -11.3, p: 25.3, m: 9.7 },
+            { name: "NGC 3201", l: 277.2, b: 8.6, p: 11.8, m: 8.4 },
+            { name: "NGC 6752", l: 336.5, b: -25.6, p: 14.5, m: 7.9 }
+        ];
+
+        // Quiz Questions Data (Exact text preserved)
+        const QUIZ_DATA = [
+            {
+                step: "기본",
+                question: "겉보기등급이 0, 절대등급이 -5인 천체를 관측 할 때 천체까지의 거리를 구하여라.",
+                options: ["10pc", "50pc", "100pc", "500pc", "1000pc"],
+                answerIndex: 2,
+                explanation: "m-M=5=-5+5log(d), d=10^2pc=100pc"
+            },
+            {
+                step: "변화",
+                question: "주기가 1일에서 10일로 증가했을 때의 거리는 몇 배로 증가하는가?",
+                options: ["약 2.4배", "약 3배", "약 3.6배", "약 4.2배", "약 4.8배"],
+                answerIndex: 2,
+                explanation: "M=−2.81log(P)−1.43에서 10P가 되어 절대등급이 2.81 낮아져서 거리지수가 2.81이 높아져서 거리가 10^0.5802배=약 3.6배 가 증가하게 된다."
+            },
+            {
+                step: "적용",
+                question: "겉보기 등급이 +20, 주기가 10일인 구상성단까지의 거리를 구하시오.(성간 소광의 효과는 고려하지 않는다.)",
+                options: ["약 700pc", "1000pc", "3000pc", "7000pc", "20000pc"],
+                answerIndex: 3,
+                explanation: "m=+10, M=-2.81-1.43=-4.23\nm-M=14.23=-5+5log(d), d=10^(3.846)=약 7000pc"
+            }
+        ];
+
+        // Simulation State
+        let clusters = [];
+        let selectedClusterId = 0;
+
+        // 3D Camera State
+        let camYaw = -0.55;
+        let camPitch = 0.45;
+        let camZoom = 1.0;
+        let panX = 0;
+        let panY = 0;
+
+        // Quiz State
+        let currentQuizIdx = 0;
+        let userAnswers = [null, null, null];
+        let checkedAnswers = [false, false, false];
+
+        // Background Stars & Spiral Arm Particles
+        const bgStars = Array.from({ length: 260 }, () => ({
+            x: (Math.random() - 0.5) * 45000,
+            y: (Math.random() - 0.5) * 45000,
+            z: (Math.random() - 0.5) * 28000,
+            size: Math.random() * 1.6 + 0.4,
+            alpha: Math.random() * 0.55 + 0.2
+        }));
+
+        const spiralParticles = [];
+        (function generateGalaxyDisk() {
+            const gcX = 8000, gcY = 0, gcZ = 0;
+            const arms = 4;
+            for (let a = 0; a < arms; a++) {
+                const armOffset = (a * Math.PI * 2) / arms;
+                for (let i = 0; i < 160; i++) {
+                    const r = 1200 + (i / 160) * 12500;
+                    const theta = armOffset + (r / 4200) * 1.45 + (Math.random() - 0.5) * 0.32;
+                    const spreadZ = (Math.random() - 0.5) * (650 * Math.exp(-r / 9000) + 180);
+                    spiralParticles.push({
+                        x: gcX + r * Math.cos(theta),
+                        y: gcY + r * Math.sin(theta),
+                        z: gcZ + spreadZ,
+                        size: Math.random() * 1.8 + 0.7,
+                        isBlue: Math.random() > 0.35
+                    });
+                }
+            }
+        })();
+
+        // Physics Calculations
+        function calcAbsMag(period) {
+            return -2.81 * Math.log10(Math.max(1, period)) - 1.43;
+        }
+
+        function calcDistance(appMag, absMag) {
+            const distMod = appMag - absMag;
+            return Math.pow(10, (distMod + 5) / 5);
+        }
+
+        function calcCoords(dist, lDeg, bDeg) {
+            const l = (lDeg * Math.PI) / 180;
+            const b = (bDeg * Math.PI) / 180;
+            return {
+                x: dist * Math.cos(b) * Math.cos(l),
+                y: dist * Math.cos(b) * Math.sin(l),
+                z: dist * Math.sin(b)
+            };
+        }
+
+        function getSpectralColor(absMag) {
+            if (absMag < -6.2) return { label: "F0 Ia", hue: 205, sat: 90, light: 78 };
+            if (absMag < -5.2) return { label: "F5 Ib", hue: 190, sat: 85, light: 72 };
+            if (absMag < -4.2) return { label: "F8 Ib", hue: 55, sat: 92, light: 72 };
+            if (absMag < -3.0) return { label: "G2 II", hue: 42, sat: 95, light: 65 };
+            return { label: "G8 II", hue: 28, sat: 92, light: 60 };
+        }
+
+        function initClusters() {
+            clusters = REAL_CLUSTER_PRESETS.map((preset, idx) => {
+                const absMag = calcAbsMag(preset.p);
+                const dist = calcDistance(preset.m, absMag);
+                const coords = calcCoords(dist, preset.l, preset.b);
+                return {
+                    id: idx,
+                    name: preset.name,
+                    l: preset.l,
+                    b: preset.b,
+                    period: preset.p,
+                    appMag: preset.m,
+                    absMag,
+                    dist,
+                    x: coords.x,
+                    y: coords.y,
+                    z: coords.z,
+                    screenX: 0,
+                    screenY: 0,
+                    phaseOffset: Math.random() * Math.PI * 2
+                };
+            });
+
+            const selectEl = document.getElementById('cluster-select');
+            selectEl.innerHTML = clusters.map(c =>
+                `<option value="${c.id}">${c.id + 1}. ${c.name} (l=${c.l.toFixed(1)}°, b=${c.b.toFixed(1)}°)</option>`
+            ).join('');
+            selectCluster(0);
+        }
+
+        function selectCluster(id) {
+            selectedClusterId = id;
+            const c = clusters[id];
+            if (!c) return;
+
+            document.getElementById('cluster-select').value = id;
+            document.getElementById('input-period').value = c.period;
+            document.getElementById('input-app-mag').value = c.appMag;
+            refreshReadouts();
+        }
+
+        function updateSelectedClusterData(newPeriod, newAppMag) {
+            const c = clusters[selectedClusterId];
+            if (!c) return;
+            c.period = newPeriod;
+            c.appMag = newAppMag;
+            c.absMag = calcAbsMag(newPeriod);
+            c.dist = calcDistance(newAppMag, c.absMag);
+            const coords = calcCoords(c.dist, c.l, c.b);
+            c.x = coords.x;
+            c.y = coords.y;
+            c.z = coords.z;
+            refreshReadouts();
+        }
+
+        function getGalacticCenter() {
+            let sx = 0, sy = 0, sz = 0;
+            clusters.forEach(c => {
+                sx += c.x;
+                sy += c.y;
+                sz += c.z;
+            });
+            const n = clusters.length || 1;
+            const x = sx / n;
+            const y = sy / n;
+            const z = sz / n;
+            const dist = Math.hypot(x, y, z);
+            return { x, y, z, dist };
+        }
+
+        function refreshReadouts() {
+            const c = clusters[selectedClusterId];
+            if (!c) return;
+
+            document.getElementById('val-period').textContent = `${c.period.toFixed(1)} 일`;
+            document.getElementById('val-app-mag').textContent = `${c.appMag.toFixed(1)} 등급`;
+            document.getElementById('val-abs-mag').textContent = `${c.absMag.toFixed(2)} 등급`;
+            document.getElementById('val-dist-mod').textContent = `${(c.appMag - c.absMag).toFixed(2)}`;
+            document.getElementById('val-distance').textContent = `${Math.round(c.dist).toLocaleString()} pc`;
+            document.getElementById('val-coords').textContent = `(${Math.round(c.x).toLocaleString()}, ${Math.round(c.y).toLocaleString()}, ${Math.round(c.z).toLocaleString()}) pc`;
+
+            const spec = getSpectralColor(c.absMag);
+            document.getElementById('val-spectral').textContent = spec.label;
+
+            const gc = getGalacticCenter();
+            document.getElementById('gc-coords-display').textContent =
+                `(${Math.round(gc.x).toLocaleString()}, ${Math.round(gc.y).toLocaleString()}, ${Math.round(gc.z).toLocaleString()}) pc`;
+            document.getElementById('gc-dist-display').textContent =
+                `태양으로부터의 거리: ${Math.round(gc.dist).toLocaleString()} pc`;
+        }
+
+        // Render Real-time Light Curve Preview
+        function renderLightCurve(time) {
+            const canvas = document.getElementById('lightcurve-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+                canvas.width = Math.floor(rect.width);
+                canvas.height = Math.floor(rect.height);
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const c = clusters[selectedClusterId];
+            if (!c) return;
+
+            ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+
+            const spec = getSpectralColor(c.absMag);
+            ctx.strokeStyle = `hsl(${spec.hue}, ${spec.sat}%, ${spec.light}%)`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            const amp = Math.min(h * 0.34, 14 + (c.period / 100) * 18);
+            const speed = (2 * Math.PI) / Math.max(1.8, Math.sqrt(c.period) * 0.9);
+            const phase = time * 0.004 * speed;
+
+            for (let x = 0; x <= w; x += 2) {
+                const t = (x / w) * Math.PI * 4 - phase;
+                const wave = Math.sin(t) + 0.32 * Math.sin(2 * t - 0.4);
+                const y = h / 2 - (wave / 1.3) * amp;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            const markerX = w * 0.25;
+            const mt = (markerX / w) * Math.PI * 4 - phase;
+            const mWave = Math.sin(mt) + 0.32 * Math.sin(2 * mt - 0.4);
+            const markerY = h / 2 - (mWave / 1.3) * amp;
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(markerX, markerY, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Render Real-time Period-Luminosity (log P - M) Graph
+        function renderPLGraph(time) {
+            const canvas = document.getElementById('pl-graph-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+                canvas.width = Math.floor(rect.width);
+                canvas.height = Math.floor(rect.height);
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 38, padR = 16, padT = 18, padB = 32;
+            const plotW = Math.max(10, w - padL - padR);
+            const plotH = Math.max(10, h - padT - padB);
+
+            const logMin = 0.0, logMax = 2.0; // log10(1) = 0, log10(100) = 2
+            const mTop = -8.0, mBot = -1.0;
+
+            const toX = p => {
+                const lp = Math.log10(Math.max(1, Math.min(100, p)));
+                return padL + ((lp - logMin) / (logMax - logMin)) * plotW;
+            };
+            const toY = m => padT + ((m - mTop) / (mBot - mTop)) * plotH;
+
+            ctx.strokeStyle = "rgba(51, 65, 85, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.font = "10px Pretendard, sans-serif";
+            ctx.fillStyle = "#94a3b8";
+
+            // Horizontal M_mean grid lines
+            for (let m = -8; m <= -1; m += 1) {
+                const y = toY(m);
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(padL + plotW, y);
+                ctx.stroke();
+                ctx.textAlign = "right";
+                ctx.fillText(m.toFixed(0), padL - 5, y + 3);
+            }
+
+            // Vertical linear log10(P) grid lines (0.0 to 2.0)
+            [0.0, 0.5, 1.0, 1.5, 2.0].forEach(lp => {
+                const x = padL + ((lp - logMin) / (logMax - logMin)) * plotW;
+                ctx.beginPath();
+                ctx.moveTo(x, padT);
+                ctx.lineTo(x, padT + plotH);
+                ctx.stroke();
+                ctx.textAlign = "center";
+                ctx.fillText(lp.toFixed(1), x, padT + plotH + 13);
+            });
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.textAlign = "left";
+            ctx.fillText("M (등급)", 4, 11);
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.textAlign = "center";
+            ctx.fillText("log₁₀(P) [P: 일]", padL + plotW / 2, padT + plotH + 26);
+
+            // Linear Period-Luminosity Relation Line on log(P) axis
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.9)";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(toX(1), toY(calcAbsMag(1)));
+            ctx.lineTo(toX(100), toY(calcAbsMag(100)));
+            ctx.stroke();
+
+            // Other clusters
+            clusters.forEach(c => {
+                if (c.id === selectedClusterId) return;
+                const x = toX(c.period);
+                const y = toY(c.absMag);
+                const spec = getSpectralColor(c.absMag);
+                ctx.fillStyle = `hsla(${spec.hue}, ${spec.sat}%, ${spec.light}%, 0.65)`;
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Selected cluster point
+            const sel = clusters[selectedClusterId];
+            if (sel) {
+                const sx = toX(sel.period);
+                const sy = toY(sel.absMag);
+                const logPVal = Math.log10(Math.max(1, sel.period));
+                const spec = getSpectralColor(sel.absMag);
+
+                ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(padL, sy); ctx.lineTo(sx, sy);
+                ctx.moveTo(sx, padT + plotH); ctx.lineTo(sx, sy);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const pulseR = 6 + Math.sin(time * 0.008) * 1.5;
+                ctx.fillStyle = `hsl(${spec.hue}, ${spec.sat}%, ${spec.light}%)`;
+                ctx.beginPath();
+                ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(sx, sy, pulseR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = "#fef08a";
+                ctx.font = "bold 10px Pretendard, sans-serif";
+                ctx.textAlign = logPVal > 1.25 ? "right" : "left";
+                const tagOffset = logPVal > 1.25 ? -8 : 8;
+                ctx.fillText(`(logP=${logPVal.toFixed(2)}, ${sel.absMag.toFixed(2)})`, sx + tagOffset, sy - 8);
+            }
+        }
+
+        // 3D Projection Helper
+        function project3D(x, y, z, w, h) {
+            const cosY = Math.cos(camYaw);
+            const sinY = Math.sin(camYaw);
+            const cosP = Math.cos(camPitch);
+            const sinP = Math.sin(camPitch);
+
+            const x1 = x * cosY - y * sinY;
+            const y1 = x * sinY + y * cosY;
+            const z1 = z;
+
+            const y2 = y1 * cosP - z1 * sinP;
+            const z2 = y1 * sinP + z1 * cosP;
+
+            const fov = 26000;
+            const depth = fov + y2;
+            const scale = (fov / Math.max(2500, depth)) * (Math.min(w, h) / 23500) * camZoom;
+
+            return {
+                x: w / 2 + panX + x1 * scale,
+                y: h / 2 + panY - z2 * scale,
+                z: y2,
+                scale
+            };
+        }
+
+        // Render 3D Galaxy & Clusters Canvas
+        function renderSpaceCanvas(time) {
+            const canvas = document.getElementById('space-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+                canvas.width = Math.floor(rect.width);
+                canvas.height = Math.floor(rect.height);
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Deep Space Background Glow
+            const bgGrad = ctx.createRadialGradient(w * 0.5 + panX, h * 0.5 + panY, 20, w * 0.5, h * 0.5, w * 0.75);
+            bgGrad.addColorStop(0, "rgba(15, 23, 42, 0.95)");
+            bgGrad.addColorStop(1, "rgba(2, 6, 23, 1)");
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Background Field Stars
+            bgStars.forEach(s => {
+                const p = project3D(s.x, s.y, s.z, w, h);
+                if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) return;
+                ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Galactic Plane Reference Grid (centered on Sun)
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+            ctx.lineWidth = 1;
+            [4000, 8000, 12000, 16000].forEach(radius => {
+                ctx.beginPath();
+                for (let a = 0; a <= 64; a++) {
+                    const theta = (a / 64) * Math.PI * 2;
+                    const p = project3D(Math.cos(theta) * radius, Math.sin(theta) * radius, 0, w, h);
+                    if (a === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+            });
+
+            // Coordinate Axes from Sun (0,0,0)
+            const originP = project3D(0, 0, 0, w, h);
+            const axisLen = 14000;
+            const xAxisP = project3D(axisLen, 0, 0, w, h);
+            const yAxisP = project3D(0, axisLen, 0, w, h);
+            const zAxisP = project3D(0, 0, axisLen * 0.75, w, h);
+
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(originP.x, originP.y); ctx.lineTo(xAxisP.x, xAxisP.y);
+            ctx.moveTo(originP.x, originP.y); ctx.lineTo(yAxisP.x, yAxisP.y);
+            ctx.moveTo(originP.x, originP.y); ctx.lineTo(zAxisP.x, zAxisP.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = "rgba(148, 163, 184, 0.65)";
+            ctx.font = "10px Pretendard, sans-serif";
+            ctx.fillText("l=0° (은하중심 방향)", xAxisP.x + 4, xAxisP.y);
+            ctx.fillText("l=90°", yAxisP.x + 4, yAxisP.y);
+            ctx.fillText("b=+90° (은하북극)", zAxisP.x + 4, zAxisP.y);
+
+            // Spiral Disk Particles
+            spiralParticles.forEach(sp => {
+                const p = project3D(sp.x, sp.y, sp.z, w, h);
+                ctx.fillStyle = sp.isBlue ? "rgba(56, 189, 248, 0.22)" : "rgba(253, 224, 71, 0.16)";
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, Math.max(0.8, sp.size * camZoom * 0.75), 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Galactic Bulge Aura at (8000, 0, 0) reference
+            const bulgeP = project3D(8000, 0, 0, w, h);
+            const bulgeRadius = Math.max(18, 70 * camZoom);
+            const bulgeGrad = ctx.createRadialGradient(bulgeP.x, bulgeP.y, 2, bulgeP.x, bulgeP.y, bulgeRadius);
+            bulgeGrad.addColorStop(0, "rgba(253, 230, 138, 0.28)");
+            bulgeGrad.addColorStop(0.5, "rgba(245, 158, 11, 0.10)");
+            bulgeGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+            ctx.fillStyle = bulgeGrad;
+            ctx.beginPath();
+            ctx.arc(bulgeP.x, bulgeP.y, bulgeRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Project & Depth-sort Clusters
+            const projectedClusters = clusters.map(c => {
+                const p = project3D(c.x, c.y, c.z, w, h);
+                c.screenX = p.x;
+                c.screenY = p.y;
+                return { c, p };
+            }).sort((a, b) => b.p.z - a.p.z);
+
+            projectedClusters.forEach(({ c, p }) => {
+                const isSelected = c.id === selectedClusterId;
+                const spec = getSpectralColor(c.absMag);
+                const pulse = 1 + 0.18 * Math.sin(time * 0.006 + c.phaseOffset);
+                const baseR = isSelected ? 6.5 : 4.2;
+                const r = baseR * pulse;
+
+                if (isSelected) {
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+                    ctx.lineWidth = 1.4;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(originP.x, originP.y);
+                    ctx.lineTo(p.x, p.y);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                const glowR = r * (isSelected ? 3.2 : 2.1);
+                const grad = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, glowR);
+                grad.addColorStop(0, `hsla(${spec.hue}, ${spec.sat}%, ${spec.light}%, 0.95)`);
+                grad.addColorStop(0.45, `hsla(${spec.hue}, ${spec.sat}%, ${spec.light}%, 0.35)`);
+                grad.addColorStop(1, `hsla(${spec.hue}, ${spec.sat}%, ${spec.light}%, 0)`);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = `hsl(${spec.hue}, ${spec.sat}%, 88%)`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, r * 0.65, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (isSelected) {
+                    ctx.strokeStyle = "#38bdf8";
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, r + 4.5, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.font = "bold 11px Pretendard, sans-serif";
+                    ctx.fillText(`${c.name} (${Math.round(c.dist).toLocaleString()} pc)`, p.x + 11, p.y - 6);
+                }
+            });
+
+            // Sun Marker at (0, 0, 0)
+            const sunGrad = ctx.createRadialGradient(originP.x, originP.y, 1, originP.x, originP.y, 15);
+            sunGrad.addColorStop(0, "#fef08a");
+            sunGrad.addColorStop(0.5, "rgba(251, 191, 36, 0.65)");
+            sunGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath();
+            ctx.arc(originP.x, originP.y, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(originP.x, originP.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "bold 11px Pretendard, sans-serif";
+            ctx.fillText("태양 (Sun)", originP.x + 9, originP.y + 4);
+
+            // Real-time Galactic Center (Mass Center of 30 Clusters)
+            const center = getGalacticCenter();
+            const centerP = project3D(center.x, center.y, center.z, w, h);
+
+            ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(originP.x, originP.y);
+            ctx.lineTo(centerP.x, centerP.y);
+            ctx.stroke();
+
+            const gcPulse = 10 + Math.sin(time * 0.007) * 3;
+            ctx.strokeStyle = "rgba(244, 63, 94, 0.85)";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(centerP.x, centerP.y, gcPulse, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(centerP.x - 14, centerP.y); ctx.lineTo(centerP.x + 14, centerP.y);
+            ctx.moveTo(centerP.x, centerP.y - 14); ctx.lineTo(centerP.x, centerP.y + 14);
+            ctx.stroke();
+
+            ctx.fillStyle = "#f43f5e";
+            ctx.beginPath();
+            ctx.arc(centerP.x, centerP.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#fda4af";
+            ctx.font = "bold 11px Pretendard, sans-serif";
+            ctx.fillText(`은하 중심 (${center.x.toFixed(0)}, ${center.y.toFixed(0)}, ${center.z.toFixed(0)})`, centerP.x + 12, centerP.y + 14);
+        }
+
+        // KaTeX Helper
+        function renderMathElements(root = document) {
+            if (typeof katex === 'undefined') return;
+            root.querySelectorAll('.math-inline').forEach(el => {
+                const tex = el.getAttribute('data-tex');
+                if (tex) katex.render(tex, el, { throwOnError: false, displayMode: false });
+            });
+            root.querySelectorAll('.math-block').forEach(el => {
+                const tex = el.getAttribute('data-tex');
+                if (tex) katex.render(tex, el, { throwOnError: false, displayMode: true });
+            });
+        }
+
+        function formatMathText(rawText) {
+            return rawText
+                .replace(/\n/g, '<br>')
+                .replace(/10\^\(([^)]+)\)/g, '<span class="math-inline" data-tex="10^{$1}"></span>')
+                .replace(/10\^([0-9.]+)/g, '<span class="math-inline" data-tex="10^{$1}"></span>')
+                .replace(/log\(P\)/g, '<span class="math-inline" data-tex="\\log(P)"></span>')
+                .replace(/log\(d\)/g, '<span class="math-inline" data-tex="\\log(d)"></span>');
+        }
+
+        // Quiz Logic & UI Rendering
+        function renderQuiz() {
+            const body = document.getElementById('quiz-body');
+            const badge = document.getElementById('quiz-step-badge');
+            const prevBtn = document.getElementById('btn-quiz-prev');
+            const nextBtn = document.getElementById('btn-quiz-next');
+            const checkBtn = document.getElementById('btn-quiz-check');
+
+            const allChecked = checkedAnswers.every(Boolean);
+            if (allChecked && currentQuizIdx === QUIZ_DATA.length) {
+                const score = userAnswers.reduce((acc, ans, idx) => acc + (ans === QUIZ_DATA[idx].answerIndex ? 1 : 0), 0);
+                badge.textContent = "결과 요약";
+                body.innerHTML = `
+                    <div class="bg-slate-950/80 border border-amber-500/40 rounded-xl p-4 text-center space-y-3">
+                        <div class="text-sm font-bold text-amber-300">탐구 문제 완료!</div>
+                        <div class="text-2xl font-extrabold text-white">${score} / ${QUIZ_DATA.length} 개 정답</div>
+                        <p class="text-xs text-slate-400">시뮬레이션의 주기와 겉보기 등급을 조절하며 세페이드 변광성의 거리 측정 원리를 다시 확인해 보세요.</p>
+                        <button id="btn-quiz-restart" class="mt-2 px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">다시 풀기</button>
+                    </div>
+                `;
+                prevBtn.disabled = false;
+                nextBtn.disabled = true;
+                checkBtn.classList.add('hidden');
+                document.getElementById('btn-quiz-restart').onclick = () => {
+                    userAnswers = [null, null, null];
+                    checkedAnswers = [false, false, false];
+                    currentQuizIdx = 0;
+                    renderQuiz();
+                };
+                return;
+            }
+
+            const q = QUIZ_DATA[currentQuizIdx];
+            const selected = userAnswers[currentQuizIdx];
+            const isChecked = checkedAnswers[currentQuizIdx];
+
+            badge.textContent = `문제 ${currentQuizIdx + 1} / ${QUIZ_DATA.length} · ${q.step}`;
+            checkBtn.classList.remove('hidden');
+            prevBtn.disabled = currentQuizIdx === 0;
+            nextBtn.disabled = !allChecked && currentQuizIdx === QUIZ_DATA.length - 1;
+            nextBtn.textContent = (allChecked && currentQuizIdx === QUIZ_DATA.length - 1) ? "결과 보기" : "다음";
+
+            const optionsHtml = q.options.map((opt, idx) => {
+                let styleClass = "border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-slate-200";
+                if (selected === idx && !isChecked) {
+                    styleClass = "border-amber-400 bg-amber-500/20 text-amber-200";
+                } else if (isChecked) {
+                    if (idx === q.answerIndex) {
+                        styleClass = "border-emerald-500 bg-emerald-500/20 text-emerald-200 font-bold";
+                    } else if (selected === idx && idx !== q.answerIndex) {
+                        styleClass = "border-rose-500 bg-rose-500/20 text-rose-200";
+                    } else {
+                        styleClass = "border-slate-800 bg-slate-900/50 text-slate-400";
+                    }
+                }
+                return `
+                    <button data-opt="${idx}" class="quiz-opt-btn w-full text-left px-3 py-2 rounded-lg border transition flex items-center gap-2 cursor-pointer ${styleClass}">
+                        <span class="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[10px] shrink-0">${idx + 1}</span>
+                        <span>${opt}</span>
+                    </button>
+                `;
+            }).join('');
+
+            let feedbackHtml = "";
+            if (isChecked) {
+                const isCorrect = selected === q.answerIndex;
+                feedbackHtml = `
+                    <div class="p-3 rounded-xl border ${isCorrect ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/50 border-rose-500/40 text-rose-200'} space-y-1.5">
+                        <div class="font-bold">${isCorrect ? '정답입니다!' : '오답입니다. 정답은 ' + (q.answerIndex + 1) + '번(' + q.options[q.answerIndex] + ')입니다.'}</div>
+                        <div class="text-[11px] leading-relaxed text-slate-200 border-t border-white/10 pt-1.5">${formatMathText(q.explanation)}</div>
+                    </div>
+                `;
+            }
+
+            body.innerHTML = `
+                <div class="font-semibold text-slate-100 leading-relaxed">${formatMathText(q.question)}</div>
+                <div class="space-y-1.5">${optionsHtml}</div>
+                ${feedbackHtml}
+            `;
+
+            body.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.onclick = () => {
+                    if (checkedAnswers[currentQuizIdx]) return;
+                    userAnswers[currentQuizIdx] = parseInt(btn.getAttribute('data-opt'), 10);
+                    renderQuiz();
+                };
+            });
+
+            renderMathElements(body);
+        }
+
+        // Responsive Stage Scaling
+        function getStageScale() {
+            const stage = document.getElementById('app-stage');
+            const scaleX = window.innerWidth / 1440;
+            const scaleY = window.innerHeight / 810;
+            return Math.min(scaleX, scaleY);
+        }
+
+        function updateStageScale() {
+            const stage = document.getElementById('app-stage');
+            const scale = getStageScale();
+            stage.style.transform = `scale(${scale})`;
+        }
+
+        // Event Listeners & Initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            updateStageScale();
+            window.addEventListener('resize', updateStageScale);
+
+            initClusters();
+            renderMathElements();
+            renderQuiz();
+
+            document.getElementById('cluster-select').addEventListener('change', e => {
+                selectCluster(parseInt(e.target.value, 10));
+            });
+
+            document.getElementById('input-period').addEventListener('input', e => {
+                const newP = parseFloat(e.target.value);
+                const currentM = parseFloat(document.getElementById('input-app-mag').value);
+                updateSelectedClusterData(newP, currentM);
+            });
+
+            document.getElementById('input-app-mag').addEventListener('input', e => {
+                const newM = parseFloat(e.target.value);
+                const currentP = parseFloat(document.getElementById('input-period').value);
+                updateSelectedClusterData(currentP, newM);
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                const currentId = selectedClusterId;
+                initClusters();
+                selectCluster(currentId);
+            });
+
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                camYaw = -0.55;
+                camPitch = 0.45;
+                camZoom = 1.0;
+                panX = 0;
+                panY = 0;
+            });
+
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            });
+
+            const helpModal = document.getElementById('help-modal');
+            document.getElementById('btn-open-help').onclick = () => helpModal.classList.remove('hidden');
+            document.getElementById('btn-close-help').onclick = () => helpModal.classList.add('hidden');
+            document.getElementById('btn-confirm-help').onclick = () => helpModal.classList.add('hidden');
+
+            const quizModal = document.getElementById('quiz-modal');
+            const quizHeader = document.getElementById('quiz-modal-header');
+            document.getElementById('btn-open-quiz').onclick = () => {
+                quizModal.classList.remove('hidden');
+                renderQuiz();
+            };
+            document.getElementById('btn-close-quiz').onclick = () => quizModal.classList.add('hidden');
+
+            document.getElementById('btn-quiz-prev').onclick = () => {
+                if (currentQuizIdx > 0) {
+                    currentQuizIdx--;
+                    renderQuiz();
+                }
+            };
+            document.getElementById('btn-quiz-next').onclick = () => {
+                const allChecked = checkedAnswers.every(Boolean);
+                if (currentQuizIdx < QUIZ_DATA.length - 1) {
+                    currentQuizIdx++;
+                    renderQuiz();
+                } else if (allChecked) {
+                    currentQuizIdx = QUIZ_DATA.length;
+                    renderQuiz();
+                }
+            };
+            document.getElementById('btn-quiz-check').onclick = () => {
+                if (userAnswers[currentQuizIdx] === null) return;
+                checkedAnswers[currentQuizIdx] = true;
+                renderQuiz();
+            };
+
+            let isDraggingQuiz = false, quizStartX = 0, quizStartY = 0, quizOrigLeft = 0, quizOrigTop = 0;
+            quizHeader.addEventListener('mousedown', e => {
+                if (e.target.id === 'btn-close-quiz') return;
+                isDraggingQuiz = true;
+                const scale = getStageScale();
+                quizStartX = e.clientX / scale;
+                quizStartY = e.clientY / scale;
+                quizOrigLeft = quizModal.offsetLeft;
+                quizOrigTop = quizModal.offsetTop;
+                quizModal.style.right = 'auto';
+                quizModal.style.left = quizOrigLeft + 'px';
+                quizModal.style.top = quizOrigTop + 'px';
+            });
+
+            window.addEventListener('mousemove', e => {
+                if (!isDraggingQuiz) return;
+                const scale = getStageScale();
+                const dx = e.clientX / scale - quizStartX;
+                const dy = e.clientY / scale - quizStartY;
+                quizModal.style.left = Math.max(8, Math.min(1440 - quizModal.offsetWidth - 8, quizOrigLeft + dx)) + 'px';
+                quizModal.style.top = Math.max(56, Math.min(810 - quizModal.offsetHeight - 8, quizOrigTop + dy)) + 'px';
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingQuiz = false;
+            });
+
+            const spaceCanvas = document.getElementById('space-canvas');
+            let isDragging = false, isPanning = false;
+            let lastMouseX = 0, lastMouseY = 0, mouseDownX = 0, mouseDownY = 0;
+
+            spaceCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+            spaceCanvas.addEventListener('mousedown', e => {
+                isDragging = true;
+                isPanning = (e.button === 2 || e.shiftKey);
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                mouseDownX = e.clientX;
+                mouseDownY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', e => {
+                if (!isDragging) return;
+                const scale = getStageScale();
+                const dx = (e.clientX - lastMouseX) / scale;
+                const dy = (e.clientY - lastMouseY) / scale;
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+
+                if (isPanning) {
+                    panX += dx;
+                    panY += dy;
+                } else {
+                    camYaw -= dx * 0.0065;
+                    camPitch = Math.max(-1.45, Math.min(1.45, camPitch + dy * 0.0065));
+                }
+            });
+
+            window.addEventListener('mouseup', e => {
+                if (!isDragging) return;
+                const movedDist = Math.hypot(e.clientX - mouseDownX, e.clientY - mouseDownY);
+                if (movedDist < 5 && e.button === 0) {
+                    const rect = spaceCanvas.getBoundingClientRect();
+                    const scale = getStageScale();
+                    const clickX = (e.clientX - rect.left) / scale;
+                    const clickY = (e.clientY - rect.top) / scale;
+
+                    let closestId = -1;
+                    let minDist = 18;
+                    clusters.forEach(c => {
+                        const d = Math.hypot(c.screenX - clickX, c.screenY - clickY);
+                        if (d < minDist) {
+                            minDist = d;
+                            closestId = c.id;
+                        }
+                    });
+                    if (closestId !== -1) {
+                        selectCluster(closestId);
+                    }
+                }
+                isDragging = false;
+                isPanning = false;
+            });
+
+            // Double-click cluster in 3D view to immediately select & focus control slider
+            spaceCanvas.addEventListener('dblclick', e => {
+                const rect = spaceCanvas.getBoundingClientRect();
+                const scaleX = spaceCanvas.width / (rect.width || 1);
+                const scaleY = spaceCanvas.height / (rect.height || 1);
+                const clickX = (e.clientX - rect.left) * scaleX;
+                const clickY = (e.clientY - rect.top) * scaleY;
+
+                let closestId = -1;
+                let minDist = 26;
+                clusters.forEach(c => {
+                    const d = Math.hypot(c.screenX - clickX, c.screenY - clickY);
+                    if (d < minDist) {
+                        minDist = d;
+                        closestId = c.id;
+                    }
+                });
+
+                if (closestId !== -1) {
+                    selectCluster(closestId);
+                    const periodInput = document.getElementById('input-period');
+                    const periodBox = document.getElementById('period-control-box');
+                    if (periodInput) {
+                        periodInput.focus();
+                    }
+                    if (periodBox) {
+                        periodBox.classList.add('ring-2', 'ring-sky-400', 'bg-slate-800/90');
+                        setTimeout(() => {
+                            periodBox.classList.remove('ring-2', 'ring-sky-400', 'bg-slate-800/90');
+                        }, 900);
+                    }
+                }
+            });
+
+            spaceCanvas.addEventListener('wheel', e => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                camZoom = Math.max(0.35, Math.min(6.0, camZoom * factor));
+            }, { passive: false });
+
+            const plCanvas = document.getElementById('pl-graph-canvas');
+            let isDraggingGraph = false;
+            const updatePeriodFromGraphEvent = (e) => {
+                const rect = plCanvas.getBoundingClientRect();
+                const scaleX = plCanvas.width / (rect.width || 1);
+                const gx = (e.clientX - rect.left) * scaleX;
+                const padL = 38, padR = 16;
+                const plotW = Math.max(10, plCanvas.width - padL - padR);
+                const ratio = Math.max(0, Math.min(1, (gx - padL) / plotW));
+                const logP = ratio * 2.0; // Linear log10(P) from 0.0 to 2.0
+                const newP = Number(Math.pow(10, logP).toFixed(1));
+                document.getElementById('input-period').value = newP;
+                const currentM = parseFloat(document.getElementById('input-app-mag').value);
+                updateSelectedClusterData(newP, currentM);
+            };
+
+            plCanvas.addEventListener('mousedown', e => {
+                isDraggingGraph = true;
+                updatePeriodFromGraphEvent(e);
+            });
+            window.addEventListener('mousemove', e => {
+                if (isDraggingGraph) updatePeriodFromGraphEvent(e);
+            });
+            window.addEventListener('mouseup', () => {
+                isDraggingGraph = false;
+            });
+
+            function animate(time) {
+                renderLightCurve(time);
+                renderPLGraph(time);
+                renderSpaceCanvas(time);
+                requestAnimationFrame(animate);
+            }
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>

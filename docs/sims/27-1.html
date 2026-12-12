@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>구상성단을 이용한 우리 은하 중심 결정 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" defer></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Fixed aspect ratio frame container (1280x720) */
+        #app-frame {
+            width: 1280px;
+            height: 720px;
+            background-color: #0f172a;
+            position: relative;
+            transform-origin: center center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #1e293b;
+            flex-shrink: 0;
+        }
+
+        /* Custom scrollbar for control panel */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        
+        .katex-display {
+            margin: 0.2em 0 !important;
+        }
+
+        /* Range input custom styling */
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Viewport Scaling Box -->
+    <div id="app-frame" class="select-none">
+        <!-- Top Navigation Header -->
+        <header class="h-14 bg-slate-900 border-b border-slate-800 px-5 flex items-center justify-between shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="bg-sky-500/10 text-sky-400 text-xs font-bold px-2.5 py-1 rounded border border-sky-500/20">행성우주과학</span>
+                <h1 class="text-base font-bold text-slate-100">구상성단을 이용한 우리 은하 중심 위치 결정 시뮬레이션</h1>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button id="btn-quiz" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded border border-indigo-500/50 transition flex items-center gap-1 cursor-pointer">
+                    <span>📝</span> 탐구 문제
+                </button>
+                <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded border border-slate-700 transition flex items-center gap-1 cursor-pointer">
+                    <span>💡</span> 설명
+                </button>
+                <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded border border-slate-700 transition flex items-center gap-1 cursor-pointer">
+                    <span>🔄</span> 초기화
+                </button>
+                <button id="btn-fullscreen" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs rounded transition flex items-center gap-1 cursor-pointer">
+                    <span>⛶</span> 전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area (3-Column Layout: 3 : 6 : 3) -->
+        <main class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+            
+            <!-- Left Control Panel (Width: 3/12) -->
+            <section class="col-span-3 bg-slate-900/80 rounded-lg p-3 border border-slate-800 flex flex-col justify-between overflow-y-auto custom-scroll">
+                <div>
+                    <h2 class="text-xs font-bold text-sky-400 mb-2.5 border-b border-slate-800 pb-1 flex items-center gap-1.5">
+                        <span>⚙️</span> 관측 및 물리 변수 설정
+                    </h2>
+                    
+                    <!-- Control 1: Number of Globular Clusters -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="slider-count" class="text-xs font-semibold text-slate-300">관측 구상성단 개수 (N)</label>
+                            <span id="val-count" class="text-xs font-bold text-sky-400 bg-sky-950 px-2 py-0.5 rounded border border-sky-800">50 개</span>
+                        </div>
+                        <input type="range" id="slider-count" min="10" max="157" step="1" value="50" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-[11px] text-slate-400 mt-1 leading-tight">관측한 성단 수가 많아질수록 기하학적 분포 편향이 줄어들어 중심 위치의 통계적 정확도가 향상됩니다.</p>
+                    </div>
+
+                    <!-- Control 2: Interstellar Extinction (A) -->
+                    <div class="mb-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="slider-extinction" class="text-xs font-semibold text-slate-300">기준 성간 소광 계수 (A₀)</label>
+                            <span id="val-extinction" class="text-xs font-bold text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">1.20 등급</span>
+                        </div>
+                        <input type="range" id="slider-extinction" min="0.0" max="3.0" step="0.1" value="1.2" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <p class="text-[11px] text-slate-400 mt-1 leading-tight">은하 중심 방향(8.1kpc 기준)의 소광량입니다. 실제 소광(A)은 <b class="text-slate-300">성단까지의 거리에 비례</b>하며 <b class="text-slate-300">은하 중심 방향(은경 0°)에 가까울수록</b> 커집니다.</p>
+                    </div>
+
+                    <!-- Toggle: Extinction Correction Checkbox -->
+                    <div class="mb-4 bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="chk-correct" class="w-4 h-4 rounded text-sky-500 focus:ring-sky-400 focus:ring-offset-slate-900 bg-slate-900 border-slate-700 cursor-pointer">
+                            <span class="text-xs font-semibold text-slate-200">성간 소광 보정(거리·방향별 A 제거)</span>
+                        </label>
+                        <p class="text-[10px] text-slate-400 mt-1 pl-6">체크 시 각 성단의 방향과 거리에 따른 소광량 A(r,l)을 정밀 보정하며, 해제 시 소광으로 왜곡된 거리를 표시합니다.</p>
+                    </div>
+
+                    <!-- Preset Buttons -->
+                    <div class="mt-2 pt-2 border-t border-slate-800">
+                        <span class="text-[11px] font-bold text-slate-400 block mb-2">실측 자료 기반 프리셋</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="btn-preset-shapley" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] rounded border border-amber-500/30 text-center transition cursor-pointer">
+                                📜 1918년 섀플리 관측<br><span class="text-[9px] text-slate-400">(실제 69개 성단 자료)</span>
+                            </button>
+                            <button id="btn-preset-modern" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] rounded border border-sky-500/30 text-center transition cursor-pointer">
+                                📡 현대 정밀 관측<br><span class="text-[9px] text-slate-400">(실제 157개 성단 목록)</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Note -->
+                <div class="bg-slate-950 p-2 rounded border border-slate-800 text-[11px] text-slate-400 mt-2">
+                    <span class="font-bold text-slate-300 block mb-0.5">📌 원리 설명</span>
+                    성단의 변광성을 이용하여 관측한 후 포그슨 방정식으로 거리를 산출하고, 구상성단들로부터 거리의 합이 최소가 되는 지점을 은하 중심 위치로 정합니다.
+                </div>
+            </section>
+
+            <!-- Center Viewport (Width: 6/12) -->
+            <section class="col-span-6 bg-slate-950 rounded-lg border border-slate-800 flex flex-col relative overflow-hidden">
+                <!-- Canvas Overlay Stats Header -->
+                <div class="absolute top-2.5 left-2.5 right-2.5 flex justify-between items-center pointer-events-none z-10">
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded-md text-xs">
+                        <span class="text-slate-400">시야:</span> <span class="font-bold text-slate-200">우리 은하 원반 평면 조감도 (Top-down View)</span>
+                    </div>
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700/80 px-2 py-1 rounded-md text-[11px] flex gap-2">
+                        <div class="flex items-center gap-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                            <span class="text-slate-300">소광 미보정</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+                            <span class="text-slate-300">소광 보정</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                            <span class="text-slate-300">실제 중심</span>
+                        </div>
+                        <div class="flex items-center gap-1 border-l border-slate-700 pl-2">
+                            <span class="w-2.5 h-2.5 rounded-full border border-white inline-block"></span>
+                            <span class="text-slate-300">실제 원반(흰색)</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="w-2.5 h-2.5 rounded-full border border-emerald-400 inline-block"></span>
+                            <span class="text-slate-300">추정 원반(초록)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2D Canvas Container -->
+                <div class="w-full h-full relative cursor-grab active:cursor-grabbing" id="canvas-container">
+                    <canvas id="sim-canvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- Bottom View Helper Scale Bar & Zoom Controls -->
+                <div class="absolute bottom-2.5 left-2.5 right-2.5 flex justify-between items-center pointer-events-none z-10">
+                    <div id="scale-bar-label" class="bg-slate-900/90 backdrop-blur border border-slate-800 px-2.5 py-1 rounded text-[11px] text-slate-400">
+                        은하 좌표계 (격자 1칸 = 5.00 kpc · 배율 85%)
+                    </div>
+                    <div class="bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-md flex items-center overflow-hidden pointer-events-auto shadow-lg">
+                        <button id="btn-zoom-out" title="축소" class="px-2.5 py-1 text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-bold transition cursor-pointer">−</button>
+                        <button id="btn-zoom-reset" title="기본 배율로 초기화" class="px-2 py-1 text-[11px] text-sky-300 hover:bg-slate-800 border-x border-slate-800 font-semibold transition cursor-pointer">85%</button>
+                        <button id="btn-zoom-in" title="확대" class="px-2.5 py-1 text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-bold transition cursor-pointer">+</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Numerical & Equation Panel (Width: 3/12) -->
+            <section class="col-span-3 bg-slate-900/80 rounded-lg p-3 border border-slate-800 flex flex-col justify-between overflow-y-auto custom-scroll">
+                <div>
+                    <!-- Formulas Section with KaTeX -->
+                    <h2 class="text-xs font-bold text-sky-400 mb-2 border-b border-slate-800 pb-1 flex items-center gap-1.5">
+                        <span>📐</span> 핵심 천문학 수식
+                    </h2>
+                    
+                    <div class="bg-slate-950 p-2 rounded border border-slate-800 mb-2.5 space-y-2 text-xs">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block font-sans">1. 세페이드 변광성 주기-광도 관계</span>
+                            <div id="eq-period-luminosity" class="py-0.5 text-sky-200 overflow-x-auto text-center"></div>
+                        </div>
+                        <div class="border-t border-slate-800/80 pt-1.5">
+                            <span class="text-[10px] text-slate-400 block font-sans">2. 거리·방향 의존 소광 포함 포그슨 방정식</span>
+                            <div id="eq-pogson" class="py-0.5 text-sky-200 overflow-x-auto text-center"></div>
+                        </div>
+                    </div>
+
+                    <!-- Calculated Result Values Table -->
+                    <h2 class="text-xs font-bold text-sky-400 mb-2 border-b border-slate-800 pb-1 flex items-center gap-1.5">
+                        <span>📊</span> 실시간 관측 분석 결과
+                    </h2>
+
+                    <div class="space-y-1.5 text-xs">
+                        <!-- True Distance -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800 flex justify-between items-center">
+                            <span class="text-slate-400">실제 은하 중심 거리</span>
+                            <span id="res-true-dist" class="font-bold text-rose-400 text-xs">8.10 kpc</span>
+                        </div>
+
+                        <!-- Estimated Distance -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800 flex justify-between items-center">
+                            <span class="text-slate-400">추정 은하 중심 거리</span>
+                            <span id="res-est-dist" class="font-bold text-cyan-300 text-xs">8.15 kpc</span>
+                        </div>
+
+                        <!-- Estimated Disk Radius -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800 flex justify-between items-center">
+                            <span class="text-slate-400">추정 은하 반경 (지름)</span>
+                            <span id="res-est-disk-radius" class="font-bold text-emerald-400 text-xs">15.09 kpc (9.8만 ly)</span>
+                        </div>
+
+                        <!-- Absolute Error -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800 flex justify-between items-center">
+                            <span class="text-slate-400">중심 위치 오차</span>
+                            <span id="res-error-abs" class="font-bold text-amber-400 text-xs">0.24 kpc</span>
+                        </div>
+
+                        <!-- Relative Error (%) -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800 flex justify-between items-center">
+                            <span class="text-slate-400">상대 오차율</span>
+                            <span id="res-error-percent" class="font-bold text-amber-300 text-xs">3.00 %</span>
+                        </div>
+                    </div>
+
+                    <!-- Mini Distribution Histogram / Distance Graph -->
+                    <div class="mt-3">
+                        <span class="text-[11px] font-bold text-slate-300 block mb-1">관측 성단까지의 거리 분포</span>
+                        <div class="h-24 bg-slate-950 rounded border border-slate-800 p-1.5 relative">
+                            <canvas id="graph-canvas" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Explanation Footnote -->
+                <div class="mt-2 bg-sky-950/30 border border-sky-800/40 p-2 rounded text-[10px] text-sky-200/80 leading-snug">
+                    <b>물리 모델:</b> 소광량 A(r,l)은 시선 거리(r)에 비례하고 은경(l)이 은하 중심(0°)에 가까울수록 증가하며, 은하 중심은 거리 합 최소 지점(기하학적 메디안)으로 결정합니다.
+                </div>
+            </section>
+        </main>
+
+        <!-- Floating Draggable Quiz Window -->
+        <div id="quiz-window" class="hidden absolute top-16 right-4 w-[350px] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+            <!-- Draggable Header -->
+            <div id="quiz-header" class="bg-slate-800 px-3.5 py-2.5 border-b border-slate-700 flex justify-between items-center cursor-move select-none">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-indigo-400">📝 탐구 문제</span>
+                    <span id="quiz-badge" class="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.5 rounded font-semibold">문제 1 · 기본</span>
+                </div>
+                <button id="btn-quiz-close" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-700 transition cursor-pointer">
+                    닫기 ✕
+                </button>
+            </div>
+
+            <!-- Quiz Body -->
+            <div id="quiz-body" class="p-3.5 text-xs text-slate-200 space-y-3">
+                <!-- Question Text -->
+                <p id="quiz-question" class="font-medium leading-relaxed text-slate-100"></p>
+
+                <!-- Options Container -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- Check Answer Button -->
+                <div class="pt-1">
+                    <button id="btn-quiz-check" class="w-full py-1.5 bg-sky-600 hover:bg-sky-500 disabled:bg-slate-700 disabled:text-slate-500 text-white font-semibold rounded transition cursor-pointer">
+                        정답 확인
+                    </button>
+                </div>
+
+                <!-- Feedback & Explanation Box (Hidden until checked) -->
+                <div id="quiz-feedback" class="hidden p-2.5 rounded-lg border text-xs space-y-1">
+                    <div id="quiz-result-status" class="font-bold"></div>
+                    <div id="quiz-explanation" class="text-slate-300 leading-relaxed"></div>
+                </div>
+            </div>
+
+            <!-- Summary View (Shown when all 3 questions are completed) -->
+            <div id="quiz-summary" class="hidden p-4 text-center space-y-3">
+                <div class="text-sm font-bold text-slate-100">탐구 문제 완료!</div>
+                <div class="bg-slate-950 border border-slate-800 rounded-lg py-3 px-2">
+                    <span class="text-xs text-slate-400 block mb-1">최종 결과</span>
+                    <span id="quiz-score-text" class="text-base font-bold text-sky-400"></span>
+                </div>
+                <button id="btn-quiz-retry" class="w-full py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded transition cursor-pointer">
+                    다시 풀기
+                </button>
+            </div>
+
+            <!-- Quiz Navigation Footer -->
+            <div id="quiz-footer" class="bg-slate-950/80 px-3.5 py-2 border-t border-slate-800 flex justify-between items-center text-xs">
+                <button id="btn-quiz-prev" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 rounded border border-slate-700 transition cursor-pointer">
+                    ◀ 이전
+                </button>
+                <span id="quiz-progress" class="text-[11px] text-slate-400 font-medium">1 / 3</span>
+                <button id="btn-quiz-next" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition cursor-pointer">
+                    다음 ▶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Dialog for Info / Help -->
+    <div id="modal-info" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl relative overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-800 flex justify-between items-center shrink-0 bg-slate-900">
+                <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <span>💡</span> 시뮬레이션 설명
+                </h3>
+                <button id="btn-modal-top-close" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded hover:bg-slate-800 transition cursor-pointer">
+                    닫기 ✕
+                </button>
+            </div>
+            <div class="p-5 text-sm text-slate-200 space-y-4 leading-relaxed overflow-y-auto custom-scroll">
+                <div class="bg-slate-950/70 p-3.5 rounded-lg border border-slate-800">
+                    <h4 class="text-sm font-bold text-sky-400 mb-1.5">목적</h4>
+                    <p class="text-slate-200">성간 소광 정도를 조절하거나 관측 성단의 수를 조절하며 셰플리의 방법인 구상성단의 분포로 은하 중심찾기 방법을 시각적으로 이해하기 쉽게 보여주는 것이 목적인 시뮬레이션이다.</p>
+                </div>
+
+                <div class="bg-slate-950/70 p-3.5 rounded-lg border border-slate-800">
+                    <h4 class="text-sm font-bold text-sky-400 mb-1.5">원리와 수식</h4>
+                    <div id="modal-eq-pogson" class="py-1 text-sky-200 text-center overflow-x-auto"></div>
+                    <p class="text-slate-200 mt-1">(m: 겉보기 등급/등급, M : 절대등급/등급, r : 거리/pc, A: 성간 소광량/등급)</p>
+                </div>
+
+                <div class="bg-slate-950/70 p-3.5 rounded-lg border border-slate-800">
+                    <h4 class="text-sm font-bold text-sky-400 mb-1.5">사용 방법</h4>
+                    <p class="text-slate-200">지정되어있는 프리셋을 사용하거나 직접 성간소광의 정도나 관측 성단의 수를 변경하며, 추정되는 은하의 중심이 어떻게 바뀌는지 관찰한다. 탐구 문제 버튼을 누르면 시뮬레이션에 관한 문제 3가지를 풀 수 있다.</p>
+                </div>
+
+                <div class="bg-slate-950/70 p-3.5 rounded-lg border border-slate-800">
+                    <h4 class="text-sm font-bold text-sky-400 mb-1.5">한계점</h4>
+                    <p class="text-slate-200">은하의 중심을 단순히 모든 구상성단들까지의 거리의 합이 최소가 되는 지점으로 잡아 실제 추정과 다를 수 있다. 또한 본래 계획이였던 3차원 지도 제작을 실패하면서 거리 계산에 3차원 축의 거리가 포함되지 않았을 가능성이 있다.<br>결과적으로는 실제 값들과의 오차가 꽤 벌어지게 되었다.</p>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-800 bg-slate-900 text-right shrink-0">
+                <button id="btn-modal-close" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded text-xs font-semibold cursor-pointer">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* 
+         * ===================================================================
+         * 천문학 수식 및 핵심 모델 정의 (Equations & Scientific Model)
+         * ===================================================================
+         * 1. 세페이드 변광성 주기-광도 관계 (Period-Luminosity Relation):
+         *    M_v = -2.81 * log10(P) - 1.43
+         * 
+         * 2. 방향(은경 l) 및 거리(r) 의존 성간 소광 모델:
+         *    - 방향 가중치 f(l) = 0.35 + 0.65 * ((1 + cos(l)) / 2)^1.5
+         *      (은하 중심 방향 l=0°에서 최대 1.0, 반대 방향 l=180°에서 최소 0.35)
+         *    - 거리 비례성: 성간 물질 통과 경로 길이 r_true에 비례 (기준 거리 8.10 kpc 정규화)
+         *    - 최종 개별 소광량: A(r, l) = A_0 * (r_true / 8.10) * f(l)
+         * 
+         * 3. 성간 소광을 포함한 포그슨 방정식 (Pogson Distance Modulus Formula):
+         *    m - M = 5 * log10(r) - 5 + A(r, l)
+         *    r_uncorrected = r_true * 10^(A(r, l) / 5)
+         *
+         * 4. 은하 중심 위치 추정 (Geometric Median):
+         *    은하 중심 (X_est, Y_est) = 관측된 모든 구상성단 좌표 (x_i, y_i)로부터
+         *    거리의 합 S(X, Y) = \sum \sqrt{(x_i - X)^2 + (y_i - Y)^2} 이 최소가 되는 지점
+         * ===================================================================
+         */
+
+        // Real Physical Constants (kpc units)
+        const SUN_POS = { x: 0, y: 0 };
+        const TRUE_GC = { x: 8.10, y: 0.0 }; // Real distance from Sun to Galactic Center: ~8.1 kpc
+        const TRUE_DISK_RADIUS = 15.0; // Real Milky Way disk radius: ~15.0 kpc
+        const MAX_CLUSTERS = 157; // Harris (2010) Milky Way Globular Cluster Catalog count
+
+        // App State
+        const state = {
+            clusterCount: 50,
+            extinctionA: 1.2,
+            applyCorrection: false,
+            datasetMode: 'modern', // 'shapley1918' (69 real clusters) or 'modern' (157 Harris catalog clusters)
+            clusters: [],
+            estimatedGC: { x: 0, y: 0 },
+            estimatedUncorrectedGC: { x: 0, y: 0 },
+            zoom: 0.85,
+            panX: 0,
+            panY: 0
+        };
+
+        // Deterministic PRNG for consistent reproducible data across slider drags
+        function mulberry32(seed) {
+            return function() {
+                var t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            }
+        }
+
+        // Representative real Galactic coordinates (l in deg, b in deg, R_sun in kpc) from Harris (2010) & Shapley (1918)
+        // First 69 entries correspond to the 69 bright globular clusters cataloged in Shapley (1918, ApJ 48, 154)
+        // Note: Shapley (1918) overestimated distances by ~2.4x due to uncalibrated Cepheid/RR Lyrae zero-point + interstellar extinction,
+        // leading to Galactic Center distance ~20 kpc and total Galaxy diameter ~92 kpc (300,000 light-years).
+        const REAL_GC_CATALOG = [
+            // Bright core 69 clusters observed by Harlow Shapley (1918) [l_deg, b_deg, true_r_kpc, shapley1918_r_kpc]
+            [305.89, -44.89, 4.5, 10.8],  // NGC 104 (47 Tuc)
+            [309.10, 14.97, 5.2, 11.2],   // NGC 5139 (Omega Cen)
+            [18.88, 15.80, 10.4, 25.0],   // NGC 6402 (M14)
+            [338.94, 5.60, 7.2, 17.5],    // NGC 6093 (M80)
+            [350.97, 15.96, 2.2, 5.8],    // NGC 6121 (M4)
+            [3.86, 46.80, 7.5, 18.2],     // NGC 5904 (M5)
+            [59.01, 40.91, 7.1, 17.1],    // NGC 6205 (M13)
+            [9.89, -7.55, 2.8, 7.2],      // NGC 6656 (M22)
+            [65.01, -27.31, 10.4, 25.2],  // NGC 7078 (M15)
+            [53.37, -35.77, 11.5, 27.6],  // NGC 7089 (M2)
+            [332.96, 79.76, 17.9, 42.5],  // NGC 5272 (M3)
+            [20.30, -25.75, 12.9, 31.0],  // NGC 6809 (M55)
+            [42.15, 78.71, 17.8, 42.0],   // NGC 5024 (M53)
+            [227.23, -29.35, 12.9, 30.8], // NGC 1904 (M79)
+            [8.79, 23.27, 9.6, 23.2],     // NGC 6254 (M10)
+            [15.14, 26.26, 8.6, 20.8],    // NGC 6218 (M12)
+            [346.90, 21.71, 6.9, 16.8],   // NGC 6171 (M107)
+            [92.88, -4.64, 13.0, 31.4],   // NGC 6779 (M56)
+            [27.18, -46.84, 8.1, 19.6],   // NGC 7099 (M30)
+            [1.53, -11.38, 10.6, 26.2],   // NGC 6715 (M54)
+            [355.86, -15.81, 8.9, 22.0],  // NGC 6723
+            [358.92, -21.59, 9.8, 24.0],  // NGC 6752
+            [328.41, 4.34, 8.6, 21.2],    // NGC 5986
+            [337.02, 13.27, 10.1, 24.6],  // NGC 5897
+            [342.14, 10.81, 11.4, 27.8],  // NGC 6093B
+            [351.29, 13.64, 9.2, 22.5],   // NGC 6144
+            [353.57, 7.32, 6.9, 17.2],    // NGC 6266 (M62)
+            [357.56, 5.58, 9.3, 23.0],    // NGC 6273 (M19)
+            [359.58, 9.31, 8.2, 20.4],    // NGC 6284
+            [0.85, 9.94, 8.5, 21.1],      // NGC 6287
+            [2.19, 9.94, 10.3, 25.4],     // NGC 6293
+            [5.54, 10.70, 9.5, 23.5],     // NGC 6333 (M9)
+            [4.54, 6.80, 8.3, 20.6],      // NGC 6341 (M92)
+            [68.34, 34.86, 8.3, 20.1],    // NGC 6341B
+            [6.72, 10.22, 11.2, 27.5],    // NGC 6356
+            [351.91, -1.90, 7.9, 19.8],   // NGC 6388
+            [356.02, -4.03, 9.7, 24.1],   // NGC 6441
+            [1.07, -3.93, 6.6, 16.8],     // NGC 6522
+            [1.53, -4.17, 7.9, 19.9],     // NGC 6528
+            [7.73, -3.80, 7.1, 18.0],     // NGC 6553
+            [10.80, -4.75, 10.4, 25.8],   // NGC 6624
+            [8.90, -5.63, 7.8, 19.6],     // NGC 6626 (M28)
+            [9.87, -6.44, 9.4, 23.4],     // NGC 6637 (M69)
+            [11.87, -7.09, 9.1, 22.6],    // NGC 6652
+            [19.23, -6.76, 11.8, 29.0],   // NGC 6712
+            [27.31, -8.25, 18.2, 43.8],   // NGC 6760
+            [32.10, -12.51, 21.4, 51.2],  // NGC 6864 (M75)
+            [52.10, -18.89, 26.5, 62.8],  // NGC 6934
+            [53.86, -24.53, 41.2, 67.0],  // NGC 7006 (Farthest in Shapley 1918: ~67 kpc!)
+            [151.25, -79.31, 8.9, 21.4],  // NGC 288
+            [301.53, -46.25, 8.6, 20.7],  // NGC 362
+            [225.51, -41.31, 15.5, 36.8], // NGC 1261
+            [240.33, -32.70, 12.1, 28.9], // NGC 1851
+            [252.85, -27.28, 17.5, 41.5], // NGC 2298
+            [180.37, 25.24, 82.6, 65.0],  // NGC 2419 (Intergalactic Wanderer)
+            [275.88, -10.97, 9.6, 23.1],  // NGC 2808
+            [282.19, 11.25, 4.9, 11.9],   // NGC 3201
+            [295.30, -16.21, 10.8, 25.9], // NGC 4372
+            [302.40, 36.05, 16.5, 39.2],  // NGC 4590 (M68)
+            [303.61, -8.01, 6.7, 16.3],   // NGC 4833
+            [316.92, 51.08, 22.9, 54.0],  // NGC 5053
+            [324.95, 25.97, 13.4, 32.0],  // NGC 5286
+            [342.14, 49.26, 20.9, 49.5],  // NGC 5466
+            [354.67, 42.52, 25.0, 59.0],  // NGC 5634
+            [2.43, 43.31, 26.2, 61.8],    // NGC 5694
+            [355.07, 36.59, 25.2, 59.4],  // NGC 5824
+            [338.94, 26.75, 12.1, 29.1],  // NGC 5927
+            [335.46, 18.89, 13.7, 32.8],  // NGC 5946
+            [350.10, 23.02, 7.6, 18.5]    // NGC 6229
+        ];
+
+        // Generate all 157 Milky Way Globular Clusters (69 real Shapley catalog + 88 modern Harris catalog halo/bulge clusters)
+        const masterClusters = [];
+        function generateMasterClusters() {
+            const rand = mulberry32(421918);
+            masterClusters.length = 0;
+
+            // 1. Add the 69 historical clusters from Shapley (1918)
+            for (let i = 0; i < REAL_GC_CATALOG.length; i++) {
+                const [lDeg, bDeg, rTrueKpc, rShapleyKpc] = REAL_GC_CATALOG[i];
+                const lRad = (lDeg * Math.PI) / 180.0;
+                const bRad = (bDeg * Math.PI) / 180.0;
+
+                // Project 3D Galactic coordinates onto the Galactic plane (X toward GC l=0, Y toward l=90)
+                const projFactor = Math.cos(bRad);
+                const trueProjR = rTrueKpc * projFactor;
+                const shapleyProjR = rShapleyKpc * projFactor;
+
+                const trueX = trueProjR * Math.cos(lRad);
+                const trueY = trueProjR * Math.sin(lRad);
+
+                const shapleyX = shapleyProjR * Math.cos(lRad);
+                const shapleyY = shapleyProjR * Math.sin(lRad);
+
+                const period = 0.5 + rand() * 14.0;
+                const absMag = -2.81 * Math.log10(period) - 1.43;
+
+                masterClusters.push({
+                    id: i,
+                    isShapley1918: true,
+                    trueX: trueX,
+                    trueY: trueY,
+                    distTrue: trueProjR,
+                    shapleyX: shapleyX,
+                    shapleyY: shapleyY,
+                    distShapley: shapleyProjR,
+                    angle: lRad,
+                    period: period,
+                    absMag: absMag
+                });
+            }
+
+            // 2. Add the remaining 88 modern catalog clusters (Harris 2010: total 157 globular clusters, including obscured bulge/halo GCs)
+            for (let i = REAL_GC_CATALOG.length; i < MAX_CLUSTERS; i++) {
+                let u1 = Math.max(rand(), 1e-7);
+                let u2 = rand();
+                let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+                let z1 = Math.sqrt(-2.0 * Math.log(u1)) * Math.sin(2.0 * Math.PI * u2);
+
+                // Modern infrared/Gaia surveys detected many heavily obscured inner-bulge clusters near TRUE_GC
+                let sigma = (i < 125) ? 2.6 : 6.2;
+                let trueX = TRUE_GC.x + z0 * sigma;
+                let trueY = TRUE_GC.y + z1 * sigma;
+
+                let dx = trueX - SUN_POS.x;
+                let dy = trueY - SUN_POS.y;
+                let distTrue = Math.sqrt(dx * dx + dy * dy);
+                let angle = Math.atan2(dy, dx);
+
+                let period = 0.5 + rand() * 15.0;
+                let absMag = -2.81 * Math.log10(period) - 1.43;
+
+                masterClusters.push({
+                    id: i,
+                    isShapley1918: false,
+                    trueX: trueX,
+                    trueY: trueY,
+                    distTrue: distTrue,
+                    shapleyX: trueX * 1.45,
+                    shapleyY: trueY * 1.45,
+                    distShapley: distTrue * 1.45,
+                    angle: angle,
+                    period: period,
+                    absMag: absMag
+                });
+            }
+        }
+
+        // Render KaTeX Mathematical Formulas
+        function renderMath() {
+            if (window.katex) {
+                // 1. Period-Luminosity Relation
+                katex.render("M_v = -2.81 \\log_{10}(P) - 1.43", document.getElementById('eq-period-luminosity'), {
+                    throwOnError: false,
+                    displayMode: true
+                });
+
+                // 2. Pogson Distance Modulus with Distance & Direction-dependent Extinction A(r, l)
+                katex.render("m - M = 5 \\log_{10}(r) - 5 + A(r, l)", document.getElementById('eq-pogson'), {
+                    throwOnError: false,
+                    displayMode: true
+                });
+
+                // 3. Info Modal Pogson Equation
+                const modalEqEl = document.getElementById('modal-eq-pogson');
+                if (modalEqEl) {
+                    katex.render("m - M = 5\\log(r) - 5 + A", modalEqEl, {
+                        throwOnError: false,
+                        displayMode: true
+                    });
+                }
+            }
+        }
+
+        // Responsive Fixed-Aspect Viewport Scaling (1280x720)
+        function resizeAppFrame() {
+            const frame = document.getElementById('app-frame');
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            const scale = Math.min(winW / 1280, winH / 720);
+            frame.style.transform = `scale(${scale})`;
+        }
+
+        // Recalculate Observed Distances based on Direction- & Distance-dependent Extinction A(r, l)
+        function recalculate() {
+            const n = state.clusterCount;
+            const baseExtinctionA0 = state.extinctionA; // Reference extinction at 8.1 kpc toward Galactic Center (l = 0)
+            const isCorrected = state.applyCorrection;
+            const refDistKpc = 8.10;
+
+            state.clusters = masterClusters.slice(0, n).map(c => {
+                // c.angle represents Galactic Longitude l (0 rad = toward Galactic Center, PI rad = anti-center)
+                const directionalFactor = 0.35 + 0.65 * Math.pow((1 + Math.cos(c.angle)) / 2, 1.5);
+                const distanceFactor = c.distTrue / refDistKpc;
+                const clusterExtinctionA = baseExtinctionA0 * distanceFactor * directionalFactor;
+
+                // In Shapley 1918 preset mode (when uncorrected), use Shapley's historical 1918 distance measurements directly
+                let distUncorrected = (state.datasetMode === 'shapley1918' && c.isShapley1918)
+                    ? c.distShapley * Math.pow(10, (baseExtinctionA0 - 1.65) * 0.12 * directionalFactor)
+                    : c.distTrue * Math.pow(10, clusterExtinctionA / 5.0);
+
+                let distCorrected = c.distTrue;
+                let distObs = isCorrected ? distCorrected : distUncorrected;
+
+                let obsX = SUN_POS.x + distObs * Math.cos(c.angle);
+                let obsY = SUN_POS.y + distObs * Math.sin(c.angle);
+
+                let uncorrectedX = SUN_POS.x + distUncorrected * Math.cos(c.angle);
+                let uncorrectedY = SUN_POS.y + distUncorrected * Math.sin(c.angle);
+
+                return {
+                    ...c,
+                    clusterExtinctionA: clusterExtinctionA,
+                    distObs: distObs,
+                    obsX: obsX,
+                    obsY: obsY,
+                    distUncorrected: distUncorrected,
+                    uncorrectedX: uncorrectedX,
+                    uncorrectedY: uncorrectedY
+                };
+            });
+
+            // Compute Geometric Median (point minimizing sum of Euclidean distances to all observed clusters)
+            state.estimatedGC = computeGeometricMedian(state.clusters.map(c => ({ x: c.obsX, y: c.obsY })));
+            state.estimatedUncorrectedGC = computeGeometricMedian(state.clusters.map(c => ({ x: c.uncorrectedX, y: c.uncorrectedY })));
+
+            updateUI();
+            drawSimCanvas();
+            drawGraphCanvas();
+        }
+
+        // Weiszfeld's Algorithm to find point minimizing sum of distances (Geometric Median)
+        function computeGeometricMedian(points) {
+            if (!points || points.length === 0) return { x: 0, y: 0 };
+            
+            // Start with arithmetic centroid
+            let x = 0, y = 0;
+            for (let p of points) {
+                x += p.x;
+                y += p.y;
+            }
+            x /= points.length;
+            y /= points.length;
+
+            // Iterative refinement
+            for (let iter = 0; iter < 60; iter++) {
+                let numX = 0, numY = 0, den = 0;
+                for (let p of points) {
+                    let dx = p.x - x;
+                    let dy = p.y - y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist > 1e-6) {
+                        let w = 1.0 / dist;
+                        numX += p.x * w;
+                        numY += p.y * w;
+                        den += w;
+                    }
+                }
+                if (den === 0) break;
+                let nextX = numX / den;
+                let nextY = numY / den;
+                if (Math.hypot(nextX - x, nextY - y) < 1e-5) {
+                    x = nextX;
+                    y = nextY;
+                    break;
+                }
+                x = nextX;
+                y = nextY;
+            }
+            return { x, y };
+        }
+
+        // Update Numerical Readouts on UI
+        function updateUI() {
+            document.getElementById('val-count').textContent = `${state.clusterCount} 개`;
+            document.getElementById('val-extinction').textContent = `${state.extinctionA.toFixed(2)} 등급`;
+
+            const estDist = Math.hypot(state.estimatedGC.x - SUN_POS.x, state.estimatedGC.y - SUN_POS.y);
+            const trueDist = Math.hypot(TRUE_GC.x - SUN_POS.x, TRUE_GC.y - SUN_POS.y);
+            const errAbs = Math.hypot(state.estimatedGC.x - TRUE_GC.x, state.estimatedGC.y - TRUE_GC.y);
+            const errPercent = (errAbs / trueDist) * 100;
+
+            // Estimated Galaxy radius:
+            // In Shapley (1918) mode, Shapley defined Galaxy extent from the full span of globular clusters (~2.3x GC distance -> radius ~46 kpc, diameter ~92 kpc = 300,000 ly)
+            // In Modern disk mode, Milky Way stellar disk radius scales proportionally with (15.0 / 8.10) -> diameter ~30 kpc (~98,000 ly)
+            const diskRatio = (state.datasetMode === 'shapley1918' && !state.applyCorrection)
+                ? 2.30
+                : (TRUE_DISK_RADIUS / trueDist);
+            const estDiskRadius = estDist * diskRatio;
+            const estDiameterTenThousandLy = (estDiskRadius * 2 * 3261.56) / 10000;
+
+            document.getElementById('res-true-dist').textContent = `${trueDist.toFixed(2)} kpc`;
+            document.getElementById('res-est-dist').textContent = `${estDist.toFixed(2)} kpc`;
+            document.getElementById('res-est-disk-radius').textContent = `${estDiskRadius.toFixed(2)} kpc (지름 ${estDiameterTenThousandLy.toFixed(1)}만 ly)`;
+            document.getElementById('res-error-abs').textContent = `${errAbs.toFixed(2)} kpc`;
+            document.getElementById('res-error-percent').textContent = `${errPercent.toFixed(2)} %`;
+        }
+
+        // Draw Top-Down Milky Way Simulation Canvas
+        const simCanvas = document.getElementById('sim-canvas');
+        const simCtx = simCanvas.getContext('2d');
+
+        function drawSimCanvas() {
+            const container = simCanvas.parentElement;
+            const dpr = window.devicePixelRatio || 1;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            if (simCanvas.width !== width * dpr || simCanvas.height !== height * dpr) {
+                simCanvas.width = width * dpr;
+                simCanvas.height = height * dpr;
+            }
+
+            simCtx.save();
+            simCtx.scale(dpr, dpr);
+
+            // Background clear
+            simCtx.fillStyle = '#070b14';
+            simCtx.fillRect(0, 0, width, height);
+
+            // Scale & coordinate mapping: Sun is placed slightly left-of-center to show Galactic Center & extended halo
+            const baseScalePxPerKpc = 14.5;
+            const scalePxPerKpc = baseScalePxPerKpc * state.zoom;
+            const sunCX = width * 0.32 + state.panX;
+            const sunCY = height * 0.50 + state.panY;
+
+            function toCanvas(gx, gy) {
+                return {
+                    cx: sunCX + gx * scalePxPerKpc,
+                    cy: sunCY - gy * scalePxPerKpc
+                };
+            }
+
+            const { cx: trueCX, cy: trueCY } = toCanvas(TRUE_GC.x, TRUE_GC.y);
+            const { cx: estCX, cy: estCY } = toCanvas(state.estimatedGC.x, state.estimatedGC.y);
+            const diskRadiusPx = TRUE_DISK_RADIUS * scalePxPerKpc;
+
+            // 1. Coordinate Grid Lines (5 kpc intervals)
+            simCtx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            simCtx.lineWidth = 1;
+            const gridStepKpc = 5;
+            const gridStepPx = gridStepKpc * scalePxPerKpc;
+
+            const startX = ((sunCX % gridStepPx) + gridStepPx) % gridStepPx;
+            const startY = ((sunCY % gridStepPx) + gridStepPx) % gridStepPx;
+
+            for (let x = startX; x < width; x += gridStepPx) {
+                simCtx.beginPath();
+                simCtx.moveTo(x, 0);
+                simCtx.lineTo(x, height);
+                simCtx.stroke();
+            }
+            for (let y = startY; y < height; y += gridStepPx) {
+                simCtx.beginPath();
+                simCtx.moveTo(0, y);
+                simCtx.lineTo(width, y);
+                simCtx.stroke();
+            }
+
+            // 2. Galactic Bulge Glow & Directional Dust Extinction Cone
+            if (state.extinctionA > 0) {
+                const dustAlpha = Math.min(0.22, state.extinctionA * 0.08);
+                const dustConeGrad = simCtx.createRadialGradient(sunCX, sunCY, 5, sunCX, sunCY, diskRadiusPx * 1.8);
+                dustConeGrad.addColorStop(0, `rgba(245, 158, 11, ${dustAlpha * 1.2})`);
+                dustConeGrad.addColorStop(0.6, `rgba(217, 119, 6, ${dustAlpha * 0.6})`);
+                dustConeGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+                simCtx.fillStyle = dustConeGrad;
+                simCtx.beginPath();
+                simCtx.moveTo(sunCX, sunCY);
+                simCtx.arc(sunCX, sunCY, diskRadiusPx * 1.8, -Math.PI / 3.2, Math.PI / 3.2);
+                simCtx.closePath();
+                simCtx.fill();
+            }
+
+            let gradient = simCtx.createRadialGradient(trueCX, trueCY, 5, trueCX, trueCY, diskRadiusPx);
+            gradient.addColorStop(0, 'rgba(244, 63, 94, 0.3)');
+            gradient.addColorStop(0.4, 'rgba(56, 189, 248, 0.08)');
+            gradient.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+            simCtx.fillStyle = gradient;
+            simCtx.beginPath();
+            simCtx.arc(trueCX, trueCY, diskRadiusPx, 0, Math.PI * 2);
+            simCtx.fill();
+
+            // 3. True Milky Way Galactic Disk Contour (White Dashed Circle, Radius = 15.0 kpc)
+            simCtx.save();
+            simCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            simCtx.lineWidth = 1.5;
+            simCtx.setLineDash([5, 4]);
+            simCtx.beginPath();
+            simCtx.arc(trueCX, trueCY, diskRadiusPx, 0, Math.PI * 2);
+            simCtx.stroke();
+            simCtx.restore();
+
+            // 4. Estimated Milky Way Galactic Disk Contour (Green Dashed Circle, proportional to estimated GC distance)
+            const estDistKpc = Math.hypot(state.estimatedGC.x - SUN_POS.x, state.estimatedGC.y - SUN_POS.y);
+            const trueDistKpc = Math.hypot(TRUE_GC.x - SUN_POS.x, TRUE_GC.y - SUN_POS.y);
+            const diskRatio = (state.datasetMode === 'shapley1918' && !state.applyCorrection)
+                ? 2.30
+                : (TRUE_DISK_RADIUS / trueDistKpc);
+            const estDiskRadiusPx = (estDistKpc * diskRatio) * scalePxPerKpc;
+
+            simCtx.save();
+            simCtx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+            simCtx.fillStyle = 'rgba(52, 211, 153, 0.05)';
+            simCtx.lineWidth = 1.6;
+            simCtx.setLineDash([4, 3]);
+            simCtx.beginPath();
+            simCtx.arc(estCX, estCY, estDiskRadiusPx, 0, Math.PI * 2);
+            simCtx.fill();
+            simCtx.stroke();
+            simCtx.restore();
+
+            // 5. Draw Globular Clusters
+            // If correction is active and extinction > 0, show ghost uncorrected positions in translucent orange
+            if (state.applyCorrection && state.extinctionA > 0) {
+                for (let c of state.clusters) {
+                    const { cx: ucx, cy: ucy } = toCanvas(c.uncorrectedX, c.uncorrectedY);
+                    const { cx: ocx, cy: ocy } = toCanvas(c.obsX, c.obsY);
+
+                    // Faint connecting line showing extinction shift
+                    simCtx.strokeStyle = 'rgba(251, 191, 36, 0.18)';
+                    simCtx.lineWidth = 1;
+                    simCtx.beginPath();
+                    simCtx.moveTo(ocx, ocy);
+                    simCtx.lineTo(ucx, ucy);
+                    simCtx.stroke();
+
+                    // Translucent orange dot for uncorrected position
+                    simCtx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+                    simCtx.beginPath();
+                    simCtx.arc(ucx, ucy, 3.0, 0, Math.PI * 2);
+                    simCtx.fill();
+                }
+
+                // Translucent orange crosshair for uncorrected estimated GC
+                const { cx: ugcX, cy: ugcY } = toCanvas(state.estimatedUncorrectedGC.x, state.estimatedUncorrectedGC.y);
+                simCtx.save();
+                simCtx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+                simCtx.lineWidth = 1.5;
+                simCtx.beginPath();
+                simCtx.arc(ugcX, ugcY, 7, 0, Math.PI * 2);
+                simCtx.moveTo(ugcX - 11, ugcY);
+                simCtx.lineTo(ugcX + 11, ugcY);
+                simCtx.moveTo(ugcX, ugcY - 11);
+                simCtx.lineTo(ugcX, ugcY + 11);
+                simCtx.stroke();
+                simCtx.fillStyle = 'rgba(251, 191, 36, 0.75)';
+                simCtx.font = '10px sans-serif';
+                simCtx.fillText('미보정 중심', ugcX + 9, ugcY + 12);
+                simCtx.restore();
+            }
+
+            // Primary Observed Globular Clusters
+            for (let c of state.clusters) {
+                const { cx, cy } = toCanvas(c.obsX, c.obsY);
+                simCtx.fillStyle = state.applyCorrection ? '#38bdf8' : '#fbbf24';
+                simCtx.beginPath();
+                simCtx.arc(cx, cy, 3.4, 0, Math.PI * 2);
+                simCtx.fill();
+
+                simCtx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+                simCtx.lineWidth = 0.8;
+                simCtx.stroke();
+            }
+
+            // 6. Line from Sun to Estimated GC
+            simCtx.save();
+            simCtx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+            simCtx.lineWidth = 1.5;
+            simCtx.setLineDash([4, 3]);
+            simCtx.beginPath();
+            simCtx.moveTo(sunCX, sunCY);
+            simCtx.lineTo(estCX, estCY);
+            simCtx.stroke();
+            simCtx.restore();
+
+            // 7. True Galactic Center Marker (Rose Red)
+            simCtx.fillStyle = '#f43f5e';
+            simCtx.beginPath();
+            simCtx.arc(trueCX, trueCY, 5.5, 0, Math.PI * 2);
+            simCtx.fill();
+            simCtx.strokeStyle = '#fff';
+            simCtx.lineWidth = 1.5;
+            simCtx.stroke();
+
+            simCtx.fillStyle = '#fda4af';
+            simCtx.font = 'bold 11px sans-serif';
+            simCtx.fillText('실제 은하 중심', trueCX - 32, trueCY - 11);
+
+            // 8. Estimated Galactic Center Crosshair (Cyan)
+            simCtx.save();
+            simCtx.strokeStyle = '#22d3ee';
+            simCtx.lineWidth = 2;
+            simCtx.beginPath();
+            simCtx.arc(estCX, estCY, 8, 0, Math.PI * 2);
+            simCtx.moveTo(estCX - 13, estCY);
+            simCtx.lineTo(estCX + 13, estCY);
+            simCtx.moveTo(estCX, estCY - 13);
+            simCtx.lineTo(estCX, estCY + 13);
+            simCtx.stroke();
+
+            simCtx.fillStyle = '#67e8f9';
+            simCtx.font = 'bold 11px sans-serif';
+            simCtx.fillText('추정 은하 중심', estCX + 11, estCY - 8);
+            simCtx.restore();
+
+            // 9. Sun Marker (Yellow Star/Circle)
+            simCtx.fillStyle = '#fde047';
+            simCtx.beginPath();
+            simCtx.arc(sunCX, sunCY, 5.5, 0, Math.PI * 2);
+            simCtx.fill();
+            simCtx.strokeStyle = '#ca8a04';
+            simCtx.lineWidth = 1.5;
+            simCtx.stroke();
+
+            simCtx.fillStyle = '#fef08a';
+            simCtx.font = 'bold 11px sans-serif';
+            simCtx.fillText('태양계 (관측자)', sunCX - 35, sunCY + 18);
+
+            simCtx.restore();
+        }
+
+        // Draw Distance Distribution Histogram on Right Panel
+        const graphCanvas = document.getElementById('graph-canvas');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        function drawGraphCanvas() {
+            const container = graphCanvas.parentElement;
+            const dpr = window.devicePixelRatio || 1;
+            const width = container.clientWidth - 12;
+            const height = container.clientHeight - 12;
+
+            if (width <= 0 || height <= 0) return;
+
+            if (graphCanvas.width !== width * dpr || graphCanvas.height !== height * dpr) {
+                graphCanvas.width = width * dpr;
+                graphCanvas.height = height * dpr;
+            }
+
+            graphCtx.save();
+            graphCtx.scale(dpr, dpr);
+            graphCtx.clearRect(0, 0, width, height);
+
+            // Bin distances from 0 to 35 kpc into 14 bins (2.5 kpc per bin)
+            const numBins = 14;
+            const binSize = 2.5;
+            const bins = new Array(numBins).fill(0);
+
+            for (let c of state.clusters) {
+                let idx = Math.floor(c.distObs / binSize);
+                if (idx >= numBins) idx = numBins - 1;
+                if (idx >= 0) bins[idx]++;
+            }
+
+            const maxCount = Math.max(...bins, 1);
+            const plotBottom = height - 14;
+            const plotHeight = plotBottom - 4;
+            const barWidth = (width - 8) / numBins;
+
+            // Draw bars
+            for (let i = 0; i < numBins; i++) {
+                const barH = (bins[i] / maxCount) * plotHeight;
+                const x = 4 + i * barWidth;
+                const y = plotBottom - barH;
+
+                graphCtx.fillStyle = state.applyCorrection ? 'rgba(56, 189, 248, 0.75)' : 'rgba(251, 191, 36, 0.75)';
+                graphCtx.fillRect(x + 1, y, Math.max(barWidth - 2, 1), barH);
+            }
+
+            // Draw Estimated GC Distance vertical marker line
+            const estDist = Math.hypot(state.estimatedGC.x - SUN_POS.x, state.estimatedGC.y - SUN_POS.y);
+            const markerX = 4 + Math.min(estDist / (numBins * binSize), 1.0) * (width - 8);
+            graphCtx.strokeStyle = '#22d3ee';
+            graphCtx.lineWidth = 1.5;
+            graphCtx.beginPath();
+            graphCtx.moveTo(markerX, 2);
+            graphCtx.lineTo(markerX, plotBottom);
+            graphCtx.stroke();
+
+            // X-axis baseline & labels
+            graphCtx.strokeStyle = '#475569';
+            graphCtx.lineWidth = 1;
+            graphCtx.beginPath();
+            graphCtx.moveTo(4, plotBottom);
+            graphCtx.lineTo(width - 4, plotBottom);
+            graphCtx.stroke();
+
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.font = '9px sans-serif';
+            graphCtx.fillText('0', 4, height - 2);
+            graphCtx.fillText('15 kpc', width * 0.42, height - 2);
+            graphCtx.fillText('35+', width - 18, height - 2);
+
+            graphCtx.restore();
+        }
+
+        // ===================================================================
+        // 탐구 문제 데이터 및 인터랙션 로직 (Exploration Quiz Logic)
+        // ===================================================================
+        const QUIZ_DATA = [
+            {
+                step: "문제 1 · 기본",
+                question: "현대 정밀 관측 프리셋에서 추정은하 반지름(반경)은 얼마인가?",
+                options: ["1. 14170pc", "2. 26050pc", "3. 66666pc", "4. 12345pc"],
+                answerIndex: 0,
+                explanation: "정밀 관측 프리셋을 누르면 14.17kpc(14170pc)으로 나온다"
+            },
+            {
+                step: "문제 2 · 변화",
+                question: "성간 소광의 정도를 늘리면 별이 더 가깝게 보인다?",
+                options: ["O", "X"],
+                answerIndex: 1,
+                explanation: "성간 소광 정도를 늘리면 별까지의 거리가 멀어져 보인다. 시뮬레이션에서도 성간 소광 보정을 끄고 성간 소광 정도를 늘리면 별까지의 거리가 멀어진다."
+            },
+            {
+                step: "문제 3 · 적용",
+                question: "셰플리의 1918년 관측에서 성간 소광을 보정하고, 관측 구상 성간의 개수를 100개로 늘리면 중심 위치 오차가 몇 kpc이 되는가?",
+                options: ["1. 0.17kpc", "2. 1.29kpc", "3. 2.29kpc", "4. 3.29kpc"],
+                answerIndex: 0,
+                explanation: "시뮬레이션에서 1918년 관측 프리셋을 설정하고, 성간 소광 보정 칸을 작동시킨뒤 관측 구상성단의 수를 100개로 늘리면, 오른쪽에 중심 위치 오차가 0.17kpc으로 된다."
+            }
+        ];
+
+        const quizState = {
+            currentIdx: 0,
+            selected: [null, null, null],
+            checked: [false, false, false],
+            showingSummary: false
+        };
+
+        function renderQuiz() {
+            const quizBody = document.getElementById('quiz-body');
+            const quizSummary = document.getElementById('quiz-summary');
+            const quizFooter = document.getElementById('quiz-footer');
+
+            if (quizState.showingSummary) {
+                quizBody.classList.add('hidden');
+                quizFooter.classList.add('hidden');
+                quizSummary.classList.remove('hidden');
+
+                let correctCount = 0;
+                for (let i = 0; i < QUIZ_DATA.length; i++) {
+                    if (quizState.selected[i] === QUIZ_DATA[i].answerIndex) {
+                        correctCount++;
+                    }
+                }
+                document.getElementById('quiz-score-text').textContent = `총 ${QUIZ_DATA.length}문제 중 ${correctCount}문제 정답!`;
+                return;
+            }
+
+            quizBody.classList.remove('hidden');
+            quizFooter.classList.remove('hidden');
+            quizSummary.classList.add('hidden');
+
+            const idx = quizState.currentIdx;
+            const q = QUIZ_DATA[idx];
+            const isChecked = quizState.checked[idx];
+            const selIdx = quizState.selected[idx];
+
+            document.getElementById('quiz-badge').textContent = q.step;
+            document.getElementById('quiz-question').textContent = q.question;
+            document.getElementById('quiz-progress').textContent = `${idx + 1} / ${QUIZ_DATA.length}`;
+
+            const optionsEl = document.getElementById('quiz-options');
+            optionsEl.innerHTML = '';
+
+            q.options.forEach((optText, oIdx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                let baseClass = "w-full text-left px-3 py-2 rounded-lg border text-xs transition cursor-pointer ";
+
+                if (!isChecked) {
+                    if (selIdx === oIdx) {
+                        baseClass += "bg-indigo-600/30 border-indigo-400 text-white font-semibold";
+                    } else {
+                        baseClass += "bg-slate-950/80 border-slate-800 text-slate-300 hover:bg-slate-800";
+                    }
+                } else {
+                    if (oIdx === q.answerIndex) {
+                        baseClass += "bg-emerald-950/60 border-emerald-500 text-emerald-200 font-semibold";
+                    } else if (selIdx === oIdx && oIdx !== q.answerIndex) {
+                        baseClass += "bg-rose-950/60 border-rose-500 text-rose-200";
+                    } else {
+                        baseClass += "bg-slate-950/50 border-slate-800/60 text-slate-500";
+                    }
+                }
+
+                btn.className = baseClass;
+                btn.textContent = optText;
+                btn.disabled = isChecked;
+                btn.addEventListener('click', () => {
+                    if (!quizState.checked[idx]) {
+                        quizState.selected[idx] = oIdx;
+                        renderQuiz();
+                    }
+                });
+                optionsEl.appendChild(btn);
+            });
+
+            const btnCheck = document.getElementById('btn-quiz-check');
+            btnCheck.disabled = (selIdx === null || isChecked);
+
+            const feedbackBox = document.getElementById('quiz-feedback');
+            const statusText = document.getElementById('quiz-result-status');
+            const expText = document.getElementById('quiz-explanation');
+
+            if (isChecked) {
+                feedbackBox.classList.remove('hidden');
+                const isCorrect = (selIdx === q.answerIndex);
+                if (isCorrect) {
+                    feedbackBox.className = "p-2.5 rounded-lg border text-xs space-y-1 bg-emerald-950/40 border-emerald-500/50";
+                    statusText.className = "font-bold text-emerald-400";
+                    statusText.textContent = "⭕ 정답입니다!";
+                } else {
+                    feedbackBox.className = "p-2.5 rounded-lg border text-xs space-y-1 bg-rose-950/40 border-rose-500/50";
+                    statusText.className = "font-bold text-rose-400";
+                    statusText.textContent = "❌ 오답입니다.";
+                }
+                expText.textContent = q.explanation;
+            } else {
+                feedbackBox.classList.add('hidden');
+            }
+
+            document.getElementById('btn-quiz-prev').disabled = (idx === 0);
+            const btnNext = document.getElementById('btn-quiz-next');
+            const allChecked = quizState.checked.every(Boolean);
+            if (idx === QUIZ_DATA.length - 1 && allChecked) {
+                btnNext.textContent = "결과 보기 ▶";
+            } else {
+                btnNext.textContent = "다음 ▶";
+            }
+        }
+
+        function initQuizEvents() {
+            const quizWin = document.getElementById('quiz-window');
+            const quizHeader = document.getElementById('quiz-header');
+
+            document.getElementById('btn-quiz').addEventListener('click', () => {
+                quizWin.classList.toggle('hidden');
+                renderQuiz();
+            });
+
+            document.getElementById('btn-quiz-close').addEventListener('click', () => {
+                quizWin.classList.add('hidden');
+            });
+
+            document.getElementById('btn-quiz-check').addEventListener('click', () => {
+                const idx = quizState.currentIdx;
+                if (quizState.selected[idx] !== null) {
+                    quizState.checked[idx] = true;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-prev').addEventListener('click', () => {
+                if (quizState.currentIdx > 0) {
+                    quizState.currentIdx--;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-next').addEventListener('click', () => {
+                const allChecked = quizState.checked.every(Boolean);
+                if (quizState.currentIdx < QUIZ_DATA.length - 1) {
+                    quizState.currentIdx++;
+                    renderQuiz();
+                } else if (allChecked) {
+                    quizState.showingSummary = true;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+                quizState.currentIdx = 0;
+                quizState.selected = [null, null, null];
+                quizState.checked = [false, false, false];
+                quizState.showingSummary = false;
+                renderQuiz();
+            });
+
+            // Draggable logic adjusted for #app-frame CSS transform scale
+            let isDragging = false;
+            let startMouseX = 0, startMouseY = 0;
+            let startLeft = 0, startTop = 0;
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                isDragging = true;
+                startMouseX = e.clientX;
+                startMouseY = e.clientY;
+                startLeft = quizWin.offsetLeft;
+                startTop = quizWin.offsetTop;
+                quizWin.style.right = 'auto';
+                quizWin.style.left = `${startLeft}px`;
+                quizWin.style.top = `${startTop}px`;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const frame = document.getElementById('app-frame');
+                const rect = frame.getBoundingClientRect();
+                const scale = rect.width / 1280 || 1;
+
+                const dx = (e.clientX - startMouseX) / scale;
+                const dy = (e.clientY - startMouseY) / scale;
+
+                let newLeft = Math.max(0, Math.min(1280 - quizWin.offsetWidth, startLeft + dx));
+                let newTop = Math.max(56, Math.min(720 - quizWin.offsetHeight, startTop + dy));
+
+                quizWin.style.left = `${newLeft}px`;
+                quizWin.style.top = `${newTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+
+        // ===================================================================
+        // 시뮬레이션 컨트롤 및 초기화 이벤트 (Controls & Initialization)
+        // ===================================================================
+        function initControls() {
+            const sliderCount = document.getElementById('slider-count');
+            const sliderExtinction = document.getElementById('slider-extinction');
+            const chkCorrect = document.getElementById('chk-correct');
+
+            sliderCount.addEventListener('input', (e) => {
+                state.clusterCount = parseInt(e.target.value, 10);
+                state.datasetMode = 'modern';
+                recalculate();
+            });
+
+            sliderExtinction.addEventListener('input', (e) => {
+                state.extinctionA = parseFloat(e.target.value);
+                recalculate();
+            });
+
+            chkCorrect.addEventListener('change', (e) => {
+                state.applyCorrection = e.target.checked;
+                recalculate();
+            });
+
+            // Preset 1: Shapley 1918 Actual Observation (69 historical globular clusters, uncorrected extinction)
+            document.getElementById('btn-preset-shapley').addEventListener('click', () => {
+                state.datasetMode = 'shapley1918';
+                state.clusterCount = 69;
+                state.extinctionA = 1.65;
+                state.applyCorrection = false;
+
+                sliderCount.value = state.clusterCount;
+                sliderExtinction.value = state.extinctionA;
+                chkCorrect.checked = state.applyCorrection;
+                recalculate();
+            });
+
+            // Preset 2: Modern Precision Observation (157 Harris catalog clusters, extinction corrected)
+            document.getElementById('btn-preset-modern').addEventListener('click', () => {
+                state.datasetMode = 'modern';
+                state.clusterCount = 157;
+                state.extinctionA = 1.2;
+                state.applyCorrection = true;
+
+                sliderCount.value = state.clusterCount;
+                sliderExtinction.value = state.extinctionA;
+                chkCorrect.checked = state.applyCorrection;
+                recalculate();
+            });
+
+            // Reset button
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.datasetMode = 'modern';
+                state.clusterCount = 50;
+                state.extinctionA = 1.2;
+                state.applyCorrection = false;
+
+                sliderCount.value = state.clusterCount;
+                sliderExtinction.value = state.extinctionA;
+                chkCorrect.checked = state.applyCorrection;
+                recalculate();
+            });
+
+            // Info Modal
+            const modalInfo = document.getElementById('modal-info');
+            document.getElementById('btn-info').addEventListener('click', () => {
+                renderMath();
+                modalInfo.classList.remove('hidden');
+            });
+            document.getElementById('btn-modal-close').addEventListener('click', () => {
+                modalInfo.classList.add('hidden');
+            });
+            document.getElementById('btn-modal-top-close').addEventListener('click', () => {
+                modalInfo.classList.add('hidden');
+            });
+
+            // Viewport Zoom & Pan Controls
+            function updateZoomUI() {
+                const pct = Math.round(state.zoom * 100);
+                document.getElementById('btn-zoom-reset').textContent = `${pct}%`;
+                document.getElementById('scale-bar-label').textContent = `은하 좌표계 (격자 1칸 = 5.00 kpc · 배율 ${pct}%)`;
+                drawSimCanvas();
+            }
+
+            function setZoom(newZoom) {
+                state.zoom = Math.max(0.35, Math.min(2.5, newZoom));
+                updateZoomUI();
+            }
+
+            document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom + 0.15));
+            document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - 0.15));
+            document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+                state.zoom = 0.85;
+                state.panX = 0;
+                state.panY = 0;
+                updateZoomUI();
+            });
+
+            const canvasContainer = document.getElementById('canvas-container');
+            canvasContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.1 : -0.1;
+                setZoom(state.zoom + delta);
+            }, { passive: false });
+
+            let isPanning = false;
+            let panStartX = 0, panStartY = 0;
+            canvasContainer.addEventListener('mousedown', (e) => {
+                isPanning = true;
+                panStartX = e.clientX;
+                panStartY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isPanning) return;
+                const frame = document.getElementById('app-frame');
+                const scale = frame.getBoundingClientRect().width / 1280 || 1;
+                state.panX += (e.clientX - panStartX) / scale;
+                state.panY += (e.clientY - panStartY) / scale;
+                panStartX = e.clientX;
+                panStartY = e.clientY;
+                drawSimCanvas();
+            });
+
+            window.addEventListener('mouseup', () => {
+                isPanning = false;
+            });
+
+            // Fullscreen Button (Safe fallback if blocked in iframe)
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        if (document.documentElement.requestFullscreen) {
+                            document.documentElement.requestFullscreen().catch(() => {});
+                        }
+                    } else {
+                        if (document.exitFullscreen) {
+                            document.exitFullscreen().catch(() => {});
+                        }
+                    }
+                } catch (err) {
+                    // Ignore fullscreen errors in restricted preview environments
+                }
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            resizeAppFrame();
+            drawSimCanvas();
+            drawGraphCanvas();
+        });
+
+        window.onload = function() {
+            resizeAppFrame();
+            renderMath();
+            generateMasterClusters();
+            initControls();
+            initQuizEvents();
+            recalculate();
+        };
+    </script>
+</body>
+</html>

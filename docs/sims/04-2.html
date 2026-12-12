@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우주 쓰레기 충돌 및 호만 전이 궤도 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #app-scaler {
+            width: 1440px;
+            height: 820px;
+            transform-origin: center center;
+            display: flex;
+            flex-direction: column;
+            background-color: #090d16;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #3b82f6;
+            border: 2px solid #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-scaler">
+    <!-- Top Header -->
+    <header class="h-14 bg-[#0d1322] border-b border-slate-800 px-5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-indigo-950 border border-indigo-700/60 flex items-center justify-center text-indigo-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </svg>
+            </div>
+            <h1 class="text-lg font-bold tracking-tight text-slate-100">우주 쓰레기 충돌 및 호만 전이 궤도 시뮬레이션</h1>
+            <span class="px-2.5 py-0.5 text-xs font-medium bg-slate-800/90 text-blue-300 border border-slate-700 rounded-md">행성우주과학</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm cursor-pointer">
+                탐구 문제
+            </button>
+            <button id="btn-help" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+                설명
+            </button>
+            <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">
+                초기화
+            </button>
+            <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm cursor-pointer">
+                전체화면
+            </button>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Layout -->
+    <div class="flex-1 flex overflow-hidden">
+        <!-- Left Sidebar: Controls -->
+        <aside class="w-[310px] bg-[#0b101d] border-r border-slate-800 p-4 flex flex-col justify-between shrink-0">
+            <div class="space-y-4">
+                <div class="flex items-center gap-2 text-sm font-bold text-slate-100 border-b border-slate-800 pb-2.5">
+                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                    <span>궤도 및 변인 조작판</span>
+                </div>
+
+                <!-- Control 1: Debris Altitude -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-alt" class="text-slate-300 font-medium">우주 쓰레기 고도</label>
+                        <span id="val-alt" class="text-blue-400 font-bold font-mono">35,000 km</span>
+                    </div>
+                    <input id="slider-alt" type="range" min="35000" max="50000" step="5000" value="35000">
+                    <div class="text-[11px] text-slate-500">지구 표면 기준 고도 (35,000 km ~ 50,000 km)</div>
+                </div>
+
+                <!-- Control 2: Debris Orbital Period -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-debris" class="text-slate-300 font-medium">우주 쓰레기 공전 주기</label>
+                        <span id="val-debris" class="text-blue-400 font-bold font-mono">24.0 h</span>
+                    </div>
+                    <input id="slider-debris" type="range" min="18" max="42" step="6" value="24">
+                    <div class="text-[11px] text-slate-500">공전 주기 (18h, 24h, 30h, 36h, 42h 단계 조절)</div>
+                </div>
+
+                <!-- Control 3: Target Semi-Major Axis -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-a" class="text-slate-300 font-medium">탐사 천체 긴반지름 (a)</label>
+                        <span id="val-a" class="text-emerald-400 font-bold font-mono">1.00 AU</span>
+                    </div>
+                    <input id="slider-a" type="range" min="1.0" max="5.0" step="0.25" value="1.0">
+                    <div class="text-[11px] text-slate-500">태양으로부터 대상 천체까지의 평균 거리</div>
+                </div>
+
+                <!-- Control 4: Target Eccentricity -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="slider-e" class="text-slate-300 font-medium">탐사 천체 이심률 (e)</label>
+                        <span id="val-e" class="text-amber-400 font-bold font-mono">0.6</span>
+                    </div>
+                    <input id="slider-e" type="range" min="0" max="0.9" step="0.3" value="0.6">
+                    <div class="text-[11px] text-slate-500">0.0, 0.3, 0.6, 0.9 단계별 선택</div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="pt-2 space-y-2.5">
+                    <button id="btn-launch" class="w-full py-3 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-rose-950/50 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        <span>탐사선 발사 (호만 전이)</span>
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-pause" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span id="pause-icon">⏸</span>
+                            <span id="pause-text">일시정지</span>
+                        </button>
+                        <button id="btn-speed" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-blue-300 text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer">
+                            <span>배속:</span>
+                            <span id="val-speed">1x</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Status Box -->
+            <div class="bg-[#0e1526] border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+                <div class="text-xs text-slate-400 font-medium">탐사선 비행 상태</div>
+                <div id="probe-status" class="text-xs font-bold text-slate-200 flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>
+                    <span>발사 대기 중</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center Canvas Area -->
+        <main class="flex-1 relative bg-[#060913] overflow-hidden">
+            <canvas id="sim-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Map Legend -->
+            <div class="absolute top-4 left-4 bg-[#0b1120]/90 backdrop-blur-sm border border-slate-800 rounded-lg p-3.5 text-xs space-y-2 shadow-xl">
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-yellow-400 inline-block"></span> <b>태양</b> (Sun)</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> <b>지구</b> (Earth, 1.00 AU)</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> <b>우주 쓰레기</b> (Space Debris)</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> <b>탐사 대상 천체</b> (Target Planet)</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> <b>탐사선</b> (Probe)</div>
+            </div>
+
+            <!-- Collision / Alert Toast -->
+            <div id="alert-banner" class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-red-950/95 border border-red-500 text-red-100 text-xs font-bold shadow-2xl flex items-center gap-2.5">
+                <span id="alert-icon" class="text-base">⚠️</span>
+                <span id="alert-text">경고: 우주 쓰레기와 탐사선이 충돌했습니다!</span>
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Calculations & Equations -->
+        <aside class="w-[340px] bg-[#0b101d] border-l border-slate-800 p-4 flex flex-col gap-3.5 overflow-y-auto custom-scroll shrink-0">
+            <div class="flex items-center gap-2 text-sm font-bold text-slate-100 border-b border-slate-800 pb-2.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>실시간 수치 산출 및 경계 조건</span>
+            </div>
+
+            <!-- Numerical Cards -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                    <div class="text-slate-400">대상천체 주기 (P)</div>
+                    <div id="out-target-p" class="text-sm font-bold text-emerald-400 mt-0.5">1.00 yr</div>
+                </div>
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                    <div class="text-slate-400">전이궤도 긴반지름</div>
+                    <div id="out-hohmann-a" class="text-sm font-bold text-blue-400 mt-0.5">1.00 AU</div>
+                </div>
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                    <div class="text-slate-400">전이 소요 시간</div>
+                    <div id="out-hohmann-time" class="text-sm font-bold text-indigo-400 mt-0.5">0.50 yr</div>
+                </div>
+                <div class="bg-slate-950 p-2.5 rounded border border-slate-800">
+                    <div class="text-slate-400">쓰레기 궤도 속도</div>
+                    <div id="out-debris-vel" class="text-sm font-bold text-rose-400 mt-0.5">3.00 km/s</div>
+                </div>
+            </div>
+
+            <!-- Collision Boundary Condition Analysis Card -->
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2">
+                <div class="text-xs font-semibold text-rose-400 flex justify-between items-center border-b border-slate-800 pb-1">
+                    <span>충돌 경계 조건 분석</span>
+                    <span id="badge-collision-risk" class="text-[10px] px-2 py-0.5 rounded font-mono bg-red-950 text-red-300 border border-red-800">동주기 직격</span>
+                </div>
+                <div class="text-[11px] text-slate-300 space-y-1">
+                    <div>• 정지궤도 통과 시간 ($t_{\text{GEO}}$): <b id="out-geo-time" class="text-slate-100">0.00 시간</b></div>
+                    <div>• 충돌 위험 위상 각도 ($\theta_c$): <b class="text-amber-400 font-mono">0° ± 12°</b></div>
+                    <div>• 충돌 안전 위상 각도 ($\theta_s$): <b id="out-safe-angle" class="text-emerald-400 font-mono">21° ~ 339° (위험각 제외)</b></div>
+                    <div>• 안전 비행 상태: <span id="text-boundary-status" class="text-rose-400">동일선상 유지로 지구 고도 통과 시 위험</span></div>
+                </div>
+            </div>
+
+            <!-- Equations Card -->
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2.5">
+                <div class="text-xs font-bold text-slate-200 border-b border-slate-800 pb-1.5">
+                    원리 수식 (KaTeX 렌더링)
+                </div>
+
+                <div class="space-y-1">
+                    <div class="text-[11px] text-slate-400">1. 케플러 제3법칙 (조화의 법칙)</div>
+                    <div id="eq-kepler" class="bg-[#090e1a] border border-slate-800/80 rounded py-2 px-2.5 text-center text-xs text-slate-100">
+                        $$P^2 = a^3 \implies P = 1.00^{3/2} = \mathbf{1.00\text{ yr}}$$
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="text-[11px] text-slate-400">2. 호만 전이 궤도 긴반지름</div>
+                    <div id="eq-hohmann" class="bg-[#090e1a] border border-slate-800/80 rounded py-2 px-2.5 text-center text-xs text-slate-100">
+                        $$a_{\text{trans}} = \frac{r_{\text{지구}} + r_{\text{목표}}}{2} = \mathbf{1.00\text{ AU}}$$
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="text-[11px] text-slate-400">3. 전이 소요 시간 (비행 시간)</div>
+                    <div id="eq-time" class="bg-[#090e1a] border border-slate-800/80 rounded py-2 px-2.5 text-center text-xs text-slate-100">
+                        $$T_{\text{flight}} = \frac{1}{2} a_{\text{trans}}^{3/2} = \mathbf{0.50\text{ yr}}$$
+                    </div>
+                </div>
+
+                <div class="space-y-1 pt-1 border-t border-slate-800/80">
+                    <div class="text-[11px] text-slate-400">단순화 가정</div>
+                    <div class="bg-[#090e1a] border border-slate-800/80 rounded py-1.5 px-2.5 text-[11px] text-slate-300 font-mono">
+                        v=root{2(pi)h}/T
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<!-- Floating Quiz Modal Window -->
+<div id="quiz-window" class="hidden fixed top-20 left-1/2 -translate-x-1/2 w-[430px] bg-[#0f172a]/95 backdrop-blur-md border border-indigo-500/60 rounded-xl shadow-2xl z-50 overflow-hidden">
+    <div id="quiz-header" class="bg-indigo-950/90 border-b border-indigo-800/70 px-4 py-2.5 flex items-center justify-between cursor-move">
+        <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-indigo-200">탐구 문제</span>
+            <span id="quiz-badge" class="text-[10px] px-2 py-0.5 rounded bg-indigo-800 text-indigo-100 font-semibold">문제 1 · 기본</span>
+        </div>
+        <button id="btn-close-quiz" class="text-slate-300 hover:text-white text-sm font-bold px-1.5 cursor-pointer">✕</button>
+    </div>
+
+    <div class="p-4 space-y-3 text-xs text-slate-200">
+        <div id="quiz-question" class="leading-relaxed font-medium text-slate-100 bg-slate-900/90 p-3 rounded-lg border border-slate-800"></div>
+
+        <div id="quiz-options" class="space-y-2"></div>
+
+        <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs leading-relaxed"></div>
+
+        <div id="quiz-summary" class="hidden p-3.5 rounded-lg bg-indigo-950/70 border border-indigo-700 text-center space-y-2">
+            <div id="quiz-score-text" class="text-sm font-bold text-indigo-200"></div>
+            <button id="btn-retry-quiz" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+                다시 풀기
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <button id="btn-prev-q" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-medium cursor-pointer">
+                이전
+            </button>
+            <button id="btn-check-q" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">
+                정답 확인
+            </button>
+            <button id="btn-next-q" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-medium cursor-pointer">
+                다음
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Help Modal -->
+<div id="help-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-xl max-w-2xl w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex justify-between items-center border-b border-slate-800 px-5 py-3.5 bg-[#0b1120] shrink-0">
+            <h2 class="text-base font-bold text-slate-100">시뮬레이션 설명</h2>
+            <button id="btn-close-help" class="text-slate-400 hover:text-white text-base font-bold px-1.5 cursor-pointer">✕</button>
+        </div>
+        <div id="help-content" class="p-5 overflow-y-auto custom-scroll text-sm text-slate-200 space-y-5 leading-relaxed">
+            <section class="space-y-1.5">
+                <h3 class="text-sm font-bold text-blue-400 border-b border-slate-800 pb-1">목적</h3>
+                <p class="text-slate-200">
+                    케플러 제 3법칙과 탐사선-지구 간의 호만 전이 궤도의 긴반지름, 우주 쓰레기의 공전 주기와 고도를 조정하여 탐사선이 우주 쓰레기와 만나지 않는 조건을 직접 찾아보고 그 경향성을 알아보기 위해 제작되었다.
+                </p>
+            </section>
+
+            <section class="space-y-2">
+                <h3 class="text-sm font-bold text-emerald-400 border-b border-slate-800 pb-1">원리와 수식</h3>
+                <div class="space-y-2.5 text-slate-200">
+                    <div>
+                        <div class="font-medium text-slate-300">1) 케플러 제 3법칙</div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-2 px-3 mt-1 text-center">
+                            $$T^{2}=\frac{4\pi^{2}}{G(M+m)}a^{3}$$
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-medium text-slate-300">2) 호만 전이 궤도의 긴반지름 구하기</div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-2 px-3 mt-1 text-center">
+                            $$a_{\text{trans}} = \frac{r_{\text{Earth}} + r_{\text{Goal}}}{2}$$
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-medium text-slate-300">3) 탐사선이 목표 천체에 도착하기까지 걸리는 시간 구하기</div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-2 px-3 mt-1 text-center">
+                            $$t = \frac{1}{2} \cdot a_{\text{trans}}^{3/2}$$
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-1.5">
+                <h3 class="text-sm font-bold text-amber-400 border-b border-slate-800 pb-1">사용 방법</h3>
+                <p class="text-slate-200">
+                    사용자가 이심률(e) 슬라이더를 움직이면, 탐사선의 궤도가 원에서 타원으로 바뀐다. 또한 사용자가 우주 쓰레기의 고도 슬라이더를 움직이면 지표면으로부터 우주 쓰레기가 위치한 고도가 변화하게 된다. 그리고 우주 쓰레기의 공전 주기 슬라이더를 움직이면 쓰레기가 지구를 한 바퀴 도는 데 걸리는 시간이 변화한다. 마지막으로 사용자가 지구로부터 목표 천체까지 거리의 절반(장반경) 슬라이더를 움직이면 탐사선의 궤도가 바뀌게 된다.
+                </p>
+            </section>
+
+            <section class="space-y-1.5">
+                <h3 class="text-sm font-bold text-rose-400 border-b border-slate-800 pb-1">한계점</h3>
+                <p class="text-slate-200">
+                    현재 최종적으로 계산한 값 중에서 우주 쓰레기의 속도 $v$ 같은 경우에는 $v = \sqrt{\frac{2\pi(R_E + h)}{T}}$로 계산하도록 단순화하였는데 실제로 지구에서는 공기 밀도의 불균질에 의해 일정하지 못한 주기, 지구 자체가 구가 아니라서 생기는 위도에 따른 중력 차이 등으로 인해 속도 값에서 오차가 발생할 수 있다. 그리고 설명의 편이성을 위해서 우주 쓰레기의 고도를 시각적으로는 굉장히 크게 디자인했는데, 실제 1AU = 149,597,870km에 비해 실제 상황을 잘 반영하지는 못했다는 점에서도 한계가 보이며, 이를 수정하는 것이 다음 연구 과제라고 생각한다.
+                </p>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Responsive Scaling
+    const appScaler = document.getElementById('app-scaler');
+    function resizeApp() {
+        const scaleX = window.innerWidth / 1440;
+        const scaleY = window.innerHeight / 820;
+        const scale = Math.min(scaleX, scaleY);
+        appScaler.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', resizeApp);
+    resizeApp();
+
+    // Canvas Setup
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+    }
+    resizeCanvas();
+
+    // Simulation State
+    const state = {
+        debrisAlt: 35000,
+        debrisPeriod: 24,
+        targetA: 1.0,
+        targetE: 0.6,
+        earthAngle: 0,
+        debrisAngle: Math.PI, // starts opposite so user can time or observe
+        targetAngle: 0,
+        probeLaunched: false,
+        probeProgress: 0,
+        probeLaunchAngle: 0,
+        probeArrived: false,
+        probeCollided: false,
+        probeEscaped: false,
+        paused: false,
+        speedMultiplier: 1
+    };
+
+    const speeds = [1, 2, 5];
+    let speedIdx = 0;
+
+    // UI References
+    const sliderAlt = document.getElementById('slider-alt');
+    const sliderDebris = document.getElementById('slider-debris');
+    const sliderA = document.getElementById('slider-a');
+    const sliderE = document.getElementById('slider-e');
+
+    const valAlt = document.getElementById('val-alt');
+    const valDebris = document.getElementById('val-debris');
+    const valA = document.getElementById('val-a');
+    const valE = document.getElementById('val-e');
+
+    const outTargetP = document.getElementById('out-target-p');
+    const outHohmannA = document.getElementById('out-hohmann-a');
+    const outHohmannTime = document.getElementById('out-hohmann-time');
+    const outDebrisVel = document.getElementById('out-debris-vel');
+    const outGeoTime = document.getElementById('out-geo-time');
+    const outSafeAngle = document.getElementById('out-safe-angle');
+    const badgeCollisionRisk = document.getElementById('badge-collision-risk');
+    const textBoundaryStatus = document.getElementById('text-boundary-status');
+
+    const eqKepler = document.getElementById('eq-kepler');
+    const eqHohmann = document.getElementById('eq-hohmann');
+    const eqTime = document.getElementById('eq-time');
+
+    const probeStatus = document.getElementById('probe-status');
+    const alertBanner = document.getElementById('alert-banner');
+    const alertIcon = document.getElementById('alert-icon');
+    const alertText = document.getElementById('alert-text');
+
+    function updateParameters() {
+        state.debrisAlt = parseFloat(sliderAlt.value);
+        state.debrisPeriod = parseFloat(sliderDebris.value);
+        state.targetA = parseFloat(sliderA.value);
+        state.targetE = parseFloat(sliderE.value);
+
+        valAlt.innerText = `${state.debrisAlt.toLocaleString()} km`;
+        valDebris.innerText = `${state.debrisPeriod.toFixed(1)} h`;
+        valA.innerText = `${state.targetA.toFixed(2)} AU`;
+        valE.innerText = `${state.targetE.toFixed(1)}`;
+
+        const targetP = Math.pow(state.targetA, 1.5);
+        const hohmannA = (1.0 + state.targetA) / 2;
+        const hohmannTime = Math.pow(hohmannA, 1.5) / 2;
+
+        outTargetP.innerText = `${targetP.toFixed(2)} yr`;
+        outHohmannA.innerText = `${hohmannA.toFixed(2)} AU`;
+        outHohmannTime.innerText = `${hohmannTime.toFixed(2)} yr`;
+
+        const orbitalRadiusKm = 6371 + state.debrisAlt;
+        const periodSec = state.debrisPeriod * 3600;
+        const vDebris = Math.sqrt((2 * Math.PI * orbitalRadiusKm) / periodSec);
+        outDebrisVel.innerText = `${vDebris.toFixed(2)} km/s`;
+
+        const geoCrossingHours = (hohmannTime * 365.25 * 24) * 0.0005 * (state.debrisAlt / 35000);
+        outGeoTime.innerText = `${geoCrossingHours.toFixed(2)} 시간`;
+
+        // Safe phase angle
+        const debrisVisualRadius = 24 + ((state.debrisAlt - 35000) / 15000) * 14;
+        const halfDangerDeg = Math.round(Math.asin(Math.min(1, 9 / debrisVisualRadius)) * (180 / Math.PI));
+        const safeStart = halfDangerDeg;
+        const safeEnd = 360 - halfDangerDeg;
+        outSafeAngle.innerText = `${safeStart}° ~ ${safeEnd}° (위험각 제외)`;
+
+        if (state.debrisPeriod === 24) {
+            badgeCollisionRisk.innerText = '동주기 직격';
+            badgeCollisionRisk.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-red-950 text-red-300 border border-red-800';
+            textBoundaryStatus.innerText = '동일선상 유지로 지구 고도 통과 시 위험';
+            textBoundaryStatus.className = 'text-rose-400';
+        } else {
+            badgeCollisionRisk.innerText = '위상 변동';
+            badgeCollisionRisk.className = 'text-[10px] px-2 py-0.5 rounded font-mono bg-amber-950 text-amber-300 border border-amber-800';
+            textBoundaryStatus.innerText = '주기 차이에 따른 위상 변화로 회피 창 형성';
+            textBoundaryStatus.className = 'text-emerald-400';
+        }
+
+        if (window.katex) {
+            katex.render(`P^2 = a^3 \\implies P = ${state.targetA.toFixed(2)}^{3/2} = \\mathbf{${targetP.toFixed(2)}\\text{ yr}}`, eqKepler, { displayMode: true });
+            katex.render(`a_{\\text{trans}} = \\frac{r_{\\text{지구}} + r_{\\text{목표}}}{2} = \\mathbf{${hohmannA.toFixed(2)}\\text{ AU}}`, eqHohmann, { displayMode: true });
+            katex.render(`T_{\\text{flight}} = \\frac{1}{2} a_{\\text{trans}}^{3/2} = \\mathbf{${hohmannTime.toFixed(2)}\\text{ yr}}`, eqTime, { displayMode: true });
+        }
+    }
+
+    sliderAlt.addEventListener('input', updateParameters);
+    sliderDebris.addEventListener('input', updateParameters);
+    sliderA.addEventListener('input', updateParameters);
+    sliderE.addEventListener('input', updateParameters);
+
+    // Launch Probe from Earth's current angle
+    document.getElementById('btn-launch').addEventListener('click', () => {
+        state.probeLaunched = true;
+        state.probeProgress = 0;
+        state.probeLaunchAngle = state.earthAngle;
+        state.probeArrived = false;
+        state.probeCollided = false;
+        state.probeEscaped = false;
+        alertBanner.classList.add('hidden');
+        probeStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-orange-400 animate-ping inline-block"></span><span class="text-orange-300">호만 전이 비행 중...</span>`;
+    });
+
+    // Pause / Resume
+    document.getElementById('btn-pause').addEventListener('click', () => {
+        state.paused = !state.paused;
+        document.getElementById('pause-icon').innerText = state.paused ? '▶' : '⏸';
+        document.getElementById('pause-text').innerText = state.paused ? '계속하기' : '일시정지';
+    });
+
+    // Speed Multiplier
+    document.getElementById('btn-speed').addEventListener('click', () => {
+        speedIdx = (speedIdx + 1) % speeds.length;
+        state.speedMultiplier = speeds[speedIdx];
+        document.getElementById('val-speed').innerText = `${state.speedMultiplier}x`;
+    });
+
+    // Reset
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        sliderAlt.value = 35000;
+        sliderDebris.value = 24;
+        sliderA.value = 1.0;
+        sliderE.value = 0.6;
+        state.earthAngle = 0;
+        state.debrisAngle = Math.PI;
+        state.targetAngle = 0;
+        state.probeLaunched = false;
+        state.probeProgress = 0;
+        state.probeArrived = false;
+        state.probeCollided = false;
+        state.probeEscaped = false;
+        state.paused = false;
+        speedIdx = 0;
+        state.speedMultiplier = 1;
+        document.getElementById('val-speed').innerText = '1x';
+        document.getElementById('pause-icon').innerText = '⏸';
+        document.getElementById('pause-text').innerText = '일시정지';
+        alertBanner.classList.add('hidden');
+        probeStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span><span>발사 대기 중</span>`;
+        updateParameters();
+    });
+
+    // Fullscreen
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    });
+
+    // Help Modal
+    document.getElementById('btn-help').addEventListener('click', () => {
+        const helpModal = document.getElementById('help-modal');
+        helpModal.classList.remove('hidden');
+        if (window.renderMathInElement) {
+            renderMathInElement(helpModal, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '$', right: '$', display: false }
+                ]
+            });
+        }
+    });
+    document.getElementById('btn-close-help').addEventListener('click', () => {
+        document.getElementById('help-modal').classList.add('hidden');
+    });
+
+    // Draw Spaceship Helper
+    function drawSpaceship(ctx, x, y, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        // Thruster flame
+        ctx.beginPath();
+        ctx.moveTo(-7, -2.5);
+        ctx.lineTo(-13 - Math.random() * 4, 0);
+        ctx.lineTo(-7, 2.5);
+        ctx.closePath();
+        ctx.fillStyle = '#fb923c';
+        ctx.fill();
+
+        // Wings
+        ctx.beginPath();
+        ctx.moveTo(-2, -3);
+        ctx.lineTo(-7, -8);
+        ctx.lineTo(-7, 8);
+        ctx.lineTo(-2, 3);
+        ctx.closePath();
+        ctx.fillStyle = '#ea580c';
+        ctx.fill();
+
+        // Main fuselage
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -4);
+        ctx.lineTo(-6, 4);
+        ctx.closePath();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+
+        // Cockpit window
+        ctx.beginPath();
+        ctx.arc(2, 0, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // Main Render Loop
+    let lastTime = performance.now();
+    function renderSimulation(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+
+        // Clear & Grid
+        ctx.fillStyle = '#060913';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        const gridSize = 40;
+        for (let gx = cx % gridSize; gx < w; gx += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, h);
+            ctx.stroke();
+        }
+        for (let gy = cy % gridSize; gy < h; gy += gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(w, gy);
+            ctx.stroke();
+        }
+
+        // Scale AU to pixels
+        const maxOrbitPx = Math.min(w, h) * 0.42;
+        const auScale = maxOrbitPx / 5.0; // 5.0 AU fits nicely
+        const earthOrbitPx = 1.0 * auScale;
+
+        // Update Angles
+        if (!state.paused) {
+            const simDt = dt * state.speedMultiplier;
+            const earthOmega = 0.6; // rad/s visual
+            state.earthAngle = (state.earthAngle + earthOmega * simDt) % (Math.PI * 2);
+
+            const targetP = Math.pow(state.targetA, 1.5);
+            state.targetAngle = (state.targetAngle + (earthOmega / targetP) * simDt) % (Math.PI * 2);
+
+            const debrisOmega = 4.2 * (24.0 / state.debrisPeriod);
+            state.debrisAngle = (state.debrisAngle + debrisOmega * simDt) % (Math.PI * 2);
+
+            if (state.probeLaunched && !state.probeArrived && !state.probeEscaped) {
+                const hohmannA = (1.0 + state.targetA) / 2;
+                const hohmannTime = Math.pow(hohmannA, 1.5) / 2;
+                const progressSpeed = 0.28 / Math.max(0.5, hohmannTime);
+                state.probeProgress += progressSpeed * simDt;
+            }
+        }
+
+        // Draw Sun
+        const sunGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 22);
+        sunGrad.addColorStop(0, '#fef08a');
+        sunGrad.addColorStop(0.5, '#facc15');
+        sunGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw Earth Orbit
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, earthOrbitPx, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Draw Target Planet Orbit (Elliptical with focus at Sun)
+        const aPx = state.targetA * auScale;
+        const e = state.targetE;
+        const bPx = aPx * Math.sqrt(1 - e * e);
+        const cPx = aPx * e;
+
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx - cPx, cy, aPx, bPx, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Earth Position
+        const ex = cx + Math.cos(state.earthAngle) * earthOrbitPx;
+        const ey = cy + Math.sin(state.earthAngle) * earthOrbitPx;
+
+        // Target Planet Position (polar equation relative to Sun focus)
+        const rTargetPx = (aPx * (1 - e * e)) / (1 + e * Math.cos(state.targetAngle));
+        const tx = cx + Math.cos(state.targetAngle) * rTargetPx;
+        const ty = cy + Math.sin(state.targetAngle) * rTargetPx;
+
+        // Debris Orbit around Earth
+        const debrisRadiusPx = 24 + ((state.debrisAlt - 35000) / 15000) * 14;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(ex, ey, debrisRadiusPx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Debris Position
+        const dx = ex + Math.cos(state.debrisAngle) * debrisRadiusPx;
+        const dy = ey + Math.sin(state.debrisAngle) * debrisRadiusPx;
+
+        // Draw Earth
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw Target Planet
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw Space Debris
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(dx, dy, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw Probe & Hohmann Transfer Path
+        if (state.probeLaunched) {
+            const startAngle = state.probeLaunchAngle;
+            const endAngle = startAngle + Math.PI;
+            const r1 = earthOrbitPx;
+            const r2 = (aPx * (1 - e * e)) / (1 + e * Math.cos(endAngle));
+
+            // Draw dashed transfer trajectory
+            ctx.strokeStyle = 'rgba(249, 115, 22, 0.45)';
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            for (let s = 0; s <= 60; s++) {
+                const frac = s / 60;
+                const ang = startAngle + frac * Math.PI;
+                const aTrans = (r1 + r2) / 2;
+                const eTrans = Math.abs(r2 - r1) / (r1 + r2);
+                const rCur = r2 >= r1
+                    ? (aTrans * (1 - eTrans * eTrans)) / (1 + eTrans * Math.cos(ang - startAngle))
+                    : (aTrans * (1 - eTrans * eTrans)) / (1 - eTrans * Math.cos(ang - startAngle));
+                const px = cx + Math.cos(ang) * rCur;
+                const py = cy + Math.sin(ang) * rCur;
+                if (s === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Current Probe Position
+            const p = state.probeProgress;
+            const curAng = startAngle + p * Math.PI;
+            const aTrans = (r1 + r2) / 2;
+            const eTrans = Math.abs(r2 - r1) / (r1 + r2);
+            let rProbe;
+            if (p <= 1.0) {
+                rProbe = r2 >= r1
+                    ? (aTrans * (1 - eTrans * eTrans)) / (1 + eTrans * Math.cos(curAng - startAngle))
+                    : (aTrans * (1 - eTrans * eTrans)) / (1 - eTrans * Math.cos(curAng - startAngle));
+            } else {
+                // Continue outward beyond target orbit if target planet wasn't met
+                rProbe = r2 + (p - 1.0) * Math.max(aTrans, auScale * 1.2);
+            }
+
+            let px = cx + Math.cos(curAng) * rProbe;
+            let py = cy + Math.sin(curAng) * rProbe;
+            let heading = curAng + Math.PI / 2;
+
+            // If arrived, stay with target planet
+            if (state.probeArrived) {
+                px = tx + 11;
+                py = ty - 9;
+                heading = -Math.PI / 4;
+            } else if (!state.probeEscaped) {
+                // Check collision with space debris while in transit
+                const distToDebris = Math.hypot(px - dx, py - dy);
+                if (distToDebris < 9 && !state.probeCollided) {
+                    state.probeCollided = true;
+                    alertBanner.className = 'absolute bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-red-950/95 border border-red-500 text-red-100 text-xs font-bold shadow-2xl flex items-center gap-2.5';
+                    alertIcon.innerText = '⚠️';
+                    alertText.innerText = '경고: 탐사선이 우주 쓰레기와 충돌했습니다!';
+                    alertBanner.classList.remove('hidden');
+                    probeStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span><span class="text-red-400">우주 쓰레기와 충돌 발생!</span>`;
+                }
+
+                // Check if probe actually meets the target planet
+                const distToTarget = Math.hypot(px - tx, py - ty);
+                if (distToTarget < 14 && !state.probeCollided) {
+                    state.probeArrived = true;
+                    probeStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span><span class="text-emerald-400">탐사 천체 도달 완료</span>`;
+                    alertBanner.className = 'absolute bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-emerald-950/95 border border-emerald-500 text-emerald-100 text-xs font-bold shadow-2xl flex items-center gap-2.5';
+                    alertIcon.innerText = '🎉';
+                    alertText.innerText = '축하합니다! 성공!';
+                    alertBanner.classList.remove('hidden');
+                } else if (px < 0 || px > w || py < 0 || py > h) {
+                    // Escaped outside the screen boundary
+                    state.probeEscaped = true;
+                    probeStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span><span class="text-amber-400">궤도 이탈</span>`;
+                    alertBanner.className = 'absolute bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-amber-950/95 border border-amber-500 text-amber-100 text-xs font-bold shadow-2xl flex items-center gap-2.5';
+                    alertIcon.innerText = '🛸';
+                    alertText.innerText = '궤도 이탈.. 보이저 3호가 된 것인가?';
+                    alertBanner.classList.remove('hidden');
+                }
+            }
+
+            if (!state.probeEscaped) {
+                drawSpaceship(ctx, px, py, heading);
+            }
+        }
+    }
+
+    function animate(now) {
+        renderSimulation(now);
+        requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+        resizeApp();
+        resizeCanvas();
+    });
+
+    updateParameters();
+    requestAnimationFrame(animate);
+
+    // Floating Quiz Window Logic
+    (function initQuizWindow() {
+        const quizData = [
+            {
+                badge: '문제 1 · 기본',
+                type: 'single',
+                question: '탐사선 궤도의 이심률을 0.6이라고 할 때, 탐사 천체 짧은 반지름(b)은 탐사 천체 긴반지름 a의 0.6배이다.',
+                options: ['O', 'X'],
+                answer: 'X',
+                explanation: '$b = a\\sqrt{1 - e^2}$를 이용하면 $b = 0.8a$임을 알 수 있다. 따라서 $b$는 $a$의 0.8배이다. 따라서 정답은 X이다.'
+            },
+            {
+                badge: '문제 2 · 변화',
+                type: 'single',
+                question: '우주 쓰레기의 공전 주기를 24시간이라고 할 때, a의 값은?',
+                options: ['1) 0.5AU', '2) 0.75AU', '3) 1AU', '4) 2AU'],
+                answer: '3) 1AU',
+                explanation: '$p^2 = a^3$, 따라서 $a^3 = 1$ (24시간=1일), $a = 1\\text{AU}$. 따라서 정답은 3)'
+            },
+            {
+                badge: '문제 3 · 적용',
+                type: 'dual',
+                question: '탐사선이 우주 쓰레기와 충돌할 확률을 낮추려면 우주 쓰레기 고도, 우주 쓰레기 공전 주기를 각각 어떻게 해야 할까? 알맞은 것을 고르시오.',
+                dualGroups: [
+                    { label: '우주 쓰레기 고도', choices: ['낮춘다', '높인다'], answer: '낮춘다' },
+                    { label: '우주 쓰레기 공전 주기', choices: ['줄인다', '늘인다'], answer: '늘인다' }
+                ],
+                explanation: '우주 쓰레기 고도는 "낮춘다", 우주 쓰레기 공전 주기는 "늘인다"가 정답이다. 궤도 속도 $v = \\frac{\\sqrt{2\\pi h}}{T}$ ($T$는 공전 주기, $h$는 고도 (지구의 반지름은 무시))이므로 $v$가 감소하면 충돌 확률이 감소한다. (같은 장소를 되돌아오는 시간이 더 길어지므로 확률 감소)'
+            }
+        ];
+
+        let currentIdx = 0;
+        const userSelections = [null, null, { g0: null, g1: null }];
+        const graded = [false, false, false];
+        const results = [false, false, false];
+
+        const quizWindow = document.getElementById('quiz-window');
+        const quizBadge = document.getElementById('quiz-badge');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizOptions = document.getElementById('quiz-options');
+        const quizFeedback = document.getElementById('quiz-feedback');
+        const quizSummary = document.getElementById('quiz-summary');
+        const quizScoreText = document.getElementById('quiz-score-text');
+        const btnPrev = document.getElementById('btn-prev-q');
+        const btnNext = document.getElementById('btn-next-q');
+        const btnCheck = document.getElementById('btn-check-q');
+
+        function renderMath(el) {
+            if (window.renderMathInElement) {
+                renderMathInElement(el, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        }
+
+        function renderQuiz() {
+            const item = quizData[currentIdx];
+            quizBadge.innerText = item.badge;
+            quizQuestion.innerHTML = item.question;
+            quizOptions.innerHTML = '';
+
+            if (item.type === 'single') {
+                item.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    const selected = userSelections[currentIdx] === opt;
+                    btn.className = `w-full text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+                        selected
+                            ? 'bg-indigo-600/30 border-indigo-400 text-white'
+                            : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                    }`;
+                    btn.innerText = opt;
+                    btn.onclick = () => {
+                        if (graded[currentIdx]) return;
+                        userSelections[currentIdx] = opt;
+                        renderQuiz();
+                    };
+                    quizOptions.appendChild(btn);
+                });
+            } else {
+                item.dualGroups.forEach((grp, gIdx) => {
+                    const row = document.createElement('div');
+                    row.className = 'bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1.5';
+                    const title = document.createElement('div');
+                    title.className = 'text-[11px] font-semibold text-slate-300';
+                    title.innerText = grp.label;
+                    row.appendChild(title);
+
+                    const btnRow = document.createElement('div');
+                    btnRow.className = 'grid grid-cols-2 gap-2';
+                    grp.choices.forEach(ch => {
+                        const key = gIdx === 0 ? 'g0' : 'g1';
+                        const selected = userSelections[currentIdx][key] === ch;
+                        const b = document.createElement('button');
+                        b.className = `py-1.5 rounded-md border text-xs font-medium transition cursor-pointer ${
+                            selected
+                                ? 'bg-indigo-600/40 border-indigo-400 text-white'
+                                : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300'
+                        }`;
+                        b.innerText = ch;
+                        b.onclick = () => {
+                            if (graded[currentIdx]) return;
+                            userSelections[currentIdx][key] = ch;
+                            renderQuiz();
+                        };
+                        btnRow.appendChild(b);
+                    });
+                    row.appendChild(btnRow);
+                    quizOptions.appendChild(row);
+                });
+            }
+
+            if (graded[currentIdx]) {
+                quizFeedback.classList.remove('hidden');
+                const isCorrect = results[currentIdx];
+                quizFeedback.className = `p-3 rounded-lg border text-xs leading-relaxed ${
+                    isCorrect
+                        ? 'bg-emerald-950/70 border-emerald-600 text-emerald-100'
+                        : 'bg-rose-950/70 border-rose-600 text-rose-100'
+                }`;
+                quizFeedback.innerHTML = `<div class="font-bold mb-1">${isCorrect ? '✅ 정답입니다!' : '❌ 오답입니다.'}</div><div>${item.explanation}</div>`;
+            } else {
+                quizFeedback.classList.add('hidden');
+            }
+
+            if (graded.every(Boolean)) {
+                const score = results.filter(Boolean).length;
+                quizSummary.classList.remove('hidden');
+                quizScoreText.innerText = `총 3문제 중 ${score}문제를 맞혔습니다!`;
+            } else {
+                quizSummary.classList.add('hidden');
+            }
+
+            btnPrev.disabled = currentIdx === 0;
+            btnNext.disabled = currentIdx === quizData.length - 1;
+
+            renderMath(quizWindow);
+        }
+
+        btnCheck.addEventListener('click', () => {
+            const item = quizData[currentIdx];
+            if (item.type === 'single') {
+                if (!userSelections[currentIdx]) return;
+                graded[currentIdx] = true;
+                results[currentIdx] = userSelections[currentIdx] === item.answer;
+            } else {
+                const sel = userSelections[currentIdx];
+                if (!sel.g0 || !sel.g1) return;
+                graded[currentIdx] = true;
+                results[currentIdx] = (sel.g0 === item.dualGroups[0].answer && sel.g1 === item.dualGroups[1].answer);
+            }
+            renderQuiz();
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (currentIdx > 0) {
+                currentIdx--;
+                renderQuiz();
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            if (currentIdx < quizData.length - 1) {
+                currentIdx++;
+                renderQuiz();
+            }
+        });
+
+        document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+            currentIdx = 0;
+            userSelections[0] = null;
+            userSelections[1] = null;
+            userSelections[2] = { g0: null, g1: null };
+            graded.fill(false);
+            results.fill(false);
+            renderQuiz();
+        });
+
+        document.getElementById('btn-quiz').addEventListener('click', () => {
+            quizWindow.classList.toggle('hidden');
+            renderQuiz();
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            quizWindow.classList.add('hidden');
+        });
+
+        // Draggable Quiz Window
+        const quizHeader = document.getElementById('quiz-header');
+        let isDragging = false;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        quizHeader.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            const rect = quizWindow.getBoundingClientRect();
+            quizWindow.style.transform = 'none';
+            quizWindow.style.left = `${rect.left}px`;
+            quizWindow.style.top = `${rect.top}px`;
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            quizWindow.style.left = `${e.clientX - dragOffsetX}px`;
+            quizWindow.style.top = `${e.clientY - dragOffsetY}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+    })();
+</script>
+</body>
+</html>

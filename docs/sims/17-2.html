@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>분광시차 및 별의 거리 측정 시뮬레이션</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- KaTeX CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <style>
+    /* 웹폰트 적용 */
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #040814;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 1280x720 픽셀 기준 고정 프레임 */
+    #app-container {
+      width: 1280px;
+      height: 720px;
+      background: #020510;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.95);
+      position: relative;
+      transform-origin: center center;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    /* 전체 우주 배경 캔버스 */
+    #cosmos-bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 글래스 패널 스타일 (뒤쪽 심우주 성운과 은하수가 아름답게 비치도록 반투명 유리 처리) */
+    .glass-panel {
+      background: rgba(7, 13, 30, 0.48);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    }
+
+    /* 커스텀 슬라이더 스타일링 */
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      border-radius: 999px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #7dd3fc;
+    }
+
+    /* 분광형 무지개 트랙 */
+    #spectral-slider {
+      background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 18%, #f8fafc 36%, #fef08a 54%, #fde047 68%, #fb923c 84%, #ef4444 100%);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* HR도 전용 캔버스 배경 */
+    .hr-diagram-bg {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22) 0%, rgba(248, 250, 252, 0.12) 45%, rgba(253, 224, 71, 0.12) 70%, rgba(239, 68, 68, 0.22) 100%);
+    }
+
+    /* 별 반짝임 애니메이션 */
+    @keyframes starPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .star-pulse {
+      animation: starPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes coronaRotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .corona-spin {
+      animation: coronaRotate 28s linear infinite;
+    }
+
+    /* 실제 별의 주연감광(Limb Darkening) 및 입체 광구 질감 */
+    .realistic-star-core {
+      box-shadow:
+        inset -6px -6px 14px rgba(0, 0, 0, 0.55),
+        inset 4px 4px 10px rgba(255, 255, 255, 0.95),
+        0 0 24px rgba(255, 255, 255, 0.95);
+    }
+
+    /* 별 십자 회절 스파이크 (천체 망원경 스파이더 회절광 효과) */
+    .diffraction-spike-h {
+      position: absolute;
+      width: 320%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.35) 25%, rgba(255,255,255,0.95) 50%, rgba(255,255,255,0.35) 75%, transparent 100%);
+      pointer-events: none;
+    }
+    .diffraction-spike-v {
+      position: absolute;
+      height: 320%;
+      width: 2px;
+      background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.35) 25%, rgba(255,255,255,0.95) 50%, rgba(255,255,255,0.35) 75%, transparent 100%);
+      pointer-events: none;
+    }
+    .diffraction-spike-v {
+      position: absolute;
+      height: 240%;
+      width: 1.5px;
+      background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.25) 25%, rgba(255,255,255,0.9) 50%, rgba(255,255,255,0.25) 75%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* 모달 팝업 */
+    .modal-backdrop {
+      background-color: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 전체 메인 프레임 (1280x720 비율 고정) -->
+  <div id="app-container" class="rounded-xl select-none">
+    <!-- 전체 실시간 심우주·은하수·성운 배경 캔버스 -->
+    <canvas id="cosmos-bg-canvas"></canvas>
+    
+    <!-- 1. 위쪽 제목 줄 (Header) -->
+    <header class="h-16 border-b border-sky-500/25 bg-slate-950/55 backdrop-blur-md px-6 flex items-center justify-between z-10">
+      <div class="flex items-center gap-3">
+        <div class="p-2 bg-gradient-to-br from-blue-500/25 to-indigo-500/25 text-sky-400 rounded-xl border border-sky-400/30 shadow-inner">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-white via-sky-100 to-blue-200 tracking-wide">분광시차를 이용한 별의 거리 측정</h1>
+          <p class="text-xs text-slate-400">행성우주과학 &gt; 천문학 &gt; 별의 특성과 거리</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="btn-preset" class="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-medium transition">
+          검증용 값 (1 pc)
+        </button>
+        <button id="btn-quiz" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 rounded-lg text-xs font-semibold transition shadow-md shadow-indigo-900/50">
+          탐구 문제
+        </button>
+        <button id="btn-info" class="px-3 py-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition">
+          설명
+        </button>
+        <button id="btn-reset" class="px-3 py-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition">
+          초기화
+        </button>
+        <button id="btn-fullscreen" class="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white rounded-lg text-xs font-semibold transition shadow-lg shadow-blue-500/25">
+          전체화면
+        </button>
+      </div>
+    </header>
+
+    <!-- 중앙 콘텐츠 영역 (Main Body) -->
+    <div class="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden relative z-10">
+      
+      <!-- 2. 왼쪽 조작판 (Controls Side Panel) -->
+      <section class="col-span-3 glass-panel rounded-xl p-4 flex flex-col justify-between overflow-y-auto">
+        <div class="space-y-4">
+          <!-- 실제 유명한 별 프리셋 선택 영역 -->
+          <div class="border-b border-slate-800/90 pb-3">
+            <h2 class="text-xs font-bold text-amber-300 flex items-center gap-1.5 mb-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+              <span>실제 유명한 별 탐험 (프리셋)</span>
+            </h2>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button class="star-preset-btn px-2 py-1.5 bg-slate-900/90 hover:bg-amber-500/20 hover:border-amber-500/60 border border-slate-800 rounded-lg text-[11px] text-slate-200 text-left transition truncate" data-star="betelgeuse">
+                🔴 베텔게우스
+              </button>
+              <button class="star-preset-btn px-2 py-1.5 bg-slate-900/90 hover:bg-sky-500/20 hover:border-sky-500/60 border border-slate-800 rounded-lg text-[11px] text-slate-200 text-left transition truncate" data-star="sirius">
+                💎 시리우스 A
+              </button>
+              <button class="star-preset-btn px-2 py-1.5 bg-slate-900/90 hover:bg-yellow-500/20 hover:border-yellow-500/60 border border-slate-800 rounded-lg text-[11px] text-slate-200 text-left transition truncate" data-star="sun">
+                ☀️ 태양 (기준)
+              </button>
+              <button class="star-preset-btn px-2 py-1.5 bg-slate-900/90 hover:bg-cyan-500/20 hover:border-cyan-500/60 border border-slate-800 rounded-lg text-[11px] text-slate-200 text-left transition truncate" data-star="vega">
+                💠 베가
+              </button>
+              <button class="star-preset-btn px-2 py-1.5 bg-slate-900/90 hover:bg-orange-500/20 hover:border-orange-500/60 border border-slate-800 rounded-lg text-[11px] text-slate-200 text-left transition truncate col-span-2" data-star="aldebaran">
+                🟠 알데바란 (적색거성)
+              </button>
+            </div>
+          </div>
+
+          <div class="border-b border-slate-800/90 pb-2 flex items-center justify-between">
+            <h2 class="text-xs font-bold text-sky-400">관측 데이터 수동 조작</h2>
+            <span class="text-[10px] text-slate-500 font-mono">CONTROL</span>
+          </div>
+
+          <!-- 1) 스펙트럼형 (분광형) 선택 슬라이더 -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <label class="font-medium text-slate-300">스펙트럼형 (분광형)</label>
+              <span id="spectral-val" class="font-bold text-cyan-300 bg-cyan-950/70 px-2 py-0.5 rounded border border-cyan-500/30">A0 V</span>
+            </div>
+            <input type="range" id="spectral-slider" min="0" max="60" value="10" step="1" class="w-full h-2 rounded-lg cursor-pointer">
+            <div class="flex justify-between text-[10px] text-slate-400 font-mono font-semibold px-0.5">
+              <span class="text-blue-400">O</span><span class="text-sky-300">B</span><span class="text-white">A</span><span class="text-yellow-100">F</span><span class="text-yellow-300">G</span><span class="text-orange-400">K</span><span class="text-red-400">M</span>
+            </div>
+          </div>
+
+          <!-- 2) 광도 계급 (Main Sequence / Giant 등) -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">광도 계급 (Luminosity Class)</label>
+            <select id="luminosity-class" class="w-full bg-slate-950 border border-slate-700 text-xs rounded-lg p-2 text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="V" selected>V (주계열성 - Main Sequence)</option>
+              <option value="III">III (적색거성 - Red Giant)</option>
+              <option value="I">I (초거성 - Supergiant)</option>
+            </select>
+          </div>
+
+          <!-- 3) 겉보기 등급 (m) -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <label class="font-medium text-slate-300">겉보기 등급 (m)</label>
+              <span id="app-mag-val" class="font-mono font-bold text-amber-300">0.0 mag</span>
+            </div>
+            <input type="range" id="app-mag-slider" min="-30" max="15" value="0" step="0.1" class="w-full h-2 rounded-lg cursor-pointer">
+            <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+              <span>-30 mag</span><span>0 mag</span><span>15 mag</span>
+            </div>
+          </div>
+
+          <!-- 4) 소광량 계수 (A) -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <label class="font-medium text-slate-300">성간 소광 계수 (A)</label>
+              <span id="extinction-val" class="font-mono font-bold text-rose-400">5.0 mag/pc</span>
+            </div>
+            <input type="range" id="extinction-slider" min="0" max="10" value="5" step="0.1" class="w-full h-2 rounded-lg cursor-pointer">
+            <p class="text-[10px] text-slate-400 leading-tight">소광량이 높아지면 우주 먼지가 짙어지고 별빛이 붉어집니다.</p>
+          </div>
+        </div>
+
+        <!-- 안내 박스 -->
+        <div class="mt-2 p-2.5 bg-sky-950/30 rounded-lg border border-sky-500/20 text-[11px] text-slate-300 leading-relaxed">
+          <span class="text-sky-400 font-bold">원리 요약:</span> 프리셋 별을 누르거나 스펙트럼과 소광량을 수동 조절하여 절대등급(M)과 소광량(A)으로 별까지의 거리(r)를 산출해 보세요.
+        </div>
+      </section>
+
+      <!-- 3. 가운데 시각화 및 HR도 (Center Section) -->
+      <section class="col-span-5 flex flex-col gap-4">
+        <!-- 상단: 별의 스펙트럼 및 가상 시각화 -->
+        <div class="h-48 glass-panel rounded-xl p-3.5 flex flex-col justify-between relative overflow-hidden" style="background: radial-gradient(circle at 50% 45%, rgba(30, 58, 138, 0.35) 0%, rgba(15, 23, 42, 0.85) 55%, #02040a 100%);">
+          <!-- 천체망원경 CCD 뷰파인더 조준선 배경 -->
+          <div class="absolute inset-0 pointer-events-none opacity-25 flex items-center justify-center z-0">
+            <div class="w-36 h-36 rounded-full border border-dashed border-sky-400"></div>
+            <div class="absolute w-44 h-44 rounded-full border border-sky-500/40"></div>
+            <div class="absolute w-full h-[1px] bg-sky-500/30"></div>
+            <div class="absolute h-full w-[1px] bg-sky-500/30"></div>
+          </div>
+
+          <div class="flex justify-between items-center z-20">
+            <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+              <span>망원경 관측 뷰 &amp; 스펙트럼</span>
+              <span id="star-name-badge" class="hidden text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded font-semibold">실제 별</span>
+            </span>
+            <span id="star-temp-display" class="text-xs font-mono text-cyan-300 bg-slate-950/85 px-2 py-0.5 rounded border border-sky-500/30">표면온도: ~9500 K</span>
+          </div>
+
+          <!-- 성간 먼지 구름(소광 효과) 렌더링 레이어 -->
+          <div id="dust-overlay" class="absolute inset-0 pointer-events-none transition-all duration-300 z-10" style="opacity: 0; background: radial-gradient(ellipse at 35% 45%, rgba(120, 53, 15, 0.78) 0%, rgba(69, 26, 3, 0.65) 45%, rgba(10, 5, 2, 0.88) 100%);"></div>
+
+          <!-- 별의 실제 모습 시뮬레이션 (망원경 회절 스파이크 + 입체 광구 포함) -->
+          <div class="flex items-center justify-center my-1 relative z-10">
+            <div id="star-glow" class="w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 star-pulse relative">
+              <div class="diffraction-spike-h"></div>
+              <div class="diffraction-spike-v"></div>
+              <div id="star-core" class="w-11 h-11 rounded-full transition-all duration-300 relative z-10 realistic-star-core"></div>
+            </div>
+          </div>
+
+          <!-- 흡수선 스펙트럼 캔버스 + 파장 눈금 -->
+          <div class="space-y-0.5 z-20">
+            <div class="w-full h-8 bg-black rounded-lg border border-slate-600/90 overflow-hidden relative shadow-inner">
+              <canvas id="spectrum-canvas" class="w-full h-full"></canvas>
+            </div>
+            <div class="flex justify-between text-[9px] font-mono text-slate-400 px-1">
+              <span>380nm (UV)</span>
+              <span>450nm</span>
+              <span>550nm</span>
+              <span>650nm</span>
+              <span>750nm (IR)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 하단: HR도 (Hertzsprung-Russell Diagram) 위치 표시 -->
+        <div class="flex-1 glass-panel rounded-xl p-3.5 flex flex-col relative overflow-hidden">
+          <div class="flex justify-between items-center mb-1.5 z-10">
+            <span class="text-xs font-bold text-slate-200">H-R 도 (절대등급 - 스펙트럼 결정)</span>
+            <span class="text-[10px] text-rose-300 bg-rose-950/60 border border-rose-500/30 px-2 py-0.5 rounded-full">● 선택된 별의 HR 위치</span>
+          </div>
+          
+          <!-- HR도 캔버스 영역 -->
+          <div class="flex-1 relative rounded-lg border border-slate-700/80 overflow-hidden bg-slate-950/90">
+            <div class="absolute inset-0 hr-diagram-bg pointer-events-none"></div>
+            <canvas id="hr-canvas" class="w-full h-full relative z-10"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 오른쪽 수치 산출 및 수식 렌더링 (Right Panel) -->
+      <section class="col-span-4 glass-panel rounded-xl p-4 flex flex-col justify-between overflow-y-auto">
+        
+        <div class="space-y-3.5">
+          <div class="border-b border-slate-800/90 pb-2">
+            <h2 class="text-sm font-bold text-sky-400">계산 공식 및 실시간 분석</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">분광시차 관계식을 통한 거리를 구합니다.</p>
+          </div>
+
+          <!-- KaTeX 수식 표현 박스 -->
+          <div class="p-3 bg-slate-950/85 rounded-xl border border-slate-800 space-y-2 shadow-inner">
+            <div class="text-[11px] text-slate-400 font-medium">분광시차 기초 수식 (소광 고려):</div>
+            <div id="katex-formula-1" class="text-center py-1 text-slate-100"></div>
+            <div id="katex-formula-2" class="text-center py-1 text-sky-200 border-t border-slate-800/70 pt-2"></div>
+          </div>
+
+          <!-- 핵심 측정 및 계산 결과 데이터 -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-950/75 p-2.5 rounded-lg border border-slate-800/90">
+              <div class="text-slate-400 mb-0.5 text-[11px]">겉보기 등급 (<span class="font-serif italic">m</span>)</div>
+              <div id="res-app-mag" class="text-base font-bold font-mono text-amber-300">0.0 mag</div>
+            </div>
+
+            <div class="bg-slate-950/75 p-2.5 rounded-lg border border-slate-800/90">
+              <div class="text-slate-400 mb-0.5 text-[11px]">추정 절대 등급 (<span class="font-serif italic">M</span>)</div>
+              <div id="res-abs-mag" class="text-base font-bold font-mono text-cyan-300">-5.0 mag</div>
+            </div>
+
+            <div class="bg-slate-950/75 p-2.5 rounded-lg border border-slate-800/90">
+              <div class="text-slate-400 mb-0.5 text-[11px]">관측 소광량 (<span class="font-serif italic">A</span>)</div>
+              <div id="res-extinction" class="text-base font-bold font-mono text-rose-400">5.0 mag/pc</div>
+            </div>
+
+            <div class="bg-slate-950/75 p-2.5 rounded-lg border border-slate-800/90">
+              <div class="text-slate-400 mb-0.5 text-[11px]">시차 계산값 (<span class="font-serif italic">p</span>)</div>
+              <div id="res-parallax" class="text-base font-bold font-mono text-purple-300">1.000 ″</div>
+            </div>
+          </div>
+
+          <!-- 최종 별까지의 거리 출력 대형 박스 -->
+          <div class="bg-gradient-to-br from-sky-900/50 via-blue-950/70 to-indigo-950/80 border border-sky-400/40 p-3.5 rounded-xl text-center space-y-1 shadow-lg shadow-sky-950/50">
+            <div class="text-xs text-sky-300 font-semibold">산출된 별까지의 거리 (<span class="font-serif italic">r</span>)</div>
+            <div id="res-distance-pc" class="text-3xl font-extrabold font-mono text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-white to-blue-200 tracking-tight">1.00 pc</div>
+            <div id="res-distance-ly" class="text-xs font-mono text-slate-300">약 3.26 ly</div>
+          </div>
+
+          <!-- 빛의 속도로 도달하는 데 걸리는 시간 및 과정 박스 -->
+          <div class="bg-slate-950/80 border border-amber-500/30 p-3 rounded-xl space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-bold text-amber-300">빛의 속도로 도달 시간 (<span class="font-serif italic">t</span>)</span>
+              <span id="res-light-time" class="text-sm font-extrabold font-mono text-amber-400">약 3.26 년</span>
+            </div>
+            <div id="katex-light-process" class="text-center py-1 text-slate-200 border-t border-slate-800/80 pt-1.5 overflow-x-auto"></div>
+            <p id="light-time-desc" class="text-[11px] text-slate-400 leading-snug">
+              1 pc은 빛이 약 3.26156년 동안 이동하는 거리이므로, 산출된 거리(pc)에 3.26156을 곱해 도달 시간을 구합니다.
+            </p>
+          </div>
+        </div>
+
+        <!-- 주석 및 수식 설명 코드 주석 대응 영역 -->
+        <div class="p-2.5 bg-slate-950/70 rounded-lg border border-slate-800/80 text-[11px] text-slate-400 space-y-1">
+          <div class="font-semibold text-slate-300 mb-0.5">핵심 물리 수식 정의:</div>
+          <!-- 
+            [핵심 수식 주석]
+            m - M = 5 * log10(r) - 5 + A
+            여기서:
+              m : 겉보기 등급 (Apparent Magnitude)
+              M : HR도를 통해 구한 절대 등급 (Absolute Magnitude)
+              r : 별까지의 거리 (Distance in parsecs, pc)
+              A : 성간 소광량 (Interstellar Extinction in mag/pc)
+
+            거리 r에 대한 변형식:
+              m - M + 5 - A = 5 * log10(r)
+              log10(r) = (m - M + 5 - A) / 5
+              r = 10 ^ ((m - M + 5 - A) / 5)
+
+            빛의 속도 도달 시간 t 계산:
+              1 pc ≈ 3.26156 ly (광년) ≈ 3.0857 × 10^13 km
+              빛의 속도 c ≈ 3.0 × 10^5 km/s (1년에 1 ly 이동)
+              도달 시간 t (년) = r (pc) × 3.26156 (ly/pc) ÷ 1 (ly/년)
+          -->
+          <p>• 거리 지수: <span class="font-mono text-slate-300">m - M = 5 log(r) - 5 + A</span></p>
+          <p>• 빛 도달 시간: <span class="font-mono text-slate-300">t = r(pc) × 3.26156 년</span></p>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <!-- 빈 설명 모달 팝업 -->
+  <div id="info-modal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center z-50">
+    <div class="bg-[#0b1329] border border-slate-700 w-[560px] max-h-[82%] rounded-xl p-6 shadow-2xl relative flex flex-col">
+      <h3 class="text-base font-bold text-white mb-4 pb-3 border-b border-slate-800 flex items-center gap-2 shrink-0">
+        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        분광시차 시뮬레이션 설명
+      </h3>
+      <div class="text-sm text-slate-200 space-y-4 leading-relaxed overflow-y-auto pr-2">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-blue-400">목적</h4>
+          <p class="text-slate-200">이 시뮬레이션은 먼저 관측 별의 스펙트럼을 분광시차법으로 조사하고 절대등급을 알아내고 겉보기등급, 성간 소광량을 고려하여서 별까지의 거리를 알아내는 과정을 설명하기 위한 시뮬레이션이다.</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-cyan-400">원리와 수식</h4>
+          <p class="text-slate-200">m: 겉보기등급, M: 절대등급 r:거리 A: 성간소광량 이라고 하자 그럼 <span id="info-formula-katex" class="inline-block">m-M=5logr -5 + A</span> 이다. 또한 별의 스펙트럼을 H-R도를 이용해서 절대등급을 알아낸다.</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-emerald-400">사용 방법</h4>
+          <p class="text-slate-200">별의 스펙트럼형을 드래그 하여 정하고 겉보기등급, 성간 소광량을 또 드래그 하여 정한다. 그럼 오른쪽에 거리를 계산해주는데 그게 별까지의 거리이다. 그리고 거리 값을 빛의 속도로 갈때 걸리는 시간 또한 알려준다.왼쪽 위에 실제 유명한 별들의 값들도 알려준다. 위에 탐구문제가 있는데 해볼만하니 풀어보자.</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+          <h4 class="text-sm font-bold text-amber-400">한계점</h4>
+          <p class="text-slate-200">드래그 해서 값을 지정하고 계산하는거라서 내가 원하는 무리수값, 무한 소수 값등을 넣을 수 없고 소수점 두자리 수 까지 넣을 수 있다.그리고 별의 밝기가 일정한 별이라고 가정해서 계산한 결과이다.</p>
+        </div>
+      </div>
+      <div class="mt-4 pt-3 border-t border-slate-800 flex justify-end shrink-0">
+        <button id="btn-modal-close" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 드래그 가능한 플로팅 탐구 문제 창 -->
+  <div id="quiz-window" class="hidden absolute top-20 right-6 w-[380px] bg-slate-900/95 border border-indigo-500/50 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden backdrop-blur-md">
+    <!-- 드래그 핸들 (제목 영역) -->
+    <div id="quiz-header" class="bg-indigo-950/90 px-4 py-2.5 border-b border-indigo-500/30 flex items-center justify-between cursor-move select-none">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-indigo-300">탐구 문제</span>
+        <span id="quiz-step-badge" class="text-[11px] bg-indigo-600/40 text-indigo-200 px-2 py-0.5 rounded border border-indigo-400/30 font-medium">문제 1. 기본</span>
+      </div>
+      <button id="btn-quiz-close" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded hover:bg-slate-800 transition">
+        닫기
+      </button>
+    </div>
+
+    <!-- 문제 본문 영역 -->
+    <div id="quiz-body" class="p-4 space-y-3 text-xs text-slate-200 max-h-[520px] overflow-y-auto">
+      <div id="quiz-question" class="font-medium leading-relaxed text-slate-100 whitespace-pre-wrap min-h-[24px]"></div>
+      
+      <!-- 보기 목록 -->
+      <div id="quiz-options" class="space-y-1.5"></div>
+
+      <!-- 정답 및 해설 영역 (정답 확인 전에는 숨김) -->
+      <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs space-y-1.5">
+        <div id="quiz-result-text" class="font-bold"></div>
+        <div id="quiz-explanation" class="text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
+      </div>
+
+      <!-- 정답 확인 버튼 -->
+      <div class="pt-1 flex justify-end">
+        <button id="btn-quiz-check" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition">
+          정답 확인
+        </button>
+      </div>
+    </div>
+
+    <!-- 최종 결과 요약 화면 (3문제 완료 시 표시) -->
+    <div id="quiz-summary" class="hidden p-5 text-center space-y-3">
+      <div class="text-sm font-bold text-indigo-300">탐구 문제 완료</div>
+      <div id="quiz-score-text" class="text-lg font-extrabold text-white"></div>
+      <button id="btn-quiz-retry" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition">
+        다시 풀기
+      </button>
+    </div>
+
+    <!-- 하단 이전/다음 내비게이션 -->
+    <div id="quiz-footer" class="bg-slate-950/80 px-4 py-2 border-t border-slate-800 flex items-center justify-between text-xs">
+      <button id="btn-quiz-prev" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 rounded transition">
+        이전
+      </button>
+      <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+      <button id="btn-quiz-next" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded transition">
+        다음
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* -----------------------------------------------------
+       1. 고정 1280x720 뷰포트 스케일링 레이아웃 관리자
+       ----------------------------------------------------- */
+    function resizeApp() {
+      const appContainer = document.getElementById('app-container');
+      const targetWidth = 1280;
+      const targetHeight = 720;
+      
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+      
+      const scaleX = windowWidth / targetWidth;
+      const scaleY = windowHeight / targetHeight;
+      const scale = Math.min(scaleX, scaleY) * 0.98;
+
+      appContainer.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener('resize', resizeApp);
+    window.addEventListener('load', resizeApp);
+
+    /* -----------------------------------------------------
+       2. 데이터 및 상태 정의
+       ----------------------------------------------------- */
+    const SPECTRAL_TYPES = ['O', 'B', 'A', 'F', 'G', 'K', 'M'];
+
+    // 유명한 실제 별 프리셋 데이터베이스
+    const FAMOUS_STARS = {
+      betelgeuse: { name: '베텔게우스', specVal: 60, lumClass: 'I', appMag: 0.5, extinction: 0.6 },
+      sirius: { name: '시리우스 A', specVal: 20, lumClass: 'V', appMag: -1.46, extinction: 0.0 },
+      sun: { name: '태양 (1AU 기준)', specVal: 42, lumClass: 'V', appMag: -26.74, extinction: 0.0 },
+      vega: { name: '베가', specVal: 20, lumClass: 'V', appMag: 0.03, extinction: 0.0 },
+      aldebaran: { name: '알데바란', specVal: 55, lumClass: 'III', appMag: 0.85, extinction: 0.2 }
+    };
+    
+    // 분광형 index (0~60: O0~M9)에 대응하는 색상 및 온도 정보
+    function getSpectralDetails(val) {
+      const typeIndex = Math.min(Math.floor(val / 10), 6);
+      const subType = Math.floor(val % 10);
+      const typeChar = SPECTRAL_TYPES[typeIndex];
+      const name = `${typeChar}${subType}`;
+
+      const ratio = val / 60.0;
+      const temp = Math.round(35000 * Math.pow(1 - ratio, 2) + 3000);
+
+      let color = "#ffffff";
+      let coreColor = "#ffffff";
+      if (typeIndex === 0) { color = "rgba(59, 130, 246, 0.8)"; coreColor = "#93c5fd"; }       // O - Blue
+      else if (typeIndex === 1) { color = "rgba(96, 165, 250, 0.8)"; coreColor = "#bfdbfe"; }  // B - Light Blue
+      else if (typeIndex === 2) { color = "rgba(248, 250, 252, 0.8)"; coreColor = "#ffffff"; }  // A - White
+      else if (typeIndex === 3) { color = "rgba(254, 240, 138, 0.8)"; coreColor = "#fef08a"; }  // F - Yellow White
+      else if (typeIndex === 4) { color = "rgba(253, 224, 71, 0.8)"; coreColor = "#fde047"; }   // G - Yellow
+      else if (typeIndex === 5) { color = "rgba(249, 115, 22, 0.8)"; coreColor = "#fb923c"; }   // K - Orange
+      else { color = "rgba(239, 68, 68, 0.8)"; coreColor = "#fca5a5"; }                        // M - Red
+
+      return { name, typeChar, subType, temp, color, coreColor };
+    }
+
+    function calculateAbsoluteMagnitude(specVal, lumClass) {
+      const normVal = specVal / 60.0;
+      if (lumClass === 'V') {
+        return -6.0 + normVal * 20.0; 
+      } else if (lumClass === 'III') {
+        return -3.0 - Math.sin(normVal * Math.PI) * 2.0;
+      } else if (lumClass === 'I') {
+        return -7.0 - normVal * 1.5;
+      }
+      return 0.0;
+    }
+
+    /* -----------------------------------------------------
+       3. UI 요소를 위한 상태 참조
+       ----------------------------------------------------- */
+    const spectralSlider = document.getElementById('spectral-slider');
+    const spectralValText = document.getElementById('spectral-val');
+    const luminositySelect = document.getElementById('luminosity-class');
+    const appMagSlider = document.getElementById('app-mag-slider');
+    const appMagValText = document.getElementById('app-mag-val');
+    const extinctionSlider = document.getElementById('extinction-slider');
+    const extinctionValText = document.getElementById('extinction-val');
+
+    // 결과 렌더링 요소
+    const resAppMag = document.getElementById('res-app-mag');
+    const resAbsMag = document.getElementById('res-abs-mag');
+    const resExtinction = document.getElementById('res-extinction');
+    const resParallax = document.getElementById('res-parallax');
+    const resDistancePc = document.getElementById('res-distance-pc');
+    const resDistanceLy = document.getElementById('res-distance-ly');
+    const resLightTime = document.getElementById('res-light-time');
+    const starTempDisplay = document.getElementById('star-temp-display');
+    const starNameBadge = document.getElementById('star-name-badge');
+
+    const starGlow = document.getElementById('star-glow');
+    const starCore = document.getElementById('star-core');
+    const dustOverlay = document.getElementById('dust-overlay');
+
+    /* -----------------------------------------------------
+       4. 계산 및 렌더링 메인 로직
+       ----------------------------------------------------- */
+    function updateSimulation() {
+      const specVal = parseFloat(spectralSlider.value);
+      const lumClass = luminositySelect.value;
+      const appMag = parseFloat(appMagSlider.value);
+      const extinction = parseFloat(extinctionSlider.value);
+
+      // 스펙트럼 정보 구하기
+      const specInfo = getSpectralDetails(specVal);
+      spectralValText.innerText = `${specInfo.name} ${lumClass}`;
+
+      // 절대 등급 산출
+      const absMag = calculateAbsoluteMagnitude(specVal, lumClass);
+
+      // UI 라벨 갱신
+      appMagValText.innerText = `${appMag.toFixed(2)} mag`;
+      extinctionValText.innerText = `${extinction.toFixed(1)} mag/pc`;
+
+      const exponent = (appMag - absMag + 5 - extinction) / 5.0;
+      const distancePc = Math.pow(10, exponent);
+      const distanceLy = distancePc * 3.26156;
+      
+      const parallax = 1.0 / distancePc;
+
+      // 빛의 속도로 도달하는 시간 포맷팅 (아주 가까운 경우 일/시간/분/초 단위 병기)
+      let lightTimeFormatted = "";
+      if (distanceLy < 0.01) {
+        const totalSeconds = distanceLy * 365.25 * 24 * 3600;
+        if (totalSeconds < 3600) {
+          lightTimeFormatted = `약 ${(totalSeconds / 60).toFixed(1)} 분`;
+        } else if (totalSeconds < 86400) {
+          lightTimeFormatted = `약 ${(totalSeconds / 3600).toFixed(1)} 시간`;
+        } else {
+          lightTimeFormatted = `약 ${(totalSeconds / 86400).toFixed(1)} 일`;
+        }
+      } else if (distanceLy >= 1000) {
+        lightTimeFormatted = `약 ${distanceLy.toExponential(2)} 년`;
+      } else {
+        lightTimeFormatted = `약 ${distanceLy.toFixed(2)} 년`;
+      }
+
+      // 결과 화면 업데이트
+      resAppMag.innerText = `${appMag.toFixed(2)} mag`;
+      resAbsMag.innerText = `${absMag.toFixed(1)} mag`;
+      resExtinction.innerText = `${extinction.toFixed(1)} mag/pc`;
+      resParallax.innerText = `${parallax >= 100 ? parallax.toExponential(2) : parallax.toFixed(3)} ″`;
+      resDistancePc.innerText = `${distancePc >= 1000 ? distancePc.toExponential(2) : distancePc.toFixed(2)} pc`;
+      resDistanceLy.innerText = `약 ${distanceLy >= 1000 ? distanceLy.toExponential(2) : distanceLy.toFixed(2)} ly`;
+      resLightTime.innerText = lightTimeFormatted;
+      starTempDisplay.innerText = `표면온도: ~${specInfo.temp.toLocaleString()} K`;
+
+      // 성간 먼지 구름 시각 효과 및 적색화 비율 계산
+      const extinctionRatio = Math.min(extinction / 10.0, 1.0);
+      dustOverlay.style.opacity = (extinctionRatio * 0.85).toFixed(2);
+
+      // 광도 계급에 따른 별 글로우 크기 조절
+      const glowSize = lumClass === 'I' ? 'w-24 h-24' : (lumClass === 'III' ? 'w-20 h-20' : 'w-16 h-16');
+      const coreSize = lumClass === 'I' ? 'w-14 h-14' : (lumClass === 'III' ? 'w-11 h-11' : 'w-9 h-9');
+      starGlow.className = `${glowSize} rounded-full flex items-center justify-center transition-all duration-300 star-pulse relative`;
+      starCore.className = `${coreSize} rounded-full transition-all duration-300 relative z-10 realistic-star-core`;
+
+      // 소광 현상으로 인한 별빛 붉어짐(적색화) 및 실제 코로나 방사형 그라데이션 연출
+      starGlow.style.background = `radial-gradient(circle, ${specInfo.coreColor} 0%, ${specInfo.color} 45%, transparent 74%)`;
+      starGlow.style.boxShadow = `0 0 ${Math.max(20, 65 - extinctionRatio * 25)}px ${specInfo.color}`;
+      starCore.style.background = `radial-gradient(circle at 35% 35%, #ffffff 0%, ${specInfo.coreColor} 52%, ${specInfo.color} 100%)`;
+      
+      if (extinctionRatio > 0.1) {
+        starGlow.style.filter = `sepia(${extinctionRatio * 75}%) brightness(${100 - extinctionRatio * 35}%)`;
+      } else {
+        starGlow.style.filter = 'none';
+      }
+
+      // KaTeX 수식 업데이트
+      renderKaTeX(appMag, absMag, extinction, distancePc);
+
+      // 캔버스 그리기
+      drawSpectrum(specInfo);
+      drawHRDiagram(specVal, absMag);
+    }
+
+    // 실제 별 프리셋 적용 함수
+    function applyStarPreset(key) {
+      const star = FAMOUS_STARS[key];
+      if (!star) return;
+
+      spectralSlider.value = star.specVal;
+      luminositySelect.value = star.lumClass;
+      appMagSlider.value = star.appMag;
+      extinctionSlider.value = star.extinction;
+
+      starNameBadge.innerText = star.name;
+      starNameBadge.classList.remove('hidden');
+
+      updateSimulation();
+    }
+
+    /* -----------------------------------------------------
+       5. KaTeX 수식 실시간 렌더링
+       ----------------------------------------------------- */
+    function renderKaTeX(m, M, A, r) {
+      const formulaContainer1 = document.getElementById('katex-formula-1');
+      const formulaContainer2 = document.getElementById('katex-formula-2');
+      const lightProcessContainer = document.getElementById('katex-light-process');
+
+      const latex1 = `m - M = 5 \\log_{10}(r) - 5 + A`;
+      const rFormatted = r >= 1000 ? r.toExponential(2) : r.toFixed(2);
+      const latex2 = `${m.toFixed(1)} - (${M.toFixed(1)}) = 5 \\log_{10}(${rFormatted}) - 5 + ${A.toFixed(1)}`;
+
+      const ly = r * 3.26156;
+      const lyFormatted = ly >= 1000 ? ly.toExponential(2) : (ly < 0.01 ? ly.toExponential(2) : ly.toFixed(2));
+      const latexLight = `t = \\frac{d}{c} = \\frac{${rFormatted}\\text{ pc} \\times 3.26156\\text{ ly/pc}}{1\\text{ ly/yr}} = ${lyFormatted}\\text{ yr}`;
+
+      try {
+        katex.render(latex1, formulaContainer1, { throwOnError: false });
+        katex.render(latex2, formulaContainer2, { throwOnError: false });
+        katex.render(latexLight, lightProcessContainer, { throwOnError: false });
+      } catch (e) {
+        console.error("KaTeX rendering error:", e);
+      }
+    }
+
+    /* -----------------------------------------------------
+       6. 캔버스 렌더링 (스펙트럼 & HR도)
+       ----------------------------------------------------- */
+    function drawSpectrum(specInfo) {
+      const canvas = document.getElementById('spectrum-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+
+      const width = canvas.width;
+      const height = canvas.height;
+
+      // 실제 가시광선 연속 스펙트럼 파장(380nm ~ 750nm) 색상 분포
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0.00, '#1e1b4b'); // 근자외선 경계
+      gradient.addColorStop(0.08, '#581c87'); // 보라 (400nm)
+      gradient.addColorStop(0.20, '#2563eb'); // 파랑 (450nm)
+      gradient.addColorStop(0.35, '#06b6d4'); // 청록 (490nm)
+      gradient.addColorStop(0.50, '#16a34a'); // 초록 (530nm)
+      gradient.addColorStop(0.65, '#eab308'); // 노랑 (580nm)
+      gradient.addColorStop(0.80, '#ea580c'); // 주황 (620nm)
+      gradient.addColorStop(0.93, '#dc2626'); // 빨강 (680nm)
+      gradient.addColorStop(1.00, '#450a0a'); // 적외선 경계
+
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+
+      // 분광형별 실제 주요 흡수선 (발머선, Ca II H&K, Na D, TiO 분자띠 등) 반영
+      const type = specInfo.typeChar;
+      const lines = [];
+
+      // 수소 발머선 (H-delta 410nm, H-gamma 434nm, H-beta 486nm, H-alpha 656nm) - A형에서 가장 강함
+      const balmerStrength = type === 'A' ? 0.95 : (type === 'B' || type === 'F' ? 0.65 : 0.25);
+      lines.push({ pos: 0.14, w: 2.2, alpha: balmerStrength });
+      lines.push({ pos: 0.22, w: 2.4, alpha: balmerStrength });
+      lines.push({ pos: 0.36, w: 2.6, alpha: balmerStrength });
+      lines.push({ pos: 0.84, w: 3.0, alpha: balmerStrength });
+
+      // 헬륨선 (O, B형 고온별에서 강함)
+      if (type === 'O' || type === 'B') {
+        lines.push({ pos: 0.11, w: 2.0, alpha: 0.85 });
+        lines.push({ pos: 0.28, w: 1.8, alpha: 0.75 });
+        lines.push({ pos: 0.64, w: 2.2, alpha: 0.8 });
+      }
+
+      // 이온화 칼슘 Ca II H & K선 (F, G, K형에서 매우 강함)
+      if (['F', 'G', 'K', 'M'].includes(type)) {
+        const caStrength = (type === 'G' || type === 'K') ? 0.92 : 0.6;
+        lines.push({ pos: 0.09, w: 3.2, alpha: caStrength });
+        lines.push({ pos: 0.105, w: 3.0, alpha: caStrength });
+      }
+
+      // 나트륨 Na D 이중선 및 철(Fe) 금속선 (G, K, M형)
+      if (['G', 'K', 'M'].includes(type)) {
+        lines.push({ pos: 0.46, w: 1.5, alpha: 0.65 });
+        lines.push({ pos: 0.54, w: 1.8, alpha: 0.7 });
+        lines.push({ pos: 0.65, w: 2.5, alpha: 0.88 });
+        lines.push({ pos: 0.74, w: 1.6, alpha: 0.65 });
+      }
+
+      // 산화티타늄(TiO) 넓은 분자 흡수띠 (M형 저온별 특징)
+      if (type === 'M') {
+        lines.push({ pos: 0.42, w: 9.0, alpha: 0.72 });
+        lines.push({ pos: 0.58, w: 11.0, alpha: 0.78 });
+        lines.push({ pos: 0.72, w: 12.0, alpha: 0.82 });
+        lines.push({ pos: 0.89, w: 10.0, alpha: 0.75 });
+      }
+
+      lines.forEach(line => {
+        const x = line.pos * width;
+        ctx.fillStyle = `rgba(2, 4, 10, ${line.alpha})`;
+        ctx.fillRect(x - line.w / 2, 0, line.w, height);
+      });
+
+      // 스펙트럼 상하단 유리 슬릿 입체 음영
+      const slitGrad = ctx.createLinearGradient(0, 0, 0, height);
+      slitGrad.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+      slitGrad.addColorStop(0.2, 'rgba(0, 0, 0, 0)');
+      slitGrad.addColorStop(0.8, 'rgba(0, 0, 0, 0)');
+      slitGrad.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+      ctx.fillStyle = slitGrad;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function drawHRDiagram(currentSpecVal, currentAbsMag) {
+      const canvas = document.getElementById('hr-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+
+      const width = canvas.width;
+      const height = canvas.height;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 모눈선
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= width; x += width / 6) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= height; y += height / 5) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // 주계열 선 (V)
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.lineWidth = 2;
+      for (let s = 0; s <= 60; s++) {
+        const x = (s / 60.0) * width;
+        const mag = calculateAbsoluteMagnitude(s, 'V');
+        const y = ((mag - (-8)) / (15 - (-8))) * height;
+        if (s === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 거성 가지 (III)
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.lineWidth = 2;
+      for (let s = 20; s <= 60; s++) {
+        const x = (s / 60.0) * width;
+        const mag = calculateAbsoluteMagnitude(s, 'III');
+        const y = ((mag - (-8)) / (15 - (-8))) * height;
+        if (s === 20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // HR도 축 및 영역 라벨 표시
+      ctx.font = 'bold 10px Pretendard, sans-serif';
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.75)';
+      ctx.fillText('거성 (III)', width * 0.68, height * 0.22);
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      ctx.fillText('주계열성 (V)', width * 0.34, height * 0.56);
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.75)';
+      ctx.fillText('초거성 (I)', width * 0.12, height * 0.12);
+
+      // 하단 분광형 눈금 라벨
+      const specLabels = ['O', 'B', 'A', 'F', 'G', 'K', 'M'];
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+      specLabels.forEach((lbl, idx) => {
+        const lx = (idx / 6) * (width - 18) + 6;
+        ctx.fillText(lbl, lx, height - 6);
+      });
+
+      // 현재 별 마커
+      const targetX = (currentSpecVal / 60.0) * width;
+      const targetY = ((currentAbsMag - (-8)) / (15 - (-8))) * height;
+
+      ctx.beginPath();
+      ctx.arc(targetX, targetY, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.4)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(targetX, targetY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    /* -----------------------------------------------------
+       7. 이벤트 리스너 설정
+       ----------------------------------------------------- */
+    // 입력 값 직접 변동 시 "실제 별" 뱃지 제거
+    const onManualChange = () => {
+      starNameBadge.classList.add('hidden');
+      updateSimulation();
+    };
+
+    spectralSlider.addEventListener('input', onManualChange);
+    luminositySelect.addEventListener('change', onManualChange);
+    appMagSlider.addEventListener('input', onManualChange);
+    extinctionSlider.addEventListener('input', onManualChange);
+
+    // 실제 별 프리셋 버튼 이벤트
+    document.querySelectorAll('.star-preset-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const starKey = e.currentTarget.getAttribute('data-star');
+        applyStarPreset(starKey);
+      });
+    });
+
+    // 검증용 값 버튼
+    document.getElementById('btn-preset').addEventListener('click', () => {
+      starNameBadge.classList.add('hidden');
+      spectralSlider.value = 10;
+      luminositySelect.value = 'I';
+      appMagSlider.value = 0;
+      extinctionSlider.value = 5;
+      updateSimulation();
+    });
+
+    // 초기화 버튼
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      starNameBadge.classList.add('hidden');
+      spectralSlider.value = 10;
+      luminositySelect.value = 'V';
+      appMagSlider.value = 0;
+      extinctionSlider.value = 5;
+      updateSimulation();
+    });
+
+    // 설명 모달 버튼
+    const infoModal = document.getElementById('info-modal');
+    document.getElementById('btn-info').addEventListener('click', () => {
+      const infoFormulaEl = document.getElementById('info-formula-katex');
+      if (infoFormulaEl && window.katex) {
+        try {
+          katex.render('m - M = 5\\log r - 5 + A', infoFormulaEl, { throwOnError: false });
+        } catch (e) {}
+      }
+      infoModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-modal-close').addEventListener('click', () => {
+      infoModal.classList.add('hidden');
+    });
+
+    // 전체화면 토글
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      } catch (e) {
+        console.warn("전체화면 전환 중 오류 발생:", e);
+      }
+    });
+
+    /* -----------------------------------------------------
+       8. 탐구 문제 기능 및 드래그 이동 로직
+       ----------------------------------------------------- */
+    const QUIZ_DATA = [
+      {
+        step: "문제 1. 기본",
+        question: "성간소광을 고려 하지 않을때, 겉보기 등급이 0, 절대등급이 -5인 별까지의 거리가 몇 일까요?",
+        options: ["10pc", "100pc", "1000pc", "10000pc"],
+        answer: "2번",
+        explanation: "겉보기등급-절대등급= 5logr - 5 이므로 100pc."
+      },
+      {
+        step: "문제 2. 변화",
+        question: "성간 소광을 고려하여 성간 소광 값이 5일때 겉보기 등급이 10, 절대등급이 -5 일때 거리는?",
+        options: ["10pc", "100pc", "1000pc", "10000pc"],
+        answer: "3번",
+        explanation: "겉보기등급 - 절대등급 = 5logr -5 +A 이므로 계산하면 1000pc."
+      },
+      {
+        step: "문제 3. 적용",
+        question: "절대 등급이 고정되어 있다고 하자.  성간 소광을 고려할때, 겉보기등급이 10 만큼 커지고, 성간 소광량이 5만큼 커질때 , 거리 값이 커지는가 작아지는가? 또 거리 값은 어떻게 될까?",
+        options: ["증가, 10배", "증가, 50배", "증가 , 100배", "감소 10배,", "값 그대로이다."],
+        answer: "1번",
+        explanation: "m-M =5logr -5 +A, 좌항이 10커지고 우항이 5커지므로 결론적으로 좌항이 5만큼 커진다. 그래서 양 변을 5로 나누면 결국 로그 값이 1 커지니까 거리는 10배 증가 하는것이다."
+      }
+    ];
+
+    let currentQuizIdx = 0;
+    let userSelections = [null, null, null];
+    let checkedStates = [false, false, false];
+
+    const quizWindow = document.getElementById('quiz-window');
+    const quizHeader = document.getElementById('quiz-header');
+    const quizStepBadge = document.getElementById('quiz-step-badge');
+    const quizQuestion = document.getElementById('quiz-question');
+    const quizOptions = document.getElementById('quiz-options');
+    const quizFeedback = document.getElementById('quiz-feedback');
+    const quizResultText = document.getElementById('quiz-result-text');
+    const quizExplanation = document.getElementById('quiz-explanation');
+    const quizProgress = document.getElementById('quiz-progress');
+    const quizBody = document.getElementById('quiz-body');
+    const quizSummary = document.getElementById('quiz-summary');
+    const quizFooter = document.getElementById('quiz-footer');
+    const btnQuizPrev = document.getElementById('btn-quiz-prev');
+    const btnQuizNext = document.getElementById('btn-quiz-next');
+    const btnQuizCheck = document.getElementById('btn-quiz-check');
+
+    // 텍스트 내 수식($...$)이 있으면 KaTeX로 렌더링하는 헬퍼 함수
+    function renderQuizContentWithMath(element, text) {
+      if (!text) {
+        element.innerHTML = "";
+        return;
+      }
+      const parts = text.split(/(\$[^$]+\$)/g);
+      element.innerHTML = "";
+      parts.forEach(part => {
+        if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
+          const span = document.createElement('span');
+          try {
+            katex.render(part.slice(1, -1), span, { throwOnError: false });
+          } catch (e) {
+            span.textContent = part;
+          }
+          element.appendChild(span);
+        } else {
+          element.appendChild(document.createTextNode(part));
+        }
+      });
+    }
+
+    function renderQuiz() {
+      const item = QUIZ_DATA[currentQuizIdx];
+      quizBody.classList.remove('hidden');
+      quizFooter.classList.remove('hidden');
+      quizSummary.classList.add('hidden');
+
+      quizStepBadge.textContent = item.step;
+      quizProgress.textContent = `${currentQuizIdx + 1} / ${QUIZ_DATA.length}`;
+      renderQuizContentWithMath(quizQuestion, item.question);
+
+      // 보기 렌더링
+      quizOptions.innerHTML = "";
+      item.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        const isSelected = userSelections[currentQuizIdx] === idx;
+        btn.className = `w-full text-left px-3 py-2 rounded-lg border text-xs transition flex items-start gap-2 ${
+          isSelected
+            ? 'bg-indigo-600/40 border-indigo-400 text-white font-semibold'
+            : 'bg-slate-950/80 border-slate-800 hover:border-slate-600 text-slate-300'
+        }`;
+        const numSpan = document.createElement('span');
+        numSpan.className = 'font-mono text-indigo-400 shrink-0';
+        numSpan.textContent = `${idx + 1}.`;
+
+        const textSpan = document.createElement('span');
+        renderQuizContentWithMath(textSpan, opt);
+
+        btn.appendChild(numSpan);
+        btn.appendChild(textSpan);
+
+        btn.addEventListener('click', () => {
+          if (checkedStates[currentQuizIdx]) return;
+          userSelections[currentQuizIdx] = idx;
+          renderQuiz();
+        });
+        quizOptions.appendChild(btn);
+      });
+
+      // 정답 확인 상태 반영
+      if (checkedStates[currentQuizIdx]) {
+        quizFeedback.classList.remove('hidden');
+        const selectedIdx = userSelections[currentQuizIdx];
+        const selectedText = selectedIdx !== null && item.options[selectedIdx] !== undefined ? String(item.options[selectedIdx]).trim() : "";
+        const selectedNum = selectedIdx !== null ? String(selectedIdx + 1) : "";
+        const ansStr = String(item.answer).trim();
+        const ansNum = ansStr.replace(/[^0-9]/g, '');
+        const isCorrect = ansStr !== "" && (selectedText === ansStr || selectedNum === ansStr || (ansNum !== "" && selectedNum === ansNum));
+
+        if (isCorrect) {
+          quizFeedback.className = "p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/50 text-xs space-y-1.5";
+          quizResultText.className = "font-bold text-emerald-400";
+          quizResultText.textContent = "정답입니다!";
+        } else {
+          quizFeedback.className = "p-3 rounded-lg border border-rose-500/40 bg-rose-950/50 text-xs space-y-1.5";
+          quizResultText.className = "font-bold text-rose-400";
+          quizResultText.textContent = "틀렸습니다.";
+        }
+        renderQuizContentWithMath(quizExplanation, item.explanation);
+      } else {
+        quizFeedback.classList.add('hidden');
+        quizResultText.textContent = "";
+        quizExplanation.innerHTML = "";
+      }
+
+      btnQuizPrev.disabled = currentQuizIdx === 0;
+      const allChecked = checkedStates.every(Boolean);
+      btnQuizNext.textContent = (currentQuizIdx === QUIZ_DATA.length - 1 && allChecked) ? "결과 보기" : "다음";
+    }
+
+    function showQuizSummary() {
+      quizBody.classList.add('hidden');
+      quizFooter.classList.add('hidden');
+      quizSummary.classList.remove('hidden');
+
+      let correctCount = 0;
+      QUIZ_DATA.forEach((item, idx) => {
+        const selectedIdx = userSelections[idx];
+        const selectedText = selectedIdx !== null && item.options[selectedIdx] !== undefined ? String(item.options[selectedIdx]).trim() : "";
+        const selectedNum = selectedIdx !== null ? String(selectedIdx + 1) : "";
+        const ansStr = String(item.answer).trim();
+        const ansNum = ansStr.replace(/[^0-9]/g, '');
+        if (ansStr !== "" && (selectedText === ansStr || selectedNum === ansStr || (ansNum !== "" && selectedNum === ansNum))) {
+          correctCount++;
+        }
+      });
+
+      document.getElementById('quiz-score-text').textContent = `총 ${QUIZ_DATA.length}문제 중 ${correctCount}문제 맞혔습니다!`;
+    }
+
+    document.getElementById('btn-quiz').addEventListener('click', () => {
+      quizWindow.classList.remove('hidden');
+      renderQuiz();
+    });
+
+    document.getElementById('btn-quiz-close').addEventListener('click', () => {
+      quizWindow.classList.add('hidden');
+    });
+
+    btnQuizCheck.addEventListener('click', () => {
+      checkedStates[currentQuizIdx] = true;
+      renderQuiz();
+    });
+
+    btnQuizPrev.addEventListener('click', () => {
+      if (currentQuizIdx > 0) {
+        currentQuizIdx--;
+        renderQuiz();
+      }
+    });
+
+    btnQuizNext.addEventListener('click', () => {
+      if (currentQuizIdx < QUIZ_DATA.length - 1) {
+        currentQuizIdx++;
+        renderQuiz();
+      } else if (checkedStates.every(Boolean)) {
+        showQuizSummary();
+      }
+    });
+
+    document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+      currentQuizIdx = 0;
+      userSelections = [null, null, null];
+      checkedStates = [false, false, false];
+      renderQuiz();
+    });
+
+    // 탐구 문제 창 드래그 이동 (1280x720 스케일 보정 적용)
+    let isDraggingQuiz = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let initialLeft = 0;
+    let initialTop = 0;
+
+    function getAppScale() {
+      const appContainer = document.getElementById('app-container');
+      const rect = appContainer.getBoundingClientRect();
+      return rect.width / 1280;
+    }
+
+    quizHeader.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      isDraggingQuiz = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      initialLeft = quizWindow.offsetLeft;
+      initialTop = quizWindow.offsetTop;
+      quizWindow.style.right = 'auto';
+      quizWindow.style.left = `${initialLeft}px`;
+      quizWindow.style.top = `${initialTop}px`;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingQuiz) return;
+      const scale = getAppScale();
+      const dx = (e.clientX - dragStartX) / scale;
+      const dy = (e.clientY - dragStartY) / scale;
+      const maxLeft = 1280 - quizWindow.offsetWidth;
+      const maxTop = 720 - quizWindow.offsetHeight;
+      const nextLeft = Math.max(0, Math.min(maxLeft, initialLeft + dx));
+      const nextTop = Math.max(0, Math.min(maxTop, initialTop + dy));
+      quizWindow.style.left = `${nextLeft}px`;
+      quizWindow.style.top = `${nextTop}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDraggingQuiz = false;
+    });
+
+    /* -----------------------------------------------------
+       9. 전체 심우주 배경 (은하수, 성운, 반짝이는 별, 유성) 애니메이션
+       ----------------------------------------------------- */
+    function initCosmosBackground() {
+      const canvas = document.getElementById('cosmos-bg-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = 1280;
+      canvas.height = 720;
+
+      // 다양한 색온도와 밝기를 가진 별 260개 생성
+      const starColors = ['#ffffff', '#dbeafe', '#bae6fd', '#fef08a', '#fed7aa', '#e0e7ff'];
+      const stars = Array.from({ length: 260 }, () => ({
+        x: Math.random() * 1280,
+        y: Math.random() * 720,
+        r: Math.random() < 0.12 ? (Math.random() * 1.6 + 1.4) : (Math.random() * 1.1 + 0.3),
+        baseAlpha: Math.random() * 0.65 + 0.3,
+        speed: Math.random() * 0.025 + 0.008,
+        phase: Math.random() * Math.PI * 2,
+        color: starColors[Math.floor(Math.random() * starColors.length)],
+        hasFlare: Math.random() < 0.07
+      }));
+
+      // 가끔 지나가는 유성(별똥별) 상태
+      let shootingStar = null;
+      let nextMeteorTime = performance.now() + 2500;
+
+      function renderCosmos(now) {
+        ctx.clearRect(0, 0, 1280, 720);
+
+        // 1) 깊은 밤하늘 베이스 그라데이션
+        const skyGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+        skyGrad.addColorStop(0, '#02040c');
+        skyGrad.addColorStop(0.45, '#07112b');
+        skyGrad.addColorStop(0.75, '#0d183d');
+        skyGrad.addColorStop(1, '#030612');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // 2) 대각선 은하수(Milky Way) 성운 띠
+        ctx.save();
+        ctx.translate(640, 360);
+        ctx.rotate(-0.38);
+        const milkyGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, 680);
+        milkyGrad.addColorStop(0, 'rgba(125, 211, 252, 0.22)');
+        milkyGrad.addColorStop(0.35, 'rgba(139, 92, 246, 0.16)');
+        milkyGrad.addColorStop(0.65, 'rgba(30, 64, 175, 0.10)');
+        milkyGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = milkyGrad;
+        ctx.scale(1.6, 0.42);
+        ctx.beginPath();
+        ctx.arc(0, 0, 680, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 3) 오리온/장미 성운 느낌의 컬러 성운 구름
+        const nebulae = [
+          { x: 240, y: 180, r: 340, c1: 'rgba(56, 189, 248, 0.22)', c2: 'rgba(29, 78, 216, 0)' },
+          { x: 1020, y: 520, r: 380, c1: 'rgba(192, 132, 252, 0.22)', c2: 'rgba(88, 28, 135, 0)' },
+          { x: 960, y: 140, r: 280, c1: 'rgba(244, 114, 182, 0.14)', c2: 'rgba(157, 23, 77, 0)' },
+          { x: 340, y: 580, r: 300, c1: 'rgba(251, 191, 36, 0.11)', c2: 'rgba(180, 83, 9, 0)' }
+        ];
+        nebulae.forEach(n => {
+          const g = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
+          g.addColorStop(0, n.c1);
+          g.addColorStop(1, n.c2);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 1280, 720);
+        });
+
+        // 4) 반짝이는 밤하늘 별들 렌더링
+        stars.forEach(s => {
+          const twinkle = Math.sin(now * 0.002 + s.phase) * 0.28;
+          const alpha = Math.max(0.15, Math.min(1, s.baseAlpha + twinkle));
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 밝은 1등성 십자 반짝임
+          if (s.hasFlare) {
+            ctx.strokeStyle = s.color;
+            ctx.lineWidth = 0.8;
+            const len = s.r * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(s.x - len, s.y);
+            ctx.lineTo(s.x + len, s.y);
+            ctx.moveTo(s.x, s.y - len);
+            ctx.lineTo(s.x, s.y + len);
+            ctx.stroke();
+          }
+        });
+        ctx.globalAlpha = 1;
+
+        // 5) 은은하게 지나가는 유성(별똥별)
+        if (!shootingStar && now > nextMeteorTime) {
+          shootingStar = {
+            x: Math.random() * 900 + 250,
+            y: Math.random() * 200 + 20,
+            vx: -7.5,
+            vy: 4.2,
+            life: 1.0
+          };
+          nextMeteorTime = now + 5000 + Math.random() * 5000;
+        }
+        if (shootingStar) {
+          const grad = ctx.createLinearGradient(
+            shootingStar.x, shootingStar.y,
+            shootingStar.x - shootingStar.vx * 14, shootingStar.y - shootingStar.vy * 14
+          );
+          grad.addColorStop(0, `rgba(255, 255, 255, ${shootingStar.life})`);
+          grad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(shootingStar.x, shootingStar.y);
+          ctx.lineTo(shootingStar.x - shootingStar.vx * 14, shootingStar.y - shootingStar.vy * 14);
+          ctx.stroke();
+
+          shootingStar.x += shootingStar.vx;
+          shootingStar.y += shootingStar.vy;
+          shootingStar.life -= 0.022;
+          if (shootingStar.life <= 0) shootingStar = null;
+        }
+
+        requestAnimationFrame(renderCosmos);
+      }
+
+      requestAnimationFrame(renderCosmos);
+    }
+
+    // 초기 실행
+    window.onload = () => {
+      initCosmosBackground();
+      resizeApp();
+      updateSimulation();
+    };
+  </script>
+</body>
+</html>

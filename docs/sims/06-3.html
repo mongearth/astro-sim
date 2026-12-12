@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>호만 전이 궤도 및 귀환 궤도 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            min-height: 100%;
+            background-color: #060b19;
+            font-family: 'Noto Sans KR', sans-serif;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 1280 x 720 고정 비율 스테이지 */
+        #app-stage {
+            width: 1280px;
+            height: 720px;
+            background: radial-gradient(circle at 50% 50%, #0f1b38 0%, #080e21 100%);
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 14px;
+            border: 1px solid #1e293b;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+            transform-origin: center center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+        }
+
+        /* 스크롤바 최소화 */
+        .thin-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .thin-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1280x720 메인 시뮬레이션 컨테이너 -->
+    <div id="app-stage">
+        <!-- 상단 제목 바 -->
+        <header class="h-14 px-5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <span class="px-2.5 py-1 rounded-md bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-bold tracking-wide">
+                    행성우주과학
+                </span>
+                <h1 class="text-lg font-bold text-white tracking-tight">
+                    호만 전이 궤도 및 귀환 궤도 시뮬레이션
+                </h1>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold border border-indigo-400/40 shadow-sm transition">
+                    탐구 문제
+                </button>
+                <button id="btn-desc" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                    설명
+                </button>
+                <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-semibold border border-amber-500/40 transition">
+                    초기화
+                </button>
+                <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm transition">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- 본문 3단 레이아웃: 왼쪽 조작판 / 가운데 궤도 그림 / 오른쪽 수치와 그래프 -->
+        <main class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+
+            <!-- 왼쪽 조작판 (3칸) -->
+            <section class="col-span-3 bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between overflow-y-auto thin-scroll">
+                <div class="space-y-3">
+                    <!-- 1단계: 출발/도착 행성 및 긴반지름 조정 -->
+                    <div class="bg-slate-950/60 border border-slate-800/90 rounded-lg p-2.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-sky-400">1단계 · 전이 궤도 설정</span>
+                            <button id="btn-verify-4au" class="px-2 py-0.5 rounded bg-indigo-600/80 hover:bg-indigo-500 text-[11px] text-white font-semibold transition">
+                                검증값(a=4 AU)
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">출발 행성</label>
+                                <select id="select-origin" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-400">
+                                    <option value="0">수성 (0.39 AU)</option>
+                                    <option value="1">금성 (0.72 AU)</option>
+                                    <option value="2" selected>지구 (1.00 AU)</option>
+                                    <option value="3">화성 (1.52 AU)</option>
+                                    <option value="4">목성 (5.20 AU)</option>
+                                    <option value="5">토성 (9.58 AU)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">도착 행성</label>
+                                <select id="select-target" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-400">
+                                    <option value="0">수성 (0.39 AU)</option>
+                                    <option value="1">금성 (0.72 AU)</option>
+                                    <option value="2">지구 (1.00 AU)</option>
+                                    <option value="3" selected>화성 (1.52 AU)</option>
+                                    <option value="4">목성 (5.20 AU)</option>
+                                    <option value="5">토성 (9.58 AU)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 전이궤도 긴반지름(a) 슬라이더 -->
+                        <div class="pt-1">
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="text-slate-300 font-medium">전이궤도 긴반지름 (a)</span>
+                                <span id="label-slider-a" class="font-bold text-sky-300">0.00 AU</span>
+                            </div>
+                            <input id="slider-a" type="range" min="0.00" max="6.00" step="0.01" value="0.00" class="w-full">
+                            <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+                                <span>근일점: <strong id="txt-peri" class="text-slate-300">0.00 AU</strong></span>
+                                <span>원일점: <strong id="txt-aphe" class="text-slate-300">0.00 AU</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-1.5 pt-1">
+                            <button id="btn-launch" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+                                탐사선 발사
+                            </button>
+                            <button id="btn-pause" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                                일시정지
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2단계: 도착 후 귀환 미션 -->
+                    <div id="return-panel" class="bg-slate-950/60 border border-slate-800/90 rounded-lg p-2.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-400">2단계 · 귀환 궤도 미션</span>
+                            <button id="btn-hint" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 border border-slate-700 transition">
+                                행성별 힌트
+                            </button>
+                        </div>
+
+                        <p id="return-status-msg" class="text-[11px] text-slate-400 leading-snug">
+                            긴반지름(a)을 호만 전이 궤도 값으로 맞추고 탐사선을 발사하세요.
+                        </p>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-0.5">회합주기 S (년)</label>
+                                <input id="input-synodic" type="number" step="0.01" disabled
+                                    class="w-full bg-slate-800/80 disabled:opacity-40 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-0.5">귀환 위상각 (°)</label>
+                                <input id="input-return-angle" type="number" step="0.1" disabled
+                                    class="w-full bg-slate-800/80 disabled:opacity-40 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400">
+                            </div>
+                        </div>
+
+                        <div id="hint-box" class="hidden bg-amber-950/50 border border-amber-500/40 rounded-lg p-2 text-[10px] text-amber-200 leading-relaxed max-h-36 overflow-y-auto thin-scroll">
+                        </div>
+
+                        <button id="btn-return-launch" disabled
+                            class="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold transition">
+                            귀환 궤도 계산 및 귀환 발사
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 하단 핵심 수식 요약 (KaTeX 렌더링) -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 mt-2 space-y-1.5">
+                    <div class="text-[11px] font-bold text-slate-300">핵심 천체역학 수식</div>
+                    <div class="text-xs text-sky-200 flex items-center justify-between">
+                        <span class="text-[10px] text-slate-400">케플러 제3법칙</span>
+                        <span id="katex-kepler"></span>
+                    </div>
+                    <div class="text-xs text-amber-200 flex items-center justify-between">
+                        <span class="text-[10px] text-slate-400">회합주기</span>
+                        <span id="katex-synodic"></span>
+                    </div>
+                    <div class="text-xs text-emerald-200 flex items-center justify-between">
+                        <span class="text-[10px] text-slate-400">궤도 속력</span>
+                        <span id="katex-visviva"></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 가운데 궤도 시뮬레이션 캔버스 (6칸) -->
+            <section class="col-span-6 bg-slate-950/90 border border-slate-800 rounded-xl relative flex flex-col overflow-hidden">
+                <!-- 상단 상태 오버레이 -->
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+                    <div class="bg-slate-900/90 backdrop-blur border border-slate-700/90 rounded-xl px-4 py-2.5 flex items-center gap-4 text-sm shadow-lg">
+                        <span id="sim-phase-badge" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold text-sm">발사 대기</span>
+                        <span class="text-slate-200 font-medium">경과 시간: <strong id="sim-elapsed-time" class="text-white text-base font-extrabold tabular-nums">0.00 년</strong></span>
+                    </div>
+                    <div class="bg-slate-900/85 backdrop-blur border border-slate-700/80 rounded-lg px-2.5 py-1.5 flex items-center gap-2 pointer-events-auto">
+                        <span class="text-[11px] text-slate-400">배속</span>
+                        <button data-speed="0.5" class="speed-btn px-1.5 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 hover:bg-slate-700">0.5x</button>
+                        <button data-speed="1" class="speed-btn px-1.5 py-0.5 rounded text-[11px] bg-sky-600 text-white font-bold">1x</button>
+                        <button data-speed="2.5" class="speed-btn px-1.5 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 hover:bg-slate-700">2.5x</button>
+                    </div>
+                </div>
+
+                <!-- 궤도 캔버스 -->
+                <canvas id="orbit-canvas" class="w-full h-full block"></canvas>
+
+                <!-- 귀환 완료 축하 배너 -->
+                <div id="mission-complete-banner" class="hidden absolute top-20 left-1/2 -translate-x-1/2 bg-emerald-950/95 border-2 border-emerald-400 text-emerald-100 px-6 py-3.5 rounded-2xl text-base font-extrabold shadow-2xl z-20 text-center whitespace-nowrap">
+                </div>
+
+                <!-- 하단 범례 및 현재 위상각 안내 -->
+                <div class="absolute bottom-3 left-3 right-3 bg-slate-900/85 backdrop-blur border border-slate-800 rounded-lg px-3 py-2 flex items-center justify-between text-[11px] pointer-events-none">
+                    <div class="flex items-center gap-3">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>태양</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>출발 천체</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>도착 천체</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>우주선</span>
+                    </div>
+                    <div class="text-slate-300">
+                        현재 행성 간 위상각: <strong id="live-phase-angle" class="text-amber-300">0.0°</strong>
+                    </div>
+                </div>
+
+                <!-- 알림 토스트 메시지 (alert 대체) -->
+                <div id="toast-banner" class="hidden absolute top-16 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-sky-400/60 text-sky-200 px-4 py-2 rounded-lg text-xs font-semibold shadow-xl z-20 transition-all">
+                </div>
+            </section>
+
+            <!-- 오른쪽 수치와 그래프 (3칸) -->
+            <section class="col-span-3 bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between overflow-hidden">
+                <!-- 실시간 계산 수치 카드 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                        <h2 class="text-xs font-bold text-white">궤도 물리량 계산 결과</h2>
+                        <span class="text-[10px] text-slate-400">단순화 이체 모델</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">전이궤도 긴반지름 (a)</div>
+                            <div id="val-a" class="text-sm font-bold text-sky-300 mt-0.5">0.00 AU</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">전이궤도 이심률 (e)</div>
+                            <div id="val-e" class="text-sm font-bold text-indigo-300 mt-0.5">0.000</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">전이궤도 공전주기 (P)</div>
+                            <div id="val-p" class="text-sm font-bold text-white mt-0.5">0.00 년</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">도착 소요 시간 (P/2)</div>
+                            <div id="val-tof" class="text-sm font-bold text-emerald-300 mt-0.5">0.00 년</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">출발 시 속력 (v₁)</div>
+                            <div id="val-v1" class="text-sm font-bold text-amber-300 mt-0.5">0.00 km/s</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">원점 도달 속력 (v₂)</div>
+                            <div id="val-v2" class="text-sm font-bold text-rose-300 mt-0.5">0.00 km/s</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">발사 적기 위상각 (θ)</div>
+                            <div id="val-phase" class="text-sm font-bold text-amber-200 mt-0.5">0.0°</div>
+                        </div>
+                        <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2">
+                            <div class="text-[10px] text-slate-400">두 행성 회합주기 (S)</div>
+                            <div id="val-synodic" class="text-sm font-bold text-purple-300 mt-0.5">2.14 년</div>
+                        </div>
+                    </div>
+
+                    <!-- 실시간 우주선 상태 -->
+                    <div class="bg-sky-950/40 border border-sky-800/50 rounded-lg p-2 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">현재 태양 거리</span>
+                            <strong id="val-cur-r" class="text-sky-200">1.00 AU</strong>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-slate-400 block">현재 우주선 속력</span>
+                            <strong id="val-cur-v" class="text-emerald-300">29.78 km/s</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 하단 거리-속력 그래프 -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 flex flex-col h-48 mt-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-slate-300">거리(AU)에 따른 궤도 속력(km/s)</span>
+                        <span class="text-[10px] text-emerald-400">● 현재 위치</span>
+                    </div>
+                    <div class="flex-1 relative w-full h-full">
+                        <canvas id="graph-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 설명 모달 -->
+        <div id="desc-modal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div class="w-[680px] max-h-[560px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-6 flex flex-col">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+                    <span class="text-base font-bold text-white">시뮬레이션 설명</span>
+                    <button id="btn-close-desc" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+                        닫기
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto thin-scroll pr-1 pt-4 space-y-4 text-sm leading-relaxed text-slate-200">
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
+                        <h3 class="text-sm font-bold text-sky-400">목적</h3>
+                        <p class="text-slate-200">호만 전이 궤도를 돌 때, 행성의 위치관계(위상각) 및 소요시간을 케플러 제3법칙을 통해 분석하여 최종적으로 귀환을 목표로 하여 최종 소요시간과 이에 따른 호만전이 궤도를 보여주는 프로그램이다.</p>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
+                        <h3 class="text-sm font-bold text-amber-400">원리와 수식</h3>
+                        <p class="text-slate-200">호만전이 궤도의 장반경을 알아내어 소요시간을 케플러 제3법칙(<span id="desc-katex-kepler"></span>)(<span id="desc-katex-t"></span>:공전주기/년, <span id="desc-katex-a"></span>:호만전이 궤도 긴반지름/AU)을 통해 알아낼 수 있으며, 행성의 공전주기를 알면 귀환궤도에서 필요한 위상각 및 회합주기(<span id="desc-katex-synodic"></span>)를 구할 수 있다.</p>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
+                        <h3 class="text-sm font-bold text-emerald-400">사용 방법</h3>
+                        <p class="text-slate-200">왼쪽 창에서  호만전이 긴반지름을 바꾸어 초기 위상각 및 분출속도와 로켓이 호만전이 궤도를 따라 이동하는 걸 관찰한다. 귀환궤도에서 각 행성의 공전주기를 통해 회합주기를 구하고, 이를 통해 위상각을 계산하면 분출속도와 로켓이 호만전이 궤도를 따라 이동하는 걸 관찰한다.</p>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-1.5">
+                        <h3 class="text-sm font-bold text-rose-400">한계점</h3>
+                        <p class="text-slate-200">다른 행성의 중력은 무시하며, 행성의 공전궤도가 원궤도라고 가정한다. 이 조건을 통해 행성의 운동을 단순화하여 로켓의 이동 경로 및 움직임 또한 단순화시킨다.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 탐구 문제 플로팅 창 (작고 드래그 가능하며 시뮬레이션 조작 방해 없음) -->
+        <div id="quiz-window" class="hidden absolute top-16 left-[335px] w-[360px] bg-slate-900/95 backdrop-blur-md border border-indigo-500/60 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+            <!-- 드래그 핸들 제목 바 -->
+            <div id="quiz-drag-handle" class="px-3.5 py-2 bg-indigo-950/90 border-b border-indigo-500/40 flex items-center justify-between cursor-move">
+                <div class="flex items-center gap-2 pointer-events-none">
+                    <span class="text-xs font-bold text-indigo-200">탐구 문제</span>
+                    <span id="quiz-badge" class="px-2 py-0.5 rounded bg-indigo-500/30 border border-indigo-400/40 text-[11px] font-bold text-sky-200">
+                        문제 1 · 기본
+                    </span>
+                </div>
+                <button id="btn-close-quiz" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 transition">
+                    닫기
+                </button>
+            </div>
+
+            <!-- 문제 본문 영역 -->
+            <div class="p-3.5 space-y-2.5 text-xs">
+                <p id="quiz-question-text" class="text-slate-100 font-medium leading-relaxed bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+                </p>
+
+                <!-- 보기 목록 -->
+                <div id="quiz-options" class="space-y-1.5">
+                </div>
+
+                <!-- 정답 및 해설 영역 (정답 확인 전에는 숨김) -->
+                <div id="quiz-feedback" class="hidden rounded-lg p-2.5 border text-[11px] leading-relaxed space-y-1">
+                    <div id="quiz-result-title" class="font-bold"></div>
+                    <div id="quiz-answer-line" class="font-semibold"></div>
+                    <div id="quiz-explanation-text" class="text-slate-200 pt-0.5"></div>
+                </div>
+
+                <!-- 세 문제 모두 완료 시 최종 점수 요약 -->
+                <div id="quiz-summary" class="hidden bg-indigo-950/70 border border-indigo-400/50 rounded-lg p-2.5 flex items-center justify-between">
+                    <span class="text-xs font-bold text-indigo-200">
+                        총 맞은 개수: <strong id="quiz-score-text" class="text-amber-300">0 / 3</strong>
+                    </span>
+                    <button id="btn-quiz-retry" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">
+                        다시 풀기
+                    </button>
+                </div>
+
+                <!-- 하단 탐색 및 정답 확인 버튼 -->
+                <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-quiz-prev" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-semibold border border-slate-700 transition">
+                            이전
+                        </button>
+                        <button id="btn-quiz-next" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-[11px] font-semibold border border-slate-700 transition">
+                            다음
+                        </button>
+                    </div>
+                    <button id="btn-quiz-check" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow transition">
+                        정답 확인
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 천문 시뮬레이션 상수 및 단순화 이체 모델 데이터
+         * - 케플러 제3법칙: P^2 = a^3 (단위: AU, 년)
+         * - 회합주기: 1 / S = |1 / P - 1 / Q|
+         * - 활력방정식(Vis-viva): v = v_earth * sqrt(2/r - 1/a), v_earth = 29.78 km/s
+         * ============================================================================
+         */
+        const V_EARTH = 29.78; // 지구 평균 공전 속력 (km/s)
+        const PLANETS = [
+            { name: '수성', a: 0.39, color: '#94a3b8', radius: 4.5 },
+            { name: '금성', a: 0.72, color: '#fbbf24', radius: 6.0 },
+            { name: '지구', a: 1.00, color: '#38bdf8', radius: 6.5 },
+            { name: '화성', a: 1.52, color: '#f87171', radius: 5.5 },
+            { name: '목성', a: 5.20, color: '#fdba74', radius: 9.5 },
+            { name: '토성', a: 9.58, color: '#fde047', radius: 8.5 }
+        ];
+
+        // DOM 요소 참조
+        const appStage = document.getElementById('app-stage');
+        const orbitCanvas = document.getElementById('orbit-canvas');
+        const orbitCtx = orbitCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('graph-canvas');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        const selectOrigin = document.getElementById('select-origin');
+        const selectTarget = document.getElementById('select-target');
+        const sliderA = document.getElementById('slider-a');
+        const labelSliderA = document.getElementById('label-slider-a');
+        const txtPeri = document.getElementById('txt-peri');
+        const txtAphe = document.getElementById('txt-aphe');
+
+        // 시뮬레이션 상태 객체
+        const state = {
+            originIdx: 2,          // 출발 행성 (기본: 지구)
+            targetIdx: 3,          // 도착 행성 (기본: 화성)
+            transferA: 0.00,       // 사용자 설정 전이궤도 긴반지름 (AU)
+            idealA: 1.26,          // 정확한 호만 전이궤도 긴반지름 (r1 + r2) / 2
+            eccentricity: 0,       // 전이궤도 이심률 e
+            periodP: 0,            // 전이궤도 공전주기 P (년)
+            tof: 0,                // 편도 도달 시간 P / 2 (년)
+            v1: 0,                 // 출발 시 속력 (km/s)
+            v2: 0,                 // 원점 도달 속력 (km/s)
+            launchPhaseDeg: 0,     // 발사 적기 위상각 (도)
+            synodicPeriod: 2.14,   // 두 행성 회합주기 S (년)
+            returnPhaseDeg: 0,     // 귀환 발사 적기 위상각 (도)
+            returnWaitYears: 0,    // 도착 후 귀환 발사까지 대기 시간 (년)
+
+            // 실시간 애니메이션 상태
+            phase: 'IDLE',         // IDLE | OUTBOUND | OUTBOUND_FAIL | ARRIVED | WAIT_RETURN | RETURNING | RETURN_FAIL | COMPLETED
+            paused: false,
+            speedMultiplier: 1.0,
+            elapsedYears: 0,
+            phaseElapsed: 0,
+            waitTargetYears: 0,
+            returnIsCorrect: false,
+
+            // 각도 (라디안)
+            originAngle: 0,
+            targetAngle: 0,
+            shipAngle: 0,
+            shipR: 1.00,
+            shipV: 29.78,
+            transferStartAngle: 0, // 전이 타원의 출발 기준 각도
+            transferR1: 1.00,
+            transferR2: 1.52,
+            trail: []
+        };
+
+        /**
+         * 1280 x 720 비율 유지 자동 스케일링
+         */
+        let currentStageScale = 1;
+        function fitViewport() {
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 720;
+            if (vw <= 0 || vh <= 0) return;
+            const scaleX = vw / 1280;
+            const scaleY = vh / 720;
+            const scale = Math.max(0.2, Math.min(scaleX, scaleY));
+            currentStageScale = scale;
+            appStage.style.transform = `scale(${scale})`;
+        }
+
+        /**
+         * KaTeX 수식 렌더링
+         */
+        function renderKaTeX() {
+            if (typeof katex === 'undefined') return;
+            try {
+                katex.render('P^2 = a^3', document.getElementById('katex-kepler'), { throwOnError: false });
+                katex.render('\\frac{1}{S} = \\left|\\frac{1}{P} - \\frac{1}{Q}\\right|', document.getElementById('katex-synodic'), { throwOnError: false });
+                katex.render('v = v_{\\oplus}\\sqrt{\\frac{2}{r} - \\frac{1}{a}}', document.getElementById('katex-visviva'), { throwOnError: false });
+
+                katex.render('T^2 = a^3', document.getElementById('desc-katex-kepler'), { throwOnError: false });
+                katex.render('T', document.getElementById('desc-katex-t'), { throwOnError: false });
+                katex.render('a', document.getElementById('desc-katex-a'), { throwOnError: false });
+                katex.render('\\frac{1}{S} = \\left|\\frac{1}{P_1} - \\frac{1}{P_2}\\right|', document.getElementById('desc-katex-synodic'), { throwOnError: false });
+            } catch (err) {
+                console.error('KaTeX 렌더링 오류:', err);
+            }
+        }
+
+        /**
+         * 토스트 알림 배너 표시 (alert 대체)
+         */
+        let toastTimer = null;
+        function showToast(msg, colorClass = 'text-sky-200') {
+            const banner = document.getElementById('toast-banner');
+            banner.textContent = msg;
+            banner.className = `absolute top-20 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-sky-400/60 ${colorClass} px-4 py-2 rounded-lg text-xs font-semibold shadow-xl z-20 transition-all`;
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3200);
+        }
+
+        /**
+         * 각도를 [0, 360) 범위로 정규화
+         */
+        function normalizeDeg(deg) {
+            return ((deg % 360) + 360) % 360;
+        }
+
+        /**
+         * 두 행성 간의 상대 위상각(도착 행성 각도 - 출발 행성 각도, [0, 360)) 계산
+         */
+        function getCurrentPhaseDeg() {
+            const diffRad = state.targetAngle - state.originAngle;
+            return normalizeDeg((diffRad * 180) / Math.PI);
+        }
+
+        /**
+         * 물리량 재계산 및 화면 수치 업데이트
+         */
+        function recalculatePhysics(resetPositions = false) {
+            const origin = PLANETS[state.originIdx];
+            const target = PLANETS[state.targetIdx];
+            const r1 = origin.a;
+            const r2 = target.a;
+
+            const p1 = Math.pow(r1, 1.5);
+            const p2 = Math.pow(r2, 1.5);
+            state.idealA = (r1 + r2) / 2;
+
+            // 회합주기 S 계산: 1/S = |1/P1 - 1/P2|
+            if (Math.abs(p1 - p2) < 1e-6) {
+                state.synodicPeriod = 0;
+            } else {
+                state.synodicPeriod = 1 / Math.abs(1 / p1 - 1 / p2);
+            }
+
+            // 사용자 설정 전이궤도 긴반지름(a) 기반 계산
+            const a = state.transferA;
+            labelSliderA.textContent = `${a.toFixed(2)} AU`;
+
+            if (a <= 0.001) {
+                state.eccentricity = 0;
+                state.periodP = 0;
+                state.tof = 0;
+                state.v1 = 0;
+                state.v2 = 0;
+                state.launchPhaseDeg = 0;
+                txtPeri.textContent = '0.00 AU';
+                txtAphe.textContent = '0.00 AU';
+            } else {
+                // 출발점 r1에서 반대편 정점 rFar = 2a - r1 까지의 전이 타원
+                const rFar = Math.max(0.05, 2 * a - r1);
+                const rPeri = Math.min(r1, rFar);
+                const rAphe = Math.max(r1, rFar);
+
+                state.eccentricity = (rAphe - rPeri) / (rAphe + rPeri);
+                state.periodP = Math.pow(a, 1.5);
+                state.tof = state.periodP / 2;
+
+                const term1 = Math.max(0, 2 / r1 - 1 / a);
+                const term2 = Math.max(0, 2 / rFar - 1 / a);
+                state.v1 = V_EARTH * Math.sqrt(term1);
+                state.v2 = V_EARTH * Math.sqrt(term2);
+
+                // 발사 적기 위상각: 도착 시점에 목표 행성이 180도 위치에 오도록 하는 초기 위상각
+                const targetTravelDeg = (state.tof / p2) * 360;
+                state.launchPhaseDeg = normalizeDeg(180 - targetTravelDeg);
+
+                txtPeri.textContent = `${rPeri.toFixed(2)} AU`;
+                txtAphe.textContent = `${rAphe.toFixed(2)} AU`;
+            }
+
+            // 귀환 발사 적기 위상각 (도착 행성 기준 출발 행성의 위상각)
+            const idealTof = Math.pow(state.idealA, 1.5) / 2;
+            const originReturnTravelDeg = (idealTof / p1) * 360;
+            state.returnPhaseDeg = normalizeDeg(180 - originReturnTravelDeg);
+
+            if (resetPositions) {
+                state.phase = 'IDLE';
+                state.paused = false;
+                state.elapsedYears = 0;
+                state.phaseElapsed = 0;
+                state.trail = [];
+                state.originAngle = 0;
+                // 발사 적기 위상각이 계산된 경우 해당 위상각 위치에 도착 행성 배치
+                const initPhaseDeg = a > 0.001 ? state.launchPhaseDeg : normalizeDeg(180 - (idealTof / p2) * 360);
+                state.targetAngle = (initPhaseDeg * Math.PI) / 180;
+                state.shipAngle = state.originAngle;
+                state.shipR = r1;
+                state.shipV = V_EARTH / Math.sqrt(r1);
+                updateReturnPanelUI();
+            }
+
+            updateNumericCards();
+            updateHintContent();
+        }
+
+        /**
+         * 오른쪽 수치 카드 업데이트
+         */
+        function updateNumericCards() {
+            document.getElementById('val-a').textContent = `${state.transferA.toFixed(2)} AU`;
+            document.getElementById('val-e').textContent = state.eccentricity.toFixed(3);
+            document.getElementById('val-p').textContent = `${state.periodP.toFixed(2)} 년`;
+            document.getElementById('val-tof').textContent = `${state.tof.toFixed(2)} 년`;
+            document.getElementById('val-v1').textContent = `${state.v1.toFixed(2)} km/s`;
+            document.getElementById('val-v2').textContent = `${state.v2.toFixed(2)} km/s`;
+            document.getElementById('val-phase').textContent = `${state.launchPhaseDeg.toFixed(1)}°`;
+            document.getElementById('val-synodic').textContent = state.synodicPeriod > 0 ? `${state.synodicPeriod.toFixed(2)} 년` : '-';
+
+            document.getElementById('val-cur-r').textContent = `${state.shipR.toFixed(2)} AU`;
+            document.getElementById('val-cur-v').textContent = `${state.shipV.toFixed(2)} km/s`;
+            document.getElementById('sim-elapsed-time').textContent = `${state.elapsedYears.toFixed(2)} 년`;
+            document.getElementById('live-phase-angle').textContent = `${getCurrentPhaseDeg().toFixed(1)}°`;
+        }
+
+        /**
+         * 귀환 미션 패널 UI 및 상태 배지 갱신
+         */
+        function updateReturnPanelUI() {
+            const badge = document.getElementById('sim-phase-badge');
+            const msg = document.getElementById('return-status-msg');
+            const inSyn = document.getElementById('input-synodic');
+            const inAng = document.getElementById('input-return-angle');
+            const btnRet = document.getElementById('btn-return-launch');
+            const btnVerify = document.getElementById('btn-verify-4au');
+            const btnLaunch = document.getElementById('btn-launch');
+
+            const isLocked = state.phase !== 'IDLE';
+            selectOrigin.disabled = isLocked;
+            selectTarget.disabled = isLocked;
+            sliderA.disabled = isLocked;
+            btnVerify.disabled = isLocked;
+            btnLaunch.disabled = isLocked;
+
+            [selectOrigin, selectTarget, sliderA, btnVerify, btnLaunch].forEach((el) => {
+                if (isLocked) {
+                    el.classList.add('opacity-50', 'cursor-not-allowed');
+                } else {
+                    el.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            });
+
+            const originName = PLANETS[state.originIdx].name;
+            const targetName = PLANETS[state.targetIdx].name;
+
+            inSyn.disabled = true;
+            inAng.disabled = true;
+            btnRet.disabled = true;
+
+            switch (state.phase) {
+                case 'IDLE':
+                    badge.textContent = '발사 대기';
+                    badge.className = 'px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold text-sm';
+                    msg.textContent = `긴반지름(a)을 호만 전이 궤도 값(${state.idealA.toFixed(2)} AU)으로 맞추고 탐사선을 발사하세요.`;
+                    document.getElementById('mission-complete-banner').classList.add('hidden');
+                    break;
+                case 'OUTBOUND':
+                case 'OUTBOUND_FAIL':
+                    badge.textContent = '목표 행성 항행 중';
+                    badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-sm';
+                    msg.textContent = `${originName}에서 출발하여 전이 궤도를 따라 비행 중입니다.`;
+                    document.getElementById('mission-complete-banner').classList.add('hidden');
+                    break;
+                case 'ARRIVED':
+                    badge.textContent = `${targetName} 도착 (공전 정지)`;
+                    badge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-sm';
+                    msg.textContent = `${targetName}에 도착했습니다! 회합주기와 귀환 위상각을 입력해 ${originName}(으)로 귀환하세요.`;
+                    inSyn.disabled = false;
+                    inAng.disabled = false;
+                    btnRet.disabled = false;
+                    break;
+                case 'WAIT_RETURN':
+                    badge.textContent = '귀환 위상각 대기 중';
+                    badge.className = 'px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 font-bold text-sm';
+                    msg.textContent = `입력한 귀환 위상각 위치까지 공전하며 귀환 발사 타이밍을 맞추고 있습니다.`;
+                    break;
+                case 'RETURNING':
+                case 'RETURN_FAIL':
+                    badge.textContent = '귀환 궤도 비행 중';
+                    badge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-sm';
+                    msg.textContent = `${targetName}에서 출발하여 ${originName} 궤도로 귀환 비행 중입니다.`;
+                    break;
+                case 'COMPLETED':
+                    badge.textContent = '귀환 완료';
+                    badge.className = 'px-3 py-1 rounded-lg bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 font-extrabold text-base';
+                    msg.textContent = `귀환완료! 총 ${state.elapsedYears.toFixed(2)} 년 걸렸습니다.`;
+                    const completeBanner = document.getElementById('mission-complete-banner');
+                    completeBanner.textContent = `귀환완료! 총 ${state.elapsedYears.toFixed(2)} 년 걸렸습니다.`;
+                    completeBanner.classList.remove('hidden');
+                    break;
+            }
+        }
+
+        /**
+         * 행성별 힌트 표 내용 갱신
+         */
+        function updateHintContent() {
+            const origin = PLANETS[state.originIdx];
+            const target = PLANETS[state.targetIdx];
+            const pOrigin = Math.pow(origin.a, 1.5);
+
+            let html = `<div class="font-bold text-amber-300 mb-1">현재 미션 (${target.name} → ${origin.name} 귀환)</div>`;
+            html += `<div class="mb-1.5">• 정확한 회합주기: <strong>${state.synodicPeriod.toFixed(2)} 년</strong><br>• 정확한 귀환 위상각: <strong>${state.returnPhaseDeg.toFixed(1)}°</strong></div>`;
+            html += `<div class="font-bold text-slate-300 border-t border-amber-500/30 pt-1 mb-1">${origin.name} 기준 행성별 귀환 수치</div>`;
+            html += `<table class="w-full text-left border-collapse text-[10px]"><thead><tr class="text-amber-300/90 border-b border-amber-500/20"><th>행성</th><th>주기(년)</th><th>회합(년)</th><th>귀환각</th></tr></thead><tbody>`;
+
+            PLANETS.forEach((pl, idx) => {
+                if (idx === state.originIdx) return;
+                const pPl = Math.pow(pl.a, 1.5);
+                const syn = 1 / Math.abs(1 / pOrigin - 1 / pPl);
+                const aHohm = (origin.a + pl.a) / 2;
+                const tofHohm = Math.pow(aHohm, 1.5) / 2;
+                const retAngle = normalizeDeg(180 - (tofHohm / pOrigin) * 360);
+                html += `<tr class="border-b border-amber-500/10"><td>${pl.name}</td><td>${pPl.toFixed(2)}</td><td>${syn.toFixed(2)}</td><td>${retAngle.toFixed(1)}°</td></tr>`;
+            });
+            html += `</tbody></table>`;
+            document.getElementById('hint-box').innerHTML = html;
+        }
+
+        /**
+         * 탐사선 발사 실행
+         */
+        function launchSpacecraft() {
+            if (state.phase !== 'IDLE') {
+                showToast('시뮬레이션 진행 중에는 설정을 변경하거나 다시 발사할 수 없습니다. 초기화 후 이용해 주세요.', 'text-amber-300');
+                return;
+            }
+            if (state.originIdx === state.targetIdx) {
+                showToast('출발 행성과 도착 행성을 서로 다르게 선택해 주세요.', 'text-rose-300');
+                return;
+            }
+            if (state.transferA <= 0.01) {
+                showToast('먼저 전이궤도 긴반지름(a) 슬라이더를 조절해 값을 설정해 주세요.', 'text-amber-300');
+                return;
+            }
+
+            const r1 = PLANETS[state.originIdx].a;
+            const r2 = PLANETS[state.targetIdx].a;
+            const rFar = 2 * state.transferA - r1;
+
+            // 긴반지름이 정확한 호만 전이 궤도 (r1 + r2)/2 와 일치하는지 확인 (오차 0.04 AU 허용)
+            const isExactHohmann = Math.abs(state.transferA - state.idealA) <= 0.04;
+
+            state.elapsedYears = 0;
+            state.phaseElapsed = 0;
+            state.paused = false;
+            document.getElementById('btn-pause').textContent = '일시정지';
+            state.trail = [];
+
+            state.originAngle = 0;
+            const p2 = Math.pow(r2, 1.5);
+            const targetTravelDeg = (state.tof / p2) * 360;
+            const startPhaseDeg = normalizeDeg(180 - targetTravelDeg);
+            state.targetAngle = (startPhaseDeg * Math.PI) / 180;
+
+            state.transferStartAngle = state.originAngle;
+            state.transferR1 = r1;
+            state.transferR2 = Math.max(0.08, rFar);
+            state.shipAngle = state.originAngle;
+            state.shipR = r1;
+            state.phase = isExactHohmann ? 'OUTBOUND' : 'OUTBOUND_FAIL';
+
+            updateReturnPanelUI();
+            if (!isExactHohmann) {
+                showToast(`긴반지름(${state.transferA.toFixed(2)} AU)이 호만 전이 궤도(${state.idealA.toFixed(2)} AU)와 달라 목표 행성을 빗나갑니다!`, 'text-rose-300');
+            } else {
+                showToast('호만 전이 궤도로 탐사선을 발사했습니다!', 'text-emerald-300');
+            }
+        }
+
+        /**
+         * 귀환 미션 발사 실행
+         */
+        function startReturnMission() {
+            if (state.phase !== 'ARRIVED') return;
+
+            const userSyn = parseFloat(document.getElementById('input-synodic').value);
+            const userAng = parseFloat(document.getElementById('input-return-angle').value);
+
+            if (isNaN(userSyn) || isNaN(userAng)) {
+                showToast('회합주기와 귀환 위상각을 모두 숫자로 입력해 주세요.', 'text-amber-300');
+                return;
+            }
+
+            const synOk = Math.abs(userSyn - state.synodicPeriod) <= 0.12;
+            const angDiff = Math.abs(((userAng - state.returnPhaseDeg + 540) % 360) - 180);
+            const angOk = angDiff <= 6.0;
+
+            state.returnIsCorrect = synOk && angOk;
+
+            // 현재 목표 행성 기준 출발 행성의 위상각
+            const curRelDeg = normalizeDeg(((state.originAngle - state.targetAngle) * 180) / Math.PI);
+            const targetRelDeg = normalizeDeg(userAng);
+
+            const pOrigin = Math.pow(PLANETS[state.originIdx].a, 1.5);
+            const pTarget = Math.pow(PLANETS[state.targetIdx].a, 1.5);
+            const wOrigin = 360 / pOrigin;
+            const wTarget = 360 / pTarget;
+            const relRate = wOrigin - wTarget; // 도/년
+
+            // 입력한 귀환 위상각(targetRelDeg)에 도달하기까지 필요한 공전 대기 시간 계산
+            let deltaDeg = normalizeDeg(targetRelDeg - curRelDeg);
+            let waitYears = 0;
+            if (relRate > 0) {
+                waitYears = deltaDeg / relRate;
+            } else if (relRate < 0) {
+                const backDeg = normalizeDeg(curRelDeg - targetRelDeg);
+                waitYears = backDeg / Math.abs(relRate);
+            }
+            if (waitYears < 0.02) waitYears += Math.abs(userSyn) > 0.1 ? Math.abs(userSyn) : state.synodicPeriod;
+
+            state.waitTargetYears = waitYears;
+            state.phaseElapsed = 0;
+            state.paused = false;
+            state.phase = 'WAIT_RETURN';
+            updateReturnPanelUI();
+            showToast('공전을 재개하여 입력한 귀환 위상각 위치까지 이동합니다.', 'text-purple-200');
+        }
+
+        /**
+         * 케플러 방정식(근일이각 E -> 진근이각 nu, 반지름 r) 계산 헬퍼
+         */
+        function propagateTransferOrbit(progress01, rStart, rEnd) {
+            const a = (rStart + rEnd) / 2;
+            const e = Math.abs(rEnd - rStart) / (rStart + rEnd);
+            const isOutward = rEnd >= rStart;
+
+            // 평균근이각 M: 외행성 전이는 0 -> pi, 내행성 전이는 pi -> 2*pi
+            const M = isOutward ? progress01 * Math.PI : Math.PI + progress01 * Math.PI;
+
+            // 뉴턴-랩슨법으로 이심근이각 E 계산: M = E - e * sin(E)
+            let E = M;
+            for (let i = 0; i < 6; i++) {
+                E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+            }
+
+            // 진근이각 nu 계산
+            const sinNu = (Math.sqrt(1 - e * e) * Math.sin(E)) / (1 - e * Math.cos(E));
+            const cosNu = (Math.cos(E) - e) / (1 - e * Math.cos(E));
+            let nu = Math.atan2(sinNu, cosNu);
+            if (nu < 0) nu += 2 * Math.PI;
+
+            const r = a * (1 - e * Math.cos(E));
+            const sweptAngle = isOutward ? nu : nu - Math.PI;
+            const v = V_EARTH * Math.sqrt(Math.max(0, 2 / r - 1 / a));
+
+            return { r, sweptAngle, v };
+        }
+
+        /**
+         * 매 프레임 물리 시뮬레이션 업데이트
+         */
+        let lastTimestamp = null;
+        function updateSimulation(dtSec) {
+            if (state.paused) return;
+
+            // 1초당 0.35년 진행 (배속 적용)
+            const dtYears = dtSec * 0.35 * state.speedMultiplier;
+
+            const origin = PLANETS[state.originIdx];
+            const target = PLANETS[state.targetIdx];
+            const wOrigin = (2 * Math.PI) / Math.pow(origin.a, 1.5);
+            const wTarget = (2 * Math.PI) / Math.pow(target.a, 1.5);
+
+            if (state.phase === 'IDLE' || state.phase === 'ARRIVED' || state.phase === 'COMPLETED') {
+                // 발사 전 대기, 목표 행성 도착 정지, 귀환 완료 시 행성 공전 및 경과 시간 정지
+                if (state.phase === 'IDLE') {
+                    state.shipAngle = state.originAngle;
+                    state.shipR = origin.a;
+                    state.shipV = state.v1 > 0 ? state.v1 : V_EARTH / Math.sqrt(origin.a);
+                } else if (state.phase === 'ARRIVED') {
+                    state.shipAngle = state.targetAngle;
+                    state.shipR = target.a;
+                    state.shipV = V_EARTH / Math.sqrt(target.a);
+                } else if (state.phase === 'COMPLETED') {
+                    state.shipAngle = state.originAngle;
+                    state.shipR = origin.a;
+                    state.shipV = V_EARTH / Math.sqrt(origin.a);
+                }
+                return;
+            }
+
+            // 공전 및 경과 시간 진행
+            state.elapsedYears += dtYears;
+            state.phaseElapsed += dtYears;
+            state.originAngle += wOrigin * dtYears;
+            state.targetAngle += wTarget * dtYears;
+
+            if (state.phase === 'OUTBOUND' || state.phase === 'OUTBOUND_FAIL') {
+                const progress = Math.min(1, state.phaseElapsed / state.tof);
+                const pos = propagateTransferOrbit(progress, state.transferR1, state.transferR2);
+                state.shipAngle = state.transferStartAngle + pos.sweptAngle;
+                state.shipR = pos.r;
+                state.shipV = pos.v;
+                state.trail.push({ angle: state.shipAngle, r: state.shipR });
+                if (state.trail.length > 260) state.trail.shift();
+
+                if (progress >= 1) {
+                    if (state.phase === 'OUTBOUND') {
+                        state.phase = 'ARRIVED';
+                        state.shipAngle = state.targetAngle;
+                        state.shipR = target.a;
+                        updateReturnPanelUI();
+                        showToast(`${target.name}에 성공적으로 도착했습니다! 이제 귀환 궤도를 계산해 보세요.`, 'text-amber-300');
+                    } else {
+                        state.phase = 'IDLE';
+                        updateReturnPanelUI();
+                        showToast(`목표 행성(${target.name}) 궤도에 도달하지 못해 도착에 실패했습니다. 초기화 후 다시 시도하세요.`, 'text-rose-300');
+                    }
+                }
+            } else if (state.phase === 'WAIT_RETURN') {
+                state.shipAngle = state.targetAngle;
+                state.shipR = target.a;
+                state.shipV = V_EARTH / Math.sqrt(target.a);
+
+                if (state.phaseElapsed >= state.waitTargetYears) {
+                    // 귀환 전이 궤도 시작
+                    state.phaseElapsed = 0;
+                    state.transferStartAngle = state.targetAngle;
+                    state.transferR1 = target.a;
+                    state.transferR2 = origin.a;
+                    state.trail = [];
+                    state.phase = state.returnIsCorrect ? 'RETURNING' : 'RETURN_FAIL';
+                    updateReturnPanelUI();
+                    showToast('귀환 궤도로 분사하여 출발 행성을 향해 출발했습니다!', 'text-amber-300');
+                }
+            } else if (state.phase === 'RETURNING' || state.phase === 'RETURN_FAIL') {
+                const idealTof = Math.pow(state.idealA, 1.5) / 2;
+                const progress = Math.min(1, state.phaseElapsed / idealTof);
+                const pos = propagateTransferOrbit(progress, state.transferR1, state.transferR2);
+                state.shipAngle = state.transferStartAngle + pos.sweptAngle;
+                state.shipR = pos.r;
+                state.shipV = pos.v;
+                state.trail.push({ angle: state.shipAngle, r: state.shipR });
+                if (state.trail.length > 260) state.trail.shift();
+
+                if (progress >= 1) {
+                    if (state.phase === 'RETURNING') {
+                        state.phase = 'COMPLETED';
+                        state.shipAngle = state.originAngle;
+                        state.shipR = origin.a;
+                        updateReturnPanelUI();
+                    } else {
+                        state.phase = 'ARRIVED';
+                        state.shipAngle = state.targetAngle;
+                        state.shipR = target.a;
+                        state.trail = [];
+                        updateReturnPanelUI();
+                        showToast(`귀환 실패! 위상각 또는 회합주기 오차로 ${origin.name}을 만나지 못했습니다. 다시 입력해 보세요.`, 'text-rose-300');
+                    }
+                }
+            }
+        }
+
+        /**
+         * 캔버스 해상도 맞춤
+         */
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            const oRect = orbitCanvas.parentElement.getBoundingClientRect();
+            orbitCanvas.width = oRect.width * dpr;
+            orbitCanvas.height = oRect.height * dpr;
+            orbitCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const gRect = graphCanvas.parentElement.getBoundingClientRect();
+            graphCanvas.width = gRect.width * dpr;
+            graphCanvas.height = gRect.height * dpr;
+            graphCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        /**
+         * AU 거리를 캔버스 픽셀 반지름으로 변환 (비선형 스케일로 내행성~외행성 모두 시인성 확보)
+         */
+        function auToPx(au, maxRadiusPx, maxAuDisplay) {
+            return (Math.sqrt(au) / Math.sqrt(maxAuDisplay)) * maxRadiusPx;
+        }
+
+        /**
+         * 가운데 궤도 시뮬레이션 캔버스 그리기
+         */
+        function drawOrbitCanvas() {
+            const w = orbitCanvas.clientWidth;
+            const h = orbitCanvas.clientHeight;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            orbitCtx.clearRect(0, 0, w, h);
+
+            // 배경 별빛 점묘
+            orbitCtx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            for (let i = 0; i < 45; i++) {
+                const sx = ((i * 137.5) % w);
+                const sy = ((i * 293.3) % h);
+                orbitCtx.fillRect(sx, sy, 1.5, 1.5);
+            }
+
+            const origin = PLANETS[state.originIdx];
+            const target = PLANETS[state.targetIdx];
+            const rFarPreview = state.transferA > 0.01 ? Math.max(0.1, 2 * state.transferA - origin.a) : 0;
+            const maxAu = Math.max(origin.a, target.a, rFarPreview, 1.8) * 1.18;
+            const maxPx = Math.min(w, h) * 0.43;
+
+            // 태양계 전체 행성 궤도 가이드 (희미한 원)
+            PLANETS.forEach((pl, idx) => {
+                if (pl.a > maxAu) return;
+                const rPx = auToPx(pl.a, maxPx, maxAu);
+                const isSelected = idx === state.originIdx || idx === state.targetIdx;
+
+                orbitCtx.beginPath();
+                orbitCtx.arc(cx, cy, rPx, 0, Math.PI * 2);
+                if (idx === state.originIdx) {
+                    orbitCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+                    orbitCtx.lineWidth = 1.6;
+                } else if (idx === state.targetIdx) {
+                    orbitCtx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+                    orbitCtx.lineWidth = 1.6;
+                } else {
+                    orbitCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+                    orbitCtx.lineWidth = 1;
+                }
+                orbitCtx.stroke();
+
+                if (!isSelected) {
+                    orbitCtx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+                    orbitCtx.font = '10px Noto Sans KR';
+                    orbitCtx.fillText(pl.name, cx + rPx + 4, cy - 3);
+                }
+            });
+
+            // 호만 전이 궤도 점선 미리보기 (긴반지름 a > 0 일 때)
+            if (state.transferA > 0.01) {
+                const r1 = (state.phase === 'RETURNING' || state.phase === 'RETURN_FAIL') ? state.transferR1 : origin.a;
+                const r2 = (state.phase === 'RETURNING' || state.phase === 'RETURN_FAIL') ? state.transferR2 : rFarPreview;
+                const startAng = (state.phase === 'IDLE') ? state.originAngle : state.transferStartAngle;
+                const isFail = state.phase === 'OUTBOUND_FAIL' || state.phase === 'RETURN_FAIL';
+
+                orbitCtx.beginPath();
+                for (let step = 0; step <= 80; step++) {
+                    const t = step / 80;
+                    const pos = propagateTransferOrbit(t, r1, r2);
+                    const ang = startAng + pos.sweptAngle;
+                    const pxR = auToPx(pos.r, maxPx, maxAu);
+                    const px = cx + pxR * Math.cos(ang);
+                    const py = cy - pxR * Math.sin(ang);
+                    if (step === 0) orbitCtx.moveTo(px, py);
+                    else orbitCtx.lineTo(px, py);
+                }
+                orbitCtx.setLineDash([5, 5]);
+                orbitCtx.strokeStyle = isFail ? 'rgba(248, 113, 113, 0.85)' : 'rgba(52, 211, 153, 0.75)';
+                orbitCtx.lineWidth = 2;
+                orbitCtx.stroke();
+                orbitCtx.setLineDash([]);
+            }
+
+            // 우주선 비행 궤적 실선
+            if (state.trail.length > 1) {
+                orbitCtx.beginPath();
+                state.trail.forEach((pt, i) => {
+                    const pxR = auToPx(pt.r, maxPx, maxAu);
+                    const px = cx + pxR * Math.cos(pt.angle);
+                    const py = cy - pxR * Math.sin(pt.angle);
+                    if (i === 0) orbitCtx.moveTo(px, py);
+                    else orbitCtx.lineTo(px, py);
+                });
+                const isFail = state.phase === 'OUTBOUND_FAIL' || state.phase === 'RETURN_FAIL';
+                orbitCtx.strokeStyle = isFail ? '#f87171' : '#34d399';
+                orbitCtx.lineWidth = 2.4;
+                orbitCtx.stroke();
+            }
+
+            // 태양 그리기
+            const sunGrad = orbitCtx.createRadialGradient(cx, cy, 2, cx, cy, 20);
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(0.5, '#f59e0b');
+            sunGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            orbitCtx.fillStyle = sunGrad;
+            orbitCtx.beginPath();
+            orbitCtx.arc(cx, cy, 20, 0, Math.PI * 2);
+            orbitCtx.fill();
+
+            orbitCtx.fillStyle = '#fde047';
+            orbitCtx.beginPath();
+            orbitCtx.arc(cx, cy, 8, 0, Math.PI * 2);
+            orbitCtx.fill();
+
+            // 출발 행성 그리기
+            const rOriginPx = auToPx(origin.a, maxPx, maxAu);
+            const ox = cx + rOriginPx * Math.cos(state.originAngle);
+            const oy = cy - rOriginPx * Math.sin(state.originAngle);
+
+            // 위상각 보조선
+            orbitCtx.beginPath();
+            orbitCtx.moveTo(cx, cy);
+            orbitCtx.lineTo(ox, oy);
+            orbitCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            orbitCtx.lineWidth = 1;
+            orbitCtx.stroke();
+
+            orbitCtx.fillStyle = '#38bdf8';
+            orbitCtx.beginPath();
+            orbitCtx.arc(ox, oy, origin.radius, 0, Math.PI * 2);
+            orbitCtx.fill();
+            orbitCtx.fillStyle = '#bae6fd';
+            orbitCtx.font = 'bold 11px Noto Sans KR';
+            orbitCtx.fillText(`${origin.name} (출발)`, ox + 9, oy + 4);
+
+            // 도착 행성 그리기
+            const rTargetPx = auToPx(target.a, maxPx, maxAu);
+            const tx = cx + rTargetPx * Math.cos(state.targetAngle);
+            const ty = cy - rTargetPx * Math.sin(state.targetAngle);
+
+            orbitCtx.beginPath();
+            orbitCtx.moveTo(cx, cy);
+            orbitCtx.lineTo(tx, ty);
+            orbitCtx.strokeStyle = 'rgba(251, 113, 133, 0.25)';
+            orbitCtx.lineWidth = 1;
+            orbitCtx.stroke();
+
+            orbitCtx.fillStyle = '#fb7185';
+            orbitCtx.beginPath();
+            orbitCtx.arc(tx, ty, target.radius, 0, Math.PI * 2);
+            orbitCtx.fill();
+            orbitCtx.fillStyle = '#fecdd3';
+            orbitCtx.font = 'bold 11px Noto Sans KR';
+            orbitCtx.fillText(`${target.name} (도착)`, tx + 9, ty + 4);
+
+            // 우주선 그리기
+            const rShipPx = auToPx(state.shipR, maxPx, maxAu);
+            const sx = cx + rShipPx * Math.cos(state.shipAngle);
+            const sy = cy - rShipPx * Math.sin(state.shipAngle);
+
+            orbitCtx.fillStyle = '#34d399';
+            orbitCtx.beginPath();
+            orbitCtx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+            orbitCtx.fill();
+            orbitCtx.strokeStyle = '#ffffff';
+            orbitCtx.lineWidth = 1.2;
+            orbitCtx.stroke();
+        }
+
+        /**
+         * 오른쪽 거리(AU)-속력(km/s) 그래프 그리기
+         */
+        function drawSpeedGraph() {
+            const w = graphCanvas.clientWidth;
+            const h = graphCanvas.clientHeight;
+            graphCtx.clearRect(0, 0, w, h);
+
+            const padL = 34;
+            const padR = 12;
+            const padT = 10;
+            const padB = 22;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            // 축 그리기
+            graphCtx.strokeStyle = '#334155';
+            graphCtx.lineWidth = 1;
+            graphCtx.beginPath();
+            graphCtx.moveTo(padL, padT);
+            graphCtx.lineTo(padL, padT + plotH);
+            graphCtx.lineTo(padL + plotW, padT + plotH);
+            graphCtx.stroke();
+
+            const origin = PLANETS[state.originIdx];
+            const rFar = state.transferA > 0.01 ? Math.max(0.1, 2 * state.transferA - origin.a) : PLANETS[state.targetIdx].a;
+            const rMin = Math.min(origin.a, rFar, state.shipR) * 0.85;
+            const rMax = Math.max(origin.a, rFar, state.shipR) * 1.15;
+            const vMax = 55;
+
+            // 눈금 라벨
+            graphCtx.fillStyle = '#94a3b8';
+            graphCtx.font = '9px Noto Sans KR';
+            graphCtx.fillText(`${vMax}`, 6, padT + 8);
+            graphCtx.fillText('0', 18, padT + plotH);
+            graphCtx.fillText(`${rMin.toFixed(1)} AU`, padL, h - 6);
+            graphCtx.fillText(`${rMax.toFixed(1)} AU`, padL + plotW - 32, h - 6);
+
+            // 전이 궤도 속력 곡선
+            if (state.transferA > 0.01) {
+                graphCtx.beginPath();
+                let started = false;
+                for (let i = 0; i <= 50; i++) {
+                    const r = rMin + ((rMax - rMin) * i) / 50;
+                    const term = 2 / r - 1 / state.transferA;
+                    if (term <= 0) continue;
+                    const v = V_EARTH * Math.sqrt(term);
+                    const gx = padL + ((r - rMin) / (rMax - rMin)) * plotW;
+                    const gy = padT + plotH - (Math.min(v, vMax) / vMax) * plotH;
+                    if (!started) {
+                        graphCtx.moveTo(gx, gy);
+                        started = true;
+                    } else {
+                        graphCtx.lineTo(gx, gy);
+                    }
+                }
+                graphCtx.strokeStyle = '#38bdf8';
+                graphCtx.lineWidth = 1.8;
+                graphCtx.stroke();
+            }
+
+            // 현재 우주선 위치 점
+            const curX = padL + ((state.shipR - rMin) / Math.max(0.01, rMax - rMin)) * plotW;
+            const curY = padT + plotH - (Math.min(state.shipV, vMax) / vMax) * plotH;
+            graphCtx.fillStyle = '#34d399';
+            graphCtx.beginPath();
+            graphCtx.arc(Math.max(padL, Math.min(padL + plotW, curX)), Math.max(padT, Math.min(padT + plotH, curY)), 4, 0, Math.PI * 2);
+            graphCtx.fill();
+        }
+
+        /**
+         * 메인 애니메이션 루프
+         */
+        function animateLoop(timestamp) {
+            if (lastTimestamp === null) lastTimestamp = timestamp;
+            const dtSec = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            updateSimulation(dtSec);
+            updateNumericCards();
+            drawOrbitCanvas();
+            drawSpeedGraph();
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        /**
+         * 이벤트 바인딩
+         */
+        selectOrigin.addEventListener('change', (e) => {
+            if (state.phase !== 'IDLE') return;
+            state.originIdx = parseInt(e.target.value, 10);
+            recalculatePhysics(true);
+        });
+
+        selectTarget.addEventListener('change', (e) => {
+            if (state.phase !== 'IDLE') return;
+            state.targetIdx = parseInt(e.target.value, 10);
+            recalculatePhysics(true);
+        });
+
+        sliderA.addEventListener('input', (e) => {
+            if (state.phase !== 'IDLE') {
+                e.target.value = state.transferA.toFixed(2);
+                return;
+            }
+            state.transferA = parseFloat(e.target.value);
+            recalculatePhysics(state.phase === 'IDLE');
+        });
+
+        // 검증값 (a = 4 AU -> P = 8년, TOF = 4년)
+        document.getElementById('btn-verify-4au').addEventListener('click', () => {
+            if (state.phase !== 'IDLE') return;
+            state.transferA = 4.00;
+            sliderA.value = '4.00';
+            recalculatePhysics(true);
+            showToast('검증값 a = 4.00 AU 적용: 공전주기 P = 8.00년, 도착 시간 = 4.00년', 'text-indigo-200');
+        });
+
+        document.getElementById('btn-launch').addEventListener('click', launchSpacecraft);
+
+        document.getElementById('btn-pause').addEventListener('click', (e) => {
+            state.paused = !state.paused;
+            e.target.textContent = state.paused ? '계속하기' : '일시정지';
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', () => {
+            document.getElementById('hint-box').classList.toggle('hidden');
+        });
+
+        document.getElementById('btn-return-launch').addEventListener('click', startReturnMission);
+
+        // 배속 버튼
+        document.querySelectorAll('.speed-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.speedMultiplier = parseFloat(btn.dataset.speed);
+                document.querySelectorAll('.speed-btn').forEach((b) => {
+                    b.className = 'speed-btn px-1.5 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 hover:bg-slate-700';
+                });
+                btn.className = 'speed-btn px-1.5 py-0.5 rounded text-[11px] bg-sky-600 text-white font-bold';
+            });
+        });
+
+        // 초기화 버튼
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            state.originIdx = 2;
+            state.targetIdx = 3;
+            selectOrigin.value = '2';
+            selectTarget.value = '3';
+            state.transferA = 0.00;
+            sliderA.value = '0.00';
+            document.getElementById('input-synodic').value = '';
+            document.getElementById('input-return-angle').value = '';
+            document.getElementById('hint-box').classList.add('hidden');
+            recalculatePhysics(true);
+            showToast('시뮬레이션이 초기 상태로 재설정되었습니다.');
+        });
+
+        // 설명 모달 열기/닫기
+        document.getElementById('btn-desc').addEventListener('click', () => {
+            document.getElementById('desc-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-desc').addEventListener('click', () => {
+            document.getElementById('desc-modal').classList.add('hidden');
+        });
+
+        // 전체화면 버튼 (미리보기 등 미지원 환경 안전 처리)
+        document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        await document.documentElement.requestFullscreen();
+                    }
+                } else if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                }
+            } catch (err) {
+                // 전체화면 미지원 환경에서는 오류 없이 넘어감
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            fitViewport();
+            resizeCanvases();
+        });
+
+        function initApp() {
+            fitViewport();
+            renderKaTeX();
+            resizeCanvases();
+            recalculatePhysics(true); // 초기 긴반지름 0.00 AU 상태 반영
+            initQuizModule();
+            drawOrbitCanvas();
+            drawSpeedGraph();
+            requestAnimationFrame(animateLoop);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+        window.addEventListener('load', () => {
+            fitViewport();
+            renderKaTeX();
+            resizeCanvases();
+        });
+
+        /**
+         * ============================================================================
+         * 탐구 문제 창 로직 (문제 텍스트, 보기, 정답, 해설 원문 유지)
+         * ============================================================================
+         */
+        const QUIZ_DATA = [
+            {
+                number: 1,
+                stage: '기본',
+                question: '호만 전이 궤도의 긴반지름을 4AU로 작성한다면 공전 주기가 8년으로 나와서 목표 행성으로 가는데 필요한 시간은 절반인 4년이다.',
+                options: ['O', 'X'],
+                answerIndex: 0,
+                answerDisplay: 'O',
+                explanation: '케플러 제 3법칙에 의하면 공전주기의 제곱은 긴반지름의 세제곱과 같다. 따라서 긴반지름이 4AU라면 공전주기는 8년이며, 목표 행성까지 가는 시간은 그 절반이기에 4년이다.'
+            },
+            {
+                number: 2,
+                stage: '변화',
+                question: '호만전이 궤도의 긴반지름을 4AU에서 16AU로 증가시킨다면 목표 행성 도달 시간은 몇배가 되는가?',
+                options: ['1. 2배', '2. 4배', '3. 8배', '4. 16배'],
+                answerIndex: 2,
+                answerDisplay: '3. 8배',
+                explanation: '호만전이 궤도의 긴반지름이 4AU일 때는 공전주기가 케플러 제3법칙에 따라서 8년으로 목표 행성 도달 시간은 4년이다. 마찬가지로 16AU일 때도 계산한다면 공전주기는 64년, 목표 행성 도달 시간은 32년이다. 따라서 32/4=8배이다.'
+            },
+            {
+                number: 3,
+                stage: '적용',
+                question: '목표 행성에 도달한 뒤 다시 귀환궤도를 설정할 때, 화성 기준으로 회합주기가 2.14년, 귀환각도가 12.4도 일때, 도달 가능성 및 조작 변인 중 틀린 값이 옳게 짝지어진 보기를 고르시오.',
+                options: [
+                    '1.회합주기:O,귀환각도:O,도달가능',
+                    '2.회합주기:O,귀환각도:X,도달불가능',
+                    '3.회합주기:X,귀환각도:O,도달불가능',
+                    '4.회합주기:X,귀환각도:X,도달불가능'
+                ],
+                answerIndex: 1,
+                answerDisplay: '2.',
+                explanation: '화성의 공전 주기는 1.87년이고 지구의 공전주기는 1년으로 회합주기 공식을 통해 계산하면 2.14년이 나온다. 이때, 경과시간은 0.71년이 걸리므로 이에 따라 2.14년동안 화성 기준 지구가 360도 공전하니 0.71년 동안 몇도 공전하는지는 비례식을 통해 세우면 나오기에 이를 통해 귀환각을 유추하면 보기의 답이 아니다.'
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selected: [null, null, null],
+            checked: [false, false, false]
+        };
+
+        function renderQuizQuestion() {
+            const item = QUIZ_DATA[quizState.currentIndex];
+            const selectedIdx = quizState.selected[quizState.currentIndex];
+            const isChecked = quizState.checked[quizState.currentIndex];
+
+            document.getElementById('quiz-badge').textContent = `문제 ${item.number} · ${item.stage}`;
+            document.getElementById('quiz-question-text').textContent = item.question;
+
+            const optionsWrap = document.getElementById('quiz-options');
+            optionsWrap.innerHTML = '';
+
+            item.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = selectedIdx === idx;
+
+                let styleClass = 'w-full text-left px-3 py-2 rounded-lg border text-xs transition ';
+                if (isChecked) {
+                    if (idx === item.answerIndex) {
+                        styleClass += 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold';
+                    } else if (isSelected) {
+                        styleClass += 'bg-rose-950/80 border-rose-500 text-rose-200 font-semibold';
+                    } else {
+                        styleClass += 'bg-slate-950/50 border-slate-800 text-slate-400';
+                    }
+                } else if (isSelected) {
+                    styleClass += 'bg-indigo-600/30 border-indigo-400 text-white font-bold';
+                } else {
+                    styleClass += 'bg-slate-950/70 hover:bg-slate-800/90 border-slate-800 text-slate-200';
+                }
+
+                btn.className = styleClass;
+                btn.textContent = optText;
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[quizState.currentIndex]) return;
+                    quizState.selected[quizState.currentIndex] = idx;
+                    renderQuizQuestion();
+                });
+                optionsWrap.appendChild(btn);
+            });
+
+            // 정답 및 해설 표시 제어
+            const feedbackEl = document.getElementById('quiz-feedback');
+            if (isChecked) {
+                const isCorrect = selectedIdx === item.answerIndex;
+                feedbackEl.classList.remove('hidden');
+                feedbackEl.className = isCorrect
+                    ? 'rounded-lg p-2.5 border text-[11px] leading-relaxed space-y-1 bg-emerald-950/60 border-emerald-500/60'
+                    : 'rounded-lg p-2.5 border text-[11px] leading-relaxed space-y-1 bg-rose-950/60 border-rose-500/60';
+
+                const resTitle = document.getElementById('quiz-result-title');
+                resTitle.textContent = isCorrect ? '정답입니다!' : '틀렸습니다.';
+                resTitle.className = isCorrect ? 'font-bold text-emerald-300' : 'font-bold text-rose-300';
+
+                document.getElementById('quiz-answer-line').textContent = `정답: ${item.answerDisplay}`;
+                document.getElementById('quiz-answer-line').className = isCorrect ? 'font-semibold text-emerald-200' : 'font-semibold text-amber-300';
+                document.getElementById('quiz-explanation-text').textContent = `해설: ${item.explanation}`;
+            } else {
+                feedbackEl.classList.add('hidden');
+            }
+
+            // 세 문제를 모두 확인했을 때 최종 점수 및 다시 풀기 표시
+            const allChecked = quizState.checked.every(Boolean);
+            const summaryEl = document.getElementById('quiz-summary');
+            if (allChecked) {
+                let score = 0;
+                QUIZ_DATA.forEach((q, idx) => {
+                    if (quizState.selected[idx] === q.answerIndex) score++;
+                });
+                document.getElementById('quiz-score-text').textContent = `${score} / ${QUIZ_DATA.length}`;
+                summaryEl.classList.remove('hidden');
+            } else {
+                summaryEl.classList.add('hidden');
+            }
+
+            // 이전/다음 버튼 상태
+            document.getElementById('btn-quiz-prev').disabled = quizState.currentIndex === 0;
+            document.getElementById('btn-quiz-next').disabled = quizState.currentIndex === QUIZ_DATA.length - 1;
+        }
+
+        function initQuizModule() {
+            const quizWin = document.getElementById('quiz-window');
+            const dragHandle = document.getElementById('quiz-drag-handle');
+
+            document.getElementById('btn-quiz').addEventListener('click', () => {
+                quizWin.classList.toggle('hidden');
+                renderQuizQuestion();
+            });
+
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                quizWin.classList.add('hidden');
+            });
+
+            document.getElementById('btn-quiz-prev').addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuizQuestion();
+                }
+            });
+
+            document.getElementById('btn-quiz-next').addEventListener('click', () => {
+                if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuizQuestion();
+                }
+            });
+
+            document.getElementById('btn-quiz-check').addEventListener('click', () => {
+                const idx = quizState.currentIndex;
+                if (quizState.selected[idx] === null) {
+                    showToast('보기를 먼저 선택한 뒤 정답 확인을 눌러 주세요.', 'text-amber-300');
+                    return;
+                }
+                quizState.checked[idx] = true;
+                renderQuizQuestion();
+            });
+
+            document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+                quizState.currentIndex = 0;
+                quizState.selected = [null, null, null];
+                quizState.checked = [false, false, false];
+                renderQuizQuestion();
+            });
+
+            // 제목 바 드래그 이동 (마우스 및 터치 지원)
+            let isDragging = false;
+            let startClientX = 0;
+            let startClientY = 0;
+            let startLeft = 0;
+            let startTop = 0;
+
+            const onDragStart = (clientX, clientY) => {
+                isDragging = true;
+                startClientX = clientX;
+                startClientY = clientY;
+                startLeft = quizWin.offsetLeft;
+                startTop = quizWin.offsetTop;
+            };
+
+            const onDragMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                const scale = currentStageScale || 1;
+                const dx = (clientX - startClientX) / scale;
+                const dy = (clientY - startClientY) / scale;
+
+                const maxLeft = 1280 - quizWin.offsetWidth;
+                const maxTop = 720 - quizWin.offsetHeight;
+                const nextLeft = Math.max(0, Math.min(maxLeft, startLeft + dx));
+                const nextTop = Math.max(56, Math.min(maxTop, startTop + dy));
+
+                quizWin.style.left = `${nextLeft}px`;
+                quizWin.style.top = `${nextTop}px`;
+            };
+
+            const onDragEnd = () => {
+                isDragging = false;
+            };
+
+            dragHandle.addEventListener('mousedown', (e) => {
+                if (e.target.id === 'btn-close-quiz') return;
+                onDragStart(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onDragEnd);
+
+            dragHandle.addEventListener('touchstart', (e) => {
+                if (e.target.id === 'btn-close-quiz') return;
+                const t = e.touches[0];
+                onDragStart(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const t = e.touches[0];
+                onDragMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', onDragEnd);
+        }
+    </script>
+</body>
+</html>

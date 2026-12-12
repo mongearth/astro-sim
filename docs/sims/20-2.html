@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>쌍성계 만들기 &amp; 궤도 안정성 설계 실험실</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            background-color: #050814;
+            color: #e2e8f0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Fixed 1280x720 Container with Aspect Ratio Maintainer */
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            background: linear-gradient(180deg, #0b1120 0%, #070b14 100%);
+            position: relative;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(148, 163, 184, 0.15);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transform-origin: center center;
+        }
+
+        /* Custom Input & Range Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #818cf8;
+            box-shadow: 0 0 8px rgba(129, 140, 248, 0.5);
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+        }
+
+        .star-a-thumb::-webkit-slider-thumb { background: #fb7185 !important; box-shadow: 0 0 8px rgba(251, 113, 133, 0.5) !important; }
+        .star-b-thumb::-webkit-slider-thumb { background: #60a5fa !important; box-shadow: 0 0 8px rgba(96, 165, 250, 0.5) !important; }
+
+        /* Scrollbar custom */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 999px;
+        }
+
+        /* Input type number spinner style */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Scalable Frame (1280x720) -->
+    <div id="app-container">
+        
+        <!-- Top Navigation Header -->
+        <header class="h-14 bg-[#090e1c] border-b border-slate-800 px-6 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <span class="bg-indigo-600/25 border border-indigo-500/40 text-indigo-300 text-xs px-3 py-1 rounded-full font-bold tracking-wide">행성우주과학</span>
+                <h1 class="text-base font-bold text-slate-100 tracking-tight">쌍성계 만들기 & 궤도 안정성 설계 실험실</h1>
+            </div>
+            
+            <div class="flex items-center gap-2.5">
+                <button id="btn-quiz" onclick="toggleQuizModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold transition">
+                    탐구 문제
+                </button>
+                <button id="btn-info" onclick="toggleModal(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3.5 py-1.5 rounded-lg border border-slate-700 transition">
+                    설명
+                </button>
+                <button id="btn-reset" onclick="resetSimulation()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3.5 py-1.5 rounded-lg border border-slate-700 transition">
+                    초기화
+                </button>
+                <button id="btn-fullscreen" onclick="toggleFullScreen()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold transition">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Body Grid Layout (3 : 6 : 3 Clean Proportions) -->
+        <div class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+            
+            <!-- Left Controls Panel (3 Cols) -->
+            <aside class="col-span-3 bg-[#0d1425] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto custom-scroll">
+                
+                <!-- Section 1: Star A Settings -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-rose-400 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> 별 A (Star A)
+                        </span>
+                    </div>
+                    
+                    <!-- Mass A -->
+                    <div class="mb-2.5">
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>질량 (<span class="katex-render">M_A</span>)</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="num-mass-a" min="0.3" max="5.0" step="0.1" value="1.0" class="ctrl-input bg-slate-950 text-rose-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-rose-400 outline-none" onchange="syncInput('mass-a', this.value)">
+                                <span class="text-[11px] text-slate-400">M☉</span>
+                            </div>
+                        </div>
+                        <input type="range" id="input-mass-a" class="ctrl-input w-full star-a-thumb" min="0.3" max="5.0" step="0.1" value="1.0" oninput="syncInput('mass-a', this.value)">
+                    </div>
+
+                    <!-- Eccentricity A -->
+                    <div>
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>이심률 (<span class="katex-render">e_A</span>)</span>
+                            <input type="number" id="num-ecc-a" min="0.0" max="0.8" step="0.01" value="0.20" class="ctrl-input bg-slate-950 text-rose-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-rose-400 outline-none" onchange="syncInput('ecc-a', this.value)">
+                        </div>
+                        <input type="range" id="input-ecc-a" class="ctrl-input w-full star-a-thumb" min="0" max="0.8" step="0.01" value="0.20" oninput="syncInput('ecc-a', this.value)">
+                    </div>
+                </div>
+
+                <!-- Section 2: Star B Settings -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-blue-400 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> 별 B (Star B)
+                        </span>
+                    </div>
+                    
+                    <!-- Mass B -->
+                    <div class="mb-2.5">
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>질량 (<span class="katex-render">M_B</span>)</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="num-mass-b" min="0.3" max="5.0" step="0.1" value="2.0" class="ctrl-input bg-slate-950 text-blue-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-blue-400 outline-none" onchange="syncInput('mass-b', this.value)">
+                                <span class="text-[11px] text-slate-400">M☉</span>
+                            </div>
+                        </div>
+                        <input type="range" id="input-mass-b" class="ctrl-input w-full star-b-thumb" min="0.3" max="5.0" step="0.1" value="2.0" oninput="syncInput('mass-b', this.value)">
+                    </div>
+
+                    <!-- Eccentricity B -->
+                    <div>
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>이심률 (<span class="katex-render">e_B</span>)</span>
+                            <input type="number" id="num-ecc-b" min="0.0" max="0.8" step="0.01" value="0.20" class="ctrl-input bg-slate-950 text-blue-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-blue-400 outline-none" onchange="syncInput('ecc-b', this.value)">
+                        </div>
+                        <input type="range" id="input-ecc-b" class="ctrl-input w-full star-b-thumb" min="0" max="0.8" step="0.01" value="0.20" oninput="syncInput('ecc-b', this.value)">
+                    </div>
+                </div>
+
+                <!-- Section 3: System Orbit & Custom Barycenter Settings -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+                    <div class="text-xs font-bold text-indigo-300">공전 궤도 및 질량중심 설정</div>
+                    
+                    <!-- Total Semi-major axis -->
+                    <div>
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>긴반지름 (<span class="katex-render">a_{\text{tot}}</span>)</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="num-sma" min="0.3" max="3.0" step="0.1" value="1.5" class="ctrl-input bg-slate-950 text-indigo-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-indigo-400 outline-none" onchange="syncInput('sma', this.value)">
+                                <span class="text-[11px] text-slate-400">AU</span>
+                            </div>
+                        </div>
+                        <input type="range" id="input-sma" class="ctrl-input w-full" min="0.3" max="3.0" step="0.1" value="1.5" oninput="syncInput('sma', this.value)">
+                    </div>
+
+                    <!-- Custom Barycenter Position Slider -->
+                    <div>
+                        <div class="text-xs text-slate-300 flex justify-between items-center mb-1">
+                            <span>질량중심 비율 (<span class="katex-render">a_A / a_{\text{tot}}</span>)</span>
+                            <input type="number" id="num-com-ratio" min="0.05" max="0.95" step="0.01" value="0.67" class="ctrl-input bg-slate-950 text-amber-300 font-mono text-xs w-14 px-1.5 py-0.5 rounded border border-slate-700 text-right focus:border-amber-400 outline-none" onchange="syncInput('com-ratio', this.value)">
+                        </div>
+                        <input type="range" id="input-com-ratio" class="ctrl-input w-full" min="0.05" max="0.95" step="0.01" value="0.67" oninput="syncInput('com-ratio', this.value)">
+                    </div>
+
+                    <!-- Auto Align Button -->
+                    <button id="btn-auto-com" onclick="autoSetBarycenter()" class="w-full bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs py-1.5 rounded-lg border border-slate-700 transition font-medium">
+                        이론적 질량중심 자동 맞춤
+                    </button>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5 mt-auto">
+                    <button id="btn-run" onclick="toggleRunSimulation()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                        <span id="btn-run-icon">▶</span> <span id="btn-run-text">쌍성계 생성 및 검증</span>
+                    </button>
+                    
+                    <div class="grid grid-cols-3 text-xs text-slate-300 gap-1 pt-0.5">
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="chk-orbit" checked onchange="draw()" class="rounded border-slate-700 accent-indigo-500"> 궤도
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="chk-center" checked onchange="draw()" class="rounded border-slate-700 accent-indigo-500"> 질량중심
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="chk-force" checked onchange="draw()" class="rounded border-slate-700 accent-indigo-500"> 중력벡터
+                        </label>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- Center Viewport Canvas (6 Cols - Expanded & Clean) -->
+            <main class="col-span-6 bg-[#050914] border border-slate-800/90 rounded-2xl relative flex items-center justify-center overflow-hidden">
+                <canvas id="simCanvas" width="616" height="638" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                
+                <!-- Status Banner Overlay -->
+                <div id="status-banner" class="absolute top-3.5 left-3.5 right-3.5 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between transition-all">
+                    <div class="flex items-center gap-2">
+                        <span id="status-icon" class="text-sm">⚙️</span>
+                        <span id="status-msg" class="text-slate-200">설정 입력 후 <b>[쌍성계 생성 및 검증]</b>을 누르세요.</span>
+                    </div>
+                </div>
+
+                <!-- Zoom Controls Overlay (Bottom Right) -->
+                <div class="absolute bottom-3.5 right-3.5 bg-slate-900/90 border border-slate-700/80 rounded-xl p-1 flex items-center gap-1">
+                    <button onclick="adjustZoom(-0.25)" title="축소" class="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">−</button>
+                    <span id="zoom-level-text" class="text-xs font-mono text-indigo-300 px-1.5 min-w-[46px] text-center">100%</span>
+                    <button onclick="adjustZoom(0.25)" title="확대" class="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">+</button>
+                    <button onclick="resetView()" title="화면 맞춤" class="px-2 h-7 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">초기화</button>
+                </div>
+
+                <!-- Bottom Scale Bar Overlay (Bottom Left) -->
+                <div class="absolute bottom-3.5 left-3.5 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-300 pointer-events-none flex flex-col gap-1">
+                    <div class="flex items-center gap-3">
+                        <div>질량중심: <span class="text-amber-400 font-bold">(0, 0)</span></div>
+                        <div>격자 1칸: <span id="grid-step-label" class="text-emerald-400 font-mono font-bold">0.5 AU</span></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="scale-bar-line" class="h-2 border-l-2 border-r-2 border-b-2 border-indigo-400 transition-all" style="width: 100px;"></div>
+                        <span id="scale-bar-text" class="text-[11px] font-mono text-indigo-300 font-bold">1.0 AU</span>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Right Numerical & Formula Panel (3 Cols) -->
+            <aside class="col-span-3 bg-[#0d1425] border border-slate-800/90 rounded-2xl p-3.5 flex flex-col gap-3 overflow-y-auto custom-scroll">
+                
+                <!-- TOP: Guidelines Box -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <h2 class="text-xs font-bold text-indigo-300 mb-1.5 pb-1 border-b border-slate-800">쌍성계 설계 조건</h2>
+                    <div id="guideline-text" class="text-xs text-slate-300 leading-relaxed space-y-1">
+                        <div>1. 두 별의 이심률(<span class="katex-render">e_A, e_B</span>)이 <b>동일</b>해야 합니다.</div>
+                        <div>2. 질량중심 비율이 <span class="katex-render">\frac{M_B}{M_A+M_B}</span>와 <b>일치</b>해야 합니다.</div>
+                    </div>
+                </div>
+
+                <!-- Equations Display Box -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <h2 class="text-xs font-bold text-slate-300 mb-2 pb-1 border-b border-slate-800">핵심 천문 수식</h2>
+                    
+                    <div class="mb-2.5">
+                        <div class="text-[11px] text-slate-400 mb-1">케플러 제3법칙 (공전 주기)</div>
+                        <div id="math-kepler" class="bg-slate-950 border border-slate-800 py-2 px-2 rounded-lg text-center text-xs text-indigo-200"></div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] text-slate-400 mb-1">활력 방정식 (공전 속도)</div>
+                        <div id="math-visviva" class="bg-slate-950 border border-slate-800 py-2 px-2 rounded-lg text-center text-xs text-indigo-200"></div>
+                    </div>
+                </div>
+
+                <!-- Calculated Values & Stability Box -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex-1 flex flex-col gap-2.5">
+                    <h2 class="text-xs font-bold text-slate-300 pb-1 border-b border-slate-800 flex items-center justify-between">
+                        <span>역학적 실시간 계산</span>
+                        <span id="calc-state-badge" class="text-[11px] font-normal text-slate-500">대기 중</span>
+                    </h2>
+
+                    <!-- Kepler Period -->
+                    <div class="flex justify-between items-center bg-slate-950 border border-slate-800 px-2.5 py-2 rounded-lg">
+                        <span class="text-xs text-slate-300">공전 주기 (<span class="katex-render">P</span>)</span>
+                        <span id="out-period" class="text-xs font-mono font-bold text-emerald-400">-</span>
+                    </div>
+
+                    <!-- Barycenter comparison -->
+                    <div class="bg-slate-950 border border-slate-800 px-2.5 py-2 rounded-lg flex flex-col gap-1">
+                        <div class="text-[11px] text-slate-400">질량중심 비율 (<span class="katex-render">a_A / a_{\text{tot}}</span>)</div>
+                        <div class="flex justify-between items-center font-mono text-xs">
+                            <span class="text-slate-300">이론: <b id="out-com-theo" class="text-indigo-400">-</b></span>
+                            <span class="text-slate-300">설정: <b id="out-com-user" class="text-amber-400">-</b></span>
+                        </div>
+                    </div>
+
+                    <!-- Real-time Velocity & Distance -->
+                    <div class="bg-slate-950 border border-slate-800 px-2.5 py-2 rounded-lg flex flex-col gap-2">
+                        <div class="text-xs font-bold text-slate-300">실시간 측정 데이터</div>
+                        
+                        <!-- Star A -->
+                        <div class="border-l-2 border-rose-500 pl-2 space-y-0.5">
+                            <div class="flex justify-between text-xs font-mono">
+                                <span class="text-slate-400">거리 (<span class="katex-render">r_A</span>)</span>
+                                <span id="out-dist-a" class="text-slate-200">-</span>
+                            </div>
+                            <div class="flex justify-between text-xs font-mono">
+                                <span class="text-slate-400">속도 (<span class="katex-render">v_A</span>)</span>
+                                <span id="out-vel-a" class="text-amber-300">-</span>
+                            </div>
+                        </div>
+
+                        <!-- Star B -->
+                        <div class="border-l-2 border-blue-500 pl-2 space-y-0.5">
+                            <div class="flex justify-between text-xs font-mono">
+                                <span class="text-slate-400">거리 (<span class="katex-render">r_B</span>)</span>
+                                <span id="out-dist-b" class="text-slate-200">-</span>
+                            </div>
+                            <div class="flex justify-between text-xs font-mono">
+                                <span class="text-slate-400">속도 (<span class="katex-render">v_B</span>)</span>
+                                <span id="out-vel-b" class="text-amber-300">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Report Result Window -->
+                    <div id="report-box" class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-300 leading-relaxed mt-auto">
+                        <span class="font-bold text-slate-500">검증 대기 중...</span>
+                    </div>
+
+                </div>
+
+            </aside>
+        </div>
+
+        <!-- Info Modal Panel (설명 패널) -->
+        <div id="info-modal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex items-center justify-center p-6">
+            <div class="bg-[#0b1121] border border-indigo-500/40 rounded-2xl w-full max-w-2xl max-h-[85%] flex flex-col shadow-2xl overflow-hidden">
+                <div class="px-5 py-3.5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs px-2.5 py-0.5 rounded-full font-bold">시뮬레이션 안내</span>
+                        <h2 class="text-sm font-bold text-slate-100">쌍성계 만들기 &amp; 궤도 안정성 설계 실험실 설명</h2>
+                    </div>
+                    <button onclick="toggleModal(false)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-700 transition font-semibold">
+                        닫기
+                    </button>
+                </div>
+
+                <div id="info-modal-body" class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm text-slate-200 leading-relaxed">
+                    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                        <h3 class="text-sm font-bold text-indigo-300 mb-2 border-b border-slate-800 pb-1.5">목적</h3>
+                        <p class="text-[13px] text-slate-200 leading-relaxed">
+                            두 별이 쌍성계를 구성하기 위한 각각의 질량, 거리, 이심률 값에 대한 조건을 이해하도록 한다. 성공적으로 쌍성계를 이루었을 때, 질량 중심을 기준으로 두 별의 공전을 시각화함으로써 각 변인에 따른 궤도, 주기, 속력의 변화 양상을 파악하도록 한다.
+                        </p>
+                    </section>
+
+                    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                        <h3 class="text-sm font-bold text-indigo-300 mb-2 border-b border-slate-800 pb-1.5">원리와 수식</h3>
+                        <div class="text-[13px] text-slate-200 leading-relaxed space-y-2">
+                            <p>쌍성계를 이루는 두 별의 질량중심으로부터의 거리는 두 별의 질량에 반비례한다.</p>
+                            <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg py-2 px-3 text-center text-indigo-200">
+                                $M_1 R_1 = M_2 R_2$
+                            </div>
+                            <p>를 만족해야 한다. 이때 두 별의 궤도는 닮은 꼴이므로 이심률 값은 동일해야 한다.</p>
+                            <p>이때 케플러 3법칙</p>
+                            <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg py-2 px-3 text-center text-indigo-200">
+                                $P^2 = \frac{4\pi^2 a^3}{G(M_1 + M_2)}$
+                            </div>
+                            <p>을 통해 공전 주기를 구할 수 있으며 실시간 공전속도를 활력방정식인</p>
+                            <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg py-2 px-3 text-center text-indigo-200">
+                                $V^2 = GM\left(\frac{2}{r} - \frac{1}{a}\right)$
+                            </div>
+                            <p>를 통해 알 수 있다.</p>
+                        </div>
+                    </section>
+
+                    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                        <h3 class="text-sm font-bold text-indigo-300 mb-2 border-b border-slate-800 pb-1.5">사용 방법</h3>
+                        <p class="text-[13px] text-slate-200 leading-relaxed">
+                            사용자가 두 별의 질량, 이심률 값과 공전궤도의 장반경과 비율 형태의 질량중심의 위치 값을 변화시키며 쌍성계를 구성하기 위한 조건을 탐색한다. 쌍성계 형성에 성공할 경우 주기와 순간 속력 값이 출력되며 실패할 경우 요인을 분석하고 재구성을 시도한다.
+                        </p>
+                    </section>
+
+                    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                        <h3 class="text-sm font-bold text-indigo-300 mb-2 border-b border-slate-800 pb-1.5">한계점</h3>
+                        <p class="text-[13px] text-slate-200 leading-relaxed">
+                            다른 천체의 영향을 무시하고 시뮬레이션을 구성하였다. 실제 쌍성계의 궤도는 구성하는 별 뿐 아니라 주위 천체들의 인력에 의해서도 변화할 수 있지만 단순화시켜 서로에게 주는 영향만이 유일하다고 가정하여 이론적인 쌍성계의 공전 운동을 구현하였다. 또한 2차원 평면운동을 가정하였으나 실제로는 공전궤도면이 틀어질 수 있다. 쌍성의 공전 궤도면이 일치하는 경우만을 완벽하게 구현할 수 있다.
+                        </p>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- Draggable Quiz Modal Window (탐구 문제 창) -->
+        <div id="quiz-modal" class="hidden absolute top-16 right-4 w-[350px] bg-[#0b1121]/95 backdrop-blur-md border border-emerald-500/40 rounded-2xl shadow-2xl z-30 flex flex-col overflow-hidden">
+            <div id="quiz-header" class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between cursor-move select-none">
+                <div class="flex items-center gap-2">
+                    <span id="quiz-badge" class="bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-[11px] px-2 py-0.5 rounded-full font-bold">문제 1. 기본</span>
+                    <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+                </div>
+                <button onclick="toggleQuizModal(false)" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition">
+                    닫기
+                </button>
+            </div>
+            <div id="quiz-body" class="p-3.5 text-xs text-slate-200 flex flex-col gap-3 max-h-[540px] overflow-y-auto custom-scroll">
+                <div id="quiz-question" class="leading-relaxed text-[12.5px] text-slate-100 font-medium"></div>
+                <div id="quiz-input-area"></div>
+                <div id="quiz-feedback" class="hidden"></div>
+                <div id="quiz-summary" class="hidden"></div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                    <button id="quiz-prev-btn" onclick="changeQuizStep(-1)" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 px-3 py-1.5 rounded-lg text-xs transition">
+                        이전
+                    </button>
+                    <button id="quiz-check-btn" onclick="checkQuizAnswer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs transition">
+                        정답 확인
+                    </button>
+                    <button id="quiz-next-btn" onclick="changeQuizStep(1)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs transition">
+                        다음
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const EARTH_ORBIT_VELOCITY_KMS = 29.78;
+
+        let params = {
+            massA: 1.0,
+            eccA: 0.20,
+            massB: 2.0,
+            eccB: 0.20,
+            smaTotal: 1.5,
+            userComRatio: 0.67
+        };
+
+        // --- Modal & Fullscreen Controls ---
+        function toggleModal(show) {
+            const modal = document.getElementById('info-modal');
+            if (!modal) return;
+            const shouldShow = typeof show === 'boolean' ? show : modal.classList.contains('hidden');
+            if (shouldShow) {
+                modal.classList.remove('hidden');
+                if (typeof renderMathInElement === 'function') {
+                    renderMathInElement(document.getElementById('info-modal-body'), {
+                        delimiters: [{ left: "$", right: "$", display: false }],
+                        throwOnError: false
+                    });
+                }
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function toggleFullScreen() {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+            } catch (e) {
+                // Ignore in restricted iframe previews
+            }
+        }
+
+        // --- Aspect Ratio Frame Scaling (1280x720) ---
+        function fitAppContainer() {
+            const container = document.getElementById('app-container');
+            if (!container) return;
+            const scaleX = window.innerWidth / 1280;
+            const scaleY = window.innerHeight / 720;
+            const scale = Math.min(scaleX, scaleY);
+            container.style.transform = `scale(${scale})`;
+        }
+
+        // --- Input Sync & Parameter Controls ---
+        function syncInput(key, rawValue) {
+            let val = parseFloat(rawValue);
+            if (isNaN(val)) return;
+
+            if (key === 'mass-a') {
+                val = Math.min(5.0, Math.max(0.3, Number(val.toFixed(2))));
+                params.massA = val;
+                document.getElementById('num-mass-a').value = val;
+                document.getElementById('input-mass-a').value = val;
+            } else if (key === 'ecc-a') {
+                val = Math.min(0.8, Math.max(0.0, Number(val.toFixed(2))));
+                params.eccA = val;
+                document.getElementById('num-ecc-a').value = val.toFixed(2);
+                document.getElementById('input-ecc-a').value = val;
+            } else if (key === 'mass-b') {
+                val = Math.min(5.0, Math.max(0.3, Number(val.toFixed(2))));
+                params.massB = val;
+                document.getElementById('num-mass-b').value = val;
+                document.getElementById('input-mass-b').value = val;
+            } else if (key === 'ecc-b') {
+                val = Math.min(0.8, Math.max(0.0, Number(val.toFixed(2))));
+                params.eccB = val;
+                document.getElementById('num-ecc-b').value = val.toFixed(2);
+                document.getElementById('input-ecc-b').value = val;
+            } else if (key === 'sma') {
+                val = Math.min(3.0, Math.max(0.3, Number(val.toFixed(2))));
+                params.smaTotal = val;
+                document.getElementById('num-sma').value = val;
+                document.getElementById('input-sma').value = val;
+            } else if (key === 'com-ratio') {
+                val = Math.min(0.95, Math.max(0.05, Number(val.toFixed(2))));
+                params.userComRatio = val;
+                document.getElementById('num-com-ratio').value = val.toFixed(2);
+                document.getElementById('input-com-ratio').value = val;
+            }
+            updateCalculations();
+        }
+
+        function autoSetBarycenter() {
+            if (simState.isRunning) return;
+            const totalMass = params.massA + params.massB;
+            const theoRatio = Number((params.massB / totalMass).toFixed(2));
+            syncInput('com-ratio', theoRatio);
+        }
+
+        function setControlsDisabled(disabled) {
+            document.querySelectorAll('.ctrl-input').forEach(el => {
+                el.disabled = disabled;
+                el.classList.toggle('opacity-50', disabled);
+                el.classList.toggle('cursor-not-allowed', disabled);
+            });
+            const autoBtn = document.getElementById('btn-auto-com');
+            if (autoBtn) {
+                autoBtn.disabled = disabled;
+                autoBtn.classList.toggle('opacity-50', disabled);
+                autoBtn.classList.toggle('cursor-not-allowed', disabled);
+            }
+        }
+
+        function setStatusBanner(type, htmlText) {
+            const banner = document.getElementById('status-banner');
+            const icon = document.getElementById('status-icon');
+            const msg = document.getElementById('status-msg');
+            if (!banner || !icon || !msg) return;
+
+            msg.innerHTML = htmlText;
+            if (type === 'success') {
+                banner.className = 'absolute top-3.5 left-3.5 right-3.5 bg-emerald-950/90 border border-emerald-500/60 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between transition-all';
+                icon.textContent = '✅';
+            } else if (type === 'error') {
+                banner.className = 'absolute top-3.5 left-3.5 right-3.5 bg-rose-950/90 border border-rose-500/60 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between transition-all';
+                icon.textContent = '⚠️';
+            } else {
+                banner.className = 'absolute top-3.5 left-3.5 right-3.5 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between transition-all';
+                icon.textContent = '⚙️';
+            }
+        }
+
+        // --- Quiz Feature Implementation ---
+        const quizData = [
+            {
+                badge: "문제 1. 기본",
+                question: "이심률이 0인 두 별 A, B가 쌍성계를 이루어 공전할 때, 별 A의 질량이 3M☉, 별 B의 질량이 1M☉이다. 총 긴반지름이 2AU라면 두 별의 공전주기는?",
+                type: "choice",
+                options: ["1. 1yr", "2. 1.41yr", "3. 1.73yr", "4. 2yr"],
+                answer: "2. 1.41yr",
+                explanation: "케플러 제 3법칙 $P^2 = \\frac{4\\pi^2 a^3}{G(M_A + M_B)}$ 에서 $a$에 $2$를, A와 B 질량 자리에 각각 문제의 값을 대입하여 $P(\\text{yr})$를 구할 수 있다. 이때 $\\frac{4\\pi^2}{G}$ 값을 $1$로 근사해 계산할 수 있다."
+            },
+            {
+                badge: "문제 2. 변화",
+                question: "이심률이 0인 두 별 A, B가 쌍성계를 이루어 공전할 때, 별 A의 질량이 2M☉, 별 B의 질량이 3M☉이다. 총 긴반지름이 1AU일 때 질량중심이 A로부터 떨어진 거리는?",
+                type: "keypad-decimal",
+                answer: "0.6",
+                explanation: "쌍성계 질량중심 공식 $m_1 r_1 = m_2 r_2$ 을 통해 질량중심과의 거리비를 구할 수 있고 주어진 총 긴반지름을 통해 위치를 계산할 수 있다."
+            },
+            {
+                badge: "문제 3. 적용",
+                question: "별 A의 질량은 $a$M☉, 별 B의 질량은 2M☉이다. B의 이심률이 0.5이고 질량중심으로부터 근일점일 때 B까지의 거리가 0.5AU이다. 총 긴반지름의 길이가 3AU가 되게 하기 위한 $a$값을 구하라.",
+                type: "keypad-int",
+                answer: "1",
+                explanation: "B의 긴반지름을 근일점 거리 $a_B(1 - e) = 0.5$ 에 $e = 0.5$를 대입하여 $a_B = 1\\text{AU}$로 구할 수 있다. 이때 A의 긴반지름 $a_A$는 총 긴반지름이 $3\\text{AU}$ 이므로 $a_A = 3 - 1 = 2\\text{AU}$이다. 쌍성계의 질량과 긴반지름 공식 $M_A a_A = M_B a_B$ 에 의해 A의 질량은 $1\\text{M}_\\odot$로, $a = 1$이다."
+            }
+        ];
+
+        let quizState = {
+            currentIndex: 0,
+            userAnswers: ["", "", ""],
+            checked: [false, false, false],
+            isCorrect: [false, false, false]
+        };
+
+        function toggleQuizModal(show) {
+            const modal = document.getElementById('quiz-modal');
+            if (!modal) return;
+            const shouldShow = typeof show === 'boolean' ? show : modal.classList.contains('hidden');
+            if (shouldShow) {
+                modal.classList.remove('hidden');
+                renderQuiz();
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function renderQuiz() {
+            const idx = quizState.currentIndex;
+            const q = quizData[idx];
+            document.getElementById('quiz-badge').textContent = q.badge;
+            document.getElementById('quiz-progress').textContent = `${idx + 1} / ${quizData.length}`;
+
+            const qEl = document.getElementById('quiz-question');
+            qEl.innerHTML = q.question;
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(qEl, {
+                    delimiters: [{ left: "$", right: "$", display: false }],
+                    throwOnError: false
+                });
+            }
+
+            const inputArea = document.getElementById('quiz-input-area');
+            const isChecked = quizState.checked[idx];
+            const currentAns = quizState.userAnswers[idx];
+
+            if (q.type === 'choice') {
+                inputArea.innerHTML = `<div class="flex flex-col gap-1.5">` + q.options.map(opt => {
+                    const selected = currentAns === opt;
+                    const baseCls = selected
+                        ? 'bg-indigo-600/40 border-indigo-400 text-white font-semibold'
+                        : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300';
+                    return `<button type="button" ${isChecked ? 'disabled' : ''} onclick="selectQuizOption('${opt}')" class="w-full text-left px-3 py-2 rounded-lg border text-xs transition ${baseCls}">${opt}</button>`;
+                }).join('') + `</div>`;
+            } else {
+                const keys = q.type === 'keypad-decimal'
+                    ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '←']
+                    : ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '←'];
+                inputArea.innerHTML = `
+                    <div class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-mono text-sm text-right text-amber-300 mb-2 min-h-[34px]">
+                        ${currentAns || '<span class="text-slate-600 text-xs">키패드로 입력</span>'}
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        ${keys.map(k => `<button type="button" ${isChecked ? 'disabled' : ''} onclick="pressQuizKey('${k}')" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 font-mono py-1.5 rounded-lg border border-slate-700 text-xs font-bold transition">${k}</button>`).join('')}
+                    </div>
+                `;
+            }
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            if (isChecked) {
+                feedbackEl.classList.remove('hidden');
+                const correct = quizState.isCorrect[idx];
+                feedbackEl.className = correct
+                    ? 'rounded-lg p-3 border border-emerald-500/50 bg-emerald-950/60 text-emerald-200 text-xs leading-relaxed'
+                    : 'rounded-lg p-3 border border-red-500/50 bg-red-950/60 text-red-200 text-xs leading-relaxed';
+                feedbackEl.innerHTML = `
+                    <div class="font-bold mb-1">${correct ? '⭕ 정답입니다!' : '❌ 오답입니다.'} (정답: ${q.answer})</div>
+                    <div class="text-slate-200"><b>해설:</b> ${q.explanation}</div>
+                `;
+                renderMathInElement(feedbackEl, {
+                    delimiters: [{ left: "$", right: "$", display: false }],
+                    throwOnError: false
+                });
+            } else {
+                feedbackEl.classList.add('hidden');
+            }
+
+            const summaryEl = document.getElementById('quiz-summary');
+            const allDone = quizState.checked.every(Boolean);
+            if (allDone) {
+                const score = quizState.isCorrect.filter(Boolean).length;
+                summaryEl.classList.remove('hidden');
+                summaryEl.className = 'rounded-lg p-3 border border-indigo-500/50 bg-indigo-950/60 text-indigo-100 text-xs flex items-center justify-between';
+                summaryEl.innerHTML = `
+                    <span>총 <b>${quizData.length}문제</b> 중 <b class="text-emerald-300">${score}문제</b> 정답!</span>
+                    <button onclick="resetQuiz()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded text-xs font-semibold transition">다시 풀기</button>
+                `;
+            } else {
+                summaryEl.classList.add('hidden');
+            }
+
+            document.getElementById('quiz-prev-btn').disabled = idx === 0;
+            const nextBtn = document.getElementById('quiz-next-btn');
+            const disableNext = idx === quizData.length - 1 || !isChecked;
+            nextBtn.disabled = disableNext;
+            nextBtn.classList.toggle('opacity-40', disableNext);
+            nextBtn.classList.toggle('cursor-not-allowed', disableNext);
+            document.getElementById('quiz-check-btn').disabled = isChecked || !currentAns;
+            document.getElementById('quiz-check-btn').classList.toggle('opacity-40', isChecked || !currentAns);
+        }
+
+        function selectQuizOption(opt) {
+            if (quizState.checked[quizState.currentIndex]) return;
+            quizState.userAnswers[quizState.currentIndex] = opt;
+            renderQuiz();
+        }
+
+        function pressQuizKey(key) {
+            const idx = quizState.currentIndex;
+            if (quizState.checked[idx]) return;
+            let val = quizState.userAnswers[idx];
+            if (key === '←') {
+                val = val.slice(0, -1);
+            } else if (key === 'C') {
+                val = '';
+            } else if (key === '.') {
+                if (!val.includes('.')) val = val === '' ? '0.' : val + '.';
+            } else {
+                if (val.length < 8) val += key;
+            }
+            quizState.userAnswers[idx] = val;
+            renderQuiz();
+        }
+
+        function checkQuizAnswer() {
+            const idx = quizState.currentIndex;
+            const q = quizData[idx];
+            const userVal = quizState.userAnswers[idx].trim();
+            if (!userVal) return;
+
+            quizState.checked[idx] = true;
+            if (q.type === 'choice') {
+                quizState.isCorrect[idx] = userVal === q.answer;
+            } else {
+                quizState.isCorrect[idx] = Math.abs(parseFloat(userVal) - parseFloat(q.answer)) < 0.001;
+            }
+            renderQuiz();
+        }
+
+        function changeQuizStep(delta) {
+            if (delta > 0 && !quizState.checked[quizState.currentIndex]) return;
+            const nextIdx = quizState.currentIndex + delta;
+            if (nextIdx >= 0 && nextIdx < quizData.length) {
+                quizState.currentIndex = nextIdx;
+                renderQuiz();
+            }
+        }
+
+        function resetQuiz() {
+            quizState = {
+                currentIndex: 0,
+                userAnswers: ["", "", ""],
+                checked: [false, false, false],
+                isCorrect: [false, false, false]
+            };
+            renderQuiz();
+        }
+
+        function setupQuizDrag() {
+            const modal = document.getElementById('quiz-modal');
+            const header = document.getElementById('quiz-header');
+            const container = document.getElementById('app-container');
+            if (!modal || !header || !container) return;
+
+            let dragging = false;
+            let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+            const onDown = (clientX, clientY) => {
+                dragging = true;
+                const cRect = container.getBoundingClientRect();
+                const mRect = modal.getBoundingClientRect();
+                const scale = cRect.width / 1280;
+                origLeft = (mRect.left - cRect.left) / scale;
+                origTop = (mRect.top - cRect.top) / scale;
+                modal.style.right = 'auto';
+                modal.style.left = origLeft + 'px';
+                modal.style.top = origTop + 'px';
+                startX = clientX;
+                startY = clientY;
+            };
+
+            const onMove = (clientX, clientY) => {
+                if (!dragging) return;
+                const cRect = container.getBoundingClientRect();
+                const scale = cRect.width / 1280;
+                const dx = (clientX - startX) / scale;
+                const dy = (clientY - startY) / scale;
+                const newLeft = Math.max(0, Math.min(1280 - modal.offsetWidth, origLeft + dx));
+                const newTop = Math.max(56, Math.min(720 - modal.offsetHeight, origTop + dy));
+                modal.style.left = newLeft + 'px';
+                modal.style.top = newTop + 'px';
+            };
+
+            header.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                onDown(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', () => { dragging = false; });
+
+            header.addEventListener('touchstart', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                const t = e.touches[0];
+                onDown(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!dragging) return;
+                const t = e.touches[0];
+                onMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', () => { dragging = false; });
+        }
+
+        // --- Core Physics & Simulation State ---
+        let simState = {
+            isRunning: false,
+            isValid: false,
+            eccError: false,
+            comError: false,
+            meanAnomaly: 0,
+            elapsedTime: 0
+        };
+
+        let viewState = {
+            zoom: 1.0,
+            panX: 0,
+            panY: 0,
+            isPanning: false,
+            lastMouseX: 0,
+            lastMouseY: 0
+        };
+
+        let canvas, ctx;
+<!-- ... existing code ... -->
+        function initSimulation() {
+            canvas = document.getElementById('simCanvas');
+            ctx = canvas.getContext('2d');
+            setupCanvasInteraction();
+            clearCalculatedOutputs();
+            updateScaleUI();
+            requestAnimationFrame(animLoop);
+        }
+
+        function setupCanvasInteraction() {
+            const container = document.getElementById('app-container');
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.15 : -0.15;
+                adjustZoom(delta);
+            }, { passive: false });
+
+            canvas.addEventListener('mousedown', (e) => {
+                viewState.isPanning = true;
+                viewState.lastMouseX = e.clientX;
+                viewState.lastMouseY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!viewState.isPanning) return;
+                const rect = container.getBoundingClientRect();
+                const scale = rect.width / 1280;
+                viewState.panX += (e.clientX - viewState.lastMouseX) / scale;
+                viewState.panY += (e.clientY - viewState.lastMouseY) / scale;
+                viewState.lastMouseX = e.clientX;
+                viewState.lastMouseY = e.clientY;
+                draw();
+            });
+
+            window.addEventListener('mouseup', () => {
+                viewState.isPanning = false;
+            });
+        }
+
+        function adjustZoom(delta) {
+            viewState.zoom = Math.min(3.0, Math.max(0.5, Number((viewState.zoom + delta).toFixed(2))));
+            updateScaleUI();
+            draw();
+        }
+
+        function resetView() {
+            viewState.zoom = 1.0;
+            viewState.panX = 0;
+            viewState.panY = 0;
+            updateScaleUI();
+            draw();
+        }
+
+        function updateScaleUI() {
+            document.getElementById('zoom-level-text').textContent = Math.round(viewState.zoom * 100) + '%';
+            const pxPerAU = 100 * viewState.zoom;
+            const gridStepAU = viewState.zoom >= 1.5 ? 0.25 : 0.5;
+            document.getElementById('grid-step-label').textContent = gridStepAU + ' AU';
+
+            const barAU = viewState.zoom >= 1.6 ? 0.5 : 1.0;
+            document.getElementById('scale-bar-line').style.width = (pxPerAU * barAU) + 'px';
+            document.getElementById('scale-bar-text').textContent = barAU.toFixed(1) + ' AU';
+        }
+
+        function clearCalculatedOutputs() {
+            document.getElementById('calc-state-badge').textContent = '실행 전 비어 있음';
+            document.getElementById('calc-state-badge').className = 'text-[10px] font-normal text-slate-500';
+            document.getElementById('out-period').textContent = '-';
+            document.getElementById('out-com-theo').textContent = '-';
+            document.getElementById('out-com-user').textContent = '-';
+            document.getElementById('out-dist-a').textContent = '-';
+            document.getElementById('out-vel-a').textContent = '-';
+            document.getElementById('out-dist-b').textContent = '-';
+            document.getElementById('out-vel-b').textContent = '-';
+        }
+<!-- ... existing code ... -->
+        function resetSimulation() {
+            simState.isRunning = false;
+            simState.meanAnomaly = 0;
+            simState.elapsedTime = 0;
+            
+            setControlsDisabled(false);
+            clearCalculatedOutputs();
+            resetView();
+
+            document.getElementById('btn-run-icon').textContent = '▶';
+            document.getElementById('btn-run-text').textContent = '쌍성계 생성 및 검증';
+            document.getElementById('btn-run').className = 'w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5';
+
+            syncInput('mass-a', 1.0);
+            syncInput('ecc-a', 0.20);
+            syncInput('mass-b', 2.0);
+            syncInput('ecc-b', 0.20);
+            syncInput('sma', 1.5);
+            syncInput('com-ratio', 0.67);
+            
+            setStatusBanner('neutral', '설정 입력 후 <b>[쌍성계 생성 및 검증]</b>을 누르세요.');
+            document.getElementById('report-box').innerHTML = `<span class="font-bold text-slate-500">검증 대기 중...</span>`;
+        }
+
+        function updateCalculations() {
+            if (!simState.isRunning) {
+                clearCalculatedOutputs();
+                draw();
+                return;
+            }
+            const totalMass = params.massA + params.massB;
+            const periodYr = Math.sqrt(Math.pow(params.smaTotal, 3) / totalMass);
+            document.getElementById('out-period').textContent = periodYr.toFixed(2) + ' 년';
+
+            const theoComRatio = params.massB / totalMass;
+            document.getElementById('out-com-theo').textContent = theoComRatio.toFixed(2);
+            document.getElementById('out-com-user').textContent = params.userComRatio.toFixed(2);
+
+            draw();
+        }
+
+        function toggleRunSimulation() {
+            if (simState.isRunning) {
+                // Stop/Reset state
+                simState.isRunning = false;
+                simState.meanAnomaly = 0;
+                simState.elapsedTime = 0;
+                setControlsDisabled(false);
+                clearCalculatedOutputs();
+                document.getElementById('btn-run-icon').textContent = '▶';
+                document.getElementById('btn-run-text').textContent = '쌍성계 생성 및 검증';
+                document.getElementById('btn-run').className = 'w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5';
+                setStatusBanner('neutral', '시뮬레이션이 종료되었습니다. 설정을 변경할 수 있습니다.');
+                document.getElementById('report-box').innerHTML = `<span class="font-bold text-slate-500">검증 대기 중...</span>`;
+                draw();
+                return;
+            }
+
+            // Start & Validate Simulation
+            simState.meanAnomaly = 0;
+            simState.elapsedTime = 0;
+            simState.isRunning = true;
+            setControlsDisabled(true);
+
+            document.getElementById('calc-state-badge').textContent = '실시간 계산 중';
+            document.getElementById('calc-state-badge').className = 'text-[11px] font-semibold text-emerald-400';
+
+            document.getElementById('btn-run-icon').textContent = '⏹';
+            document.getElementById('btn-run-text').textContent = '시뮬레이션 종료 (설정 변경)';
+            document.getElementById('btn-run').className = 'w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5';
+
+            const totalMass = params.massA + params.massB;
+            const theoComRatio = params.massB / totalMass;
+
+            const periodYr = Math.sqrt(Math.pow(params.smaTotal, 3) / totalMass);
+            document.getElementById('out-period').textContent = periodYr.toFixed(2) + ' 년';
+            document.getElementById('out-com-theo').textContent = theoComRatio.toFixed(2);
+            document.getElementById('out-com-user').textContent = params.userComRatio.toFixed(2);
+
+            const eccDiff = Math.abs(params.eccA - params.eccB);
+            const comDiff = Math.abs(params.userComRatio - theoComRatio);
+
+            simState.eccError = eccDiff > 0.005;
+            simState.comError = comDiff > 0.015;
+            simState.isValid = !simState.eccError && !simState.comError;
+
+            const reportBox = document.getElementById('report-box');
+            if (simState.isValid) {
+                setStatusBanner('success', '<b>쌍성계 형성 성공!</b> 안정적인 타원 공전이 유지됩니다.');
+                reportBox.innerHTML = `
+                    <div class="font-bold text-emerald-400 mb-0.5">✔ 역학적 평형 검증 통과</div>
+                    <div class="text-slate-300">두 별의 이심률이 일치하며, 질량비(<span class="katex-inline">M_A:M_B</span>)와 질량중심 거리비가 반비례 조건을 만족합니다.</div>
+                `;
+            } else {
+                setStatusBanner('error', '<b>쌍성계 형성 실패!</b> 아래 리포트에서 원인을 확인하세요.');
+                let reasons = [];
+                if (simState.eccError) {
+                    reasons.push(`• <b>이심률 불일치:</b> <span class="katex-inline">e_A(${params.eccA.toFixed(2)}) ≠ e_B(${params.eccB.toFixed(2)})</span>로 두 궤도가 닮음을 이루지 못합니다.`);
+                }
+                if (simState.comError) {
+                    reasons.push(`• <b>질량중심 불일치:</b> 이론 비율(<span class="katex-inline">${theoComRatio.toFixed(2)}</span>)과 설정 비율(<span class="katex-inline">${params.userComRatio.toFixed(2)}</span>)이 달라 질량중심이 흔들립니다.`);
+                }
+                reportBox.innerHTML = `
+                    <div class="font-bold text-rose-400 mb-0.5">✖ 형성 실패 요인 분석</div>
+                    <div class="text-slate-200 space-y-0.5">${reasons.join('<br>')}</div>
+                `;
+            }
+
+            if (typeof katex !== 'undefined') {
+                reportBox.querySelectorAll('.katex-inline').forEach(el => {
+                    katex.render(el.textContent, el, { throwOnError: false });
+                });
+            }
+
+            draw();
+        }
+
+        function solveKepler(M, e) {
+            let E = M;
+            for (let i = 0; i < 6; i++) {
+                E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+            }
+            return E;
+        }
+
+        let lastTimestamp = 0;
+        function animLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            if (simState.isRunning) {
+                const totalMass = params.massA + params.massB;
+                const periodYr = Math.sqrt(Math.pow(params.smaTotal, 3) / totalMass);
+                const angularSpeed = (2 * Math.PI) / Math.max(0.4, periodYr * 2.2);
+                simState.meanAnomaly += angularSpeed * dt;
+                simState.elapsedTime += dt;
+            }
+            draw();
+            requestAnimationFrame(animLoop);
+        }
+
+        function renderStaticKaTeX() {
+            if (typeof katex === 'undefined') return;
+            document.querySelectorAll('.katex-render').forEach(el => {
+                if (!el.dataset.rendered) {
+                    katex.render(el.textContent, el, { throwOnError: false });
+                    el.dataset.rendered = 'true';
+                }
+            });
+            const keplerEl = document.getElementById('math-kepler');
+            const visvivaEl = document.getElementById('math-visviva');
+            if (keplerEl) katex.render('P^2 = \\frac{4\\pi^2 a^3}{G(M_A + M_B)}', keplerEl, { throwOnError: false });
+            if (visvivaEl) katex.render('v^2 = GM\\left(\\frac{2}{r} - \\frac{1}{a}\\right)', visvivaEl, { throwOnError: false });
+        }
+
+        function draw() {
+            if (!ctx) return;
+            const width = canvas.width;
+            const height = canvas.height;
+            const centerX = width / 2 + viewState.panX;
+            const centerY = height / 2 + viewState.panY;
+
+            ctx.fillStyle = '#050914';
+            ctx.fillRect(0, 0, width, height);
+
+            const scale = 100 * viewState.zoom; // 1 AU = 100px * zoom
+            const gridStepAU = viewState.zoom >= 1.5 ? 0.25 : 0.5;
+            const stepPx = gridStepAU * scale;
+
+            // Coordinate Grid anchored at Barycenter (0, 0)
+            const startGridX = Math.floor(-centerX / stepPx);
+            const endGridX = Math.ceil((width - centerX) / stepPx);
+            const startGridY = Math.floor(-centerY / stepPx);
+            const endGridY = Math.ceil((height - centerY) / stepPx);
+
+            ctx.font = '10px monospace';
+            ctx.textAlign = 'center';
+
+            for (let gx = startGridX; gx <= endGridX; gx++) {
+                const px = centerX + gx * stepPx;
+                const isMajor = Math.abs((gx * gridStepAU) % 1) < 0.001;
+                ctx.beginPath();
+                ctx.moveTo(px, 0);
+                ctx.lineTo(px, height);
+                ctx.strokeStyle = gx === 0
+                    ? 'rgba(251, 191, 36, 0.2)'
+                    : isMajor
+                        ? 'rgba(148, 163, 184, 0.12)'
+                        : 'rgba(148, 163, 184, 0.05)';
+                ctx.lineWidth = gx === 0 ? 1.2 : 1;
+                ctx.stroke();
+
+                if (gx !== 0 && isMajor) {
+                    const auVal = (gx * gridStepAU).toFixed(1);
+                    ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+                    ctx.fillText(`${auVal}AU`, px, Math.min(height - 54, Math.max(64, centerY + 14)));
+                }
+            }
+
+            for (let gy = startGridY; gy <= endGridY; gy++) {
+                const py = centerY + gy * stepPx;
+                const isMajor = Math.abs((gy * gridStepAU) % 1) < 0.001;
+                ctx.beginPath();
+                ctx.moveTo(0, py);
+                ctx.lineTo(width, py);
+                ctx.strokeStyle = gy === 0
+                    ? 'rgba(251, 191, 36, 0.2)'
+                    : isMajor
+                        ? 'rgba(148, 163, 184, 0.12)'
+                        : 'rgba(148, 163, 184, 0.05)';
+                ctx.lineWidth = gy === 0 ? 1.2 : 1;
+                ctx.stroke();
+
+                if (gy !== 0 && isMajor) {
+                    const auVal = (-gy * gridStepAU).toFixed(1);
+                    ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`${auVal}AU`, Math.min(width - 44, Math.max(10, centerX + 6)), py + 3);
+                    ctx.textAlign = 'center';
+                }
+            }
+
+            const totalMass = params.massA + params.massB;
+
+            const aA_user = params.smaTotal * params.userComRatio;
+            const aB_user = params.smaTotal * (1 - params.userComRatio);
+
+            // Draw Reference Orbits
+            if (document.getElementById('chk-orbit').checked) {
+                // Star A Orbit (Focus at Barycenter, perihelion to the right)
+                const bA = aA_user * Math.sqrt(Math.max(0, 1 - params.eccA * params.eccA));
+                const cA = aA_user * params.eccA;
+                ctx.beginPath();
+                ctx.ellipse(centerX - cA * scale, centerY, aA_user * scale, bA * scale, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Star B Orbit (180 deg rotated, perihelion to the left)
+                const bB = aB_user * Math.sqrt(Math.max(0, 1 - params.eccB * params.eccB));
+                const cB = aB_user * params.eccB;
+                ctx.beginPath();
+                ctx.ellipse(centerX + cB * scale, centerY, aB_user * scale, bB * scale, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(59, 130, 246, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Calculate positions of Star A and Star B
+            const M = simState.isRunning ? simState.meanAnomaly : 0;
+            const EA = solveKepler(M, params.eccA);
+            const EB = solveKepler(M, params.eccB);
+
+            let xA = aA_user * (Math.cos(EA) - params.eccA);
+            let yA = aA_user * Math.sqrt(Math.max(0, 1 - params.eccA * params.eccA)) * Math.sin(EA);
+
+            let xB = -aB_user * (Math.cos(EB) - params.eccB);
+            let yB = -aB_user * Math.sqrt(Math.max(0, 1 - params.eccB * params.eccB)) * Math.sin(EB);
+
+            // Instability drift when validation fails during run
+            if (simState.isRunning && !simState.isValid) {
+                const drift = Math.min(2.5, simState.elapsedTime * 0.35);
+                if (simState.comError) {
+                    const sign = params.userComRatio > (params.massB / totalMass) ? 1 : -1;
+                    xA += sign * drift * 0.45 * Math.cos(simState.elapsedTime * 2);
+                    yA += sign * drift * 0.45 * Math.sin(simState.elapsedTime * 2);
+                    xB += sign * drift * 0.35 * Math.cos(simState.elapsedTime * 2);
+                    yB += sign * drift * 0.35 * Math.sin(simState.elapsedTime * 2);
+                }
+                if (simState.eccError) {
+                    xA += drift * 0.3 * Math.sin(simState.elapsedTime * 3);
+                    yB -= drift * 0.3 * Math.cos(simState.elapsedTime * 3);
+                }
+            }
+
+            const rA = Math.sqrt(xA * xA + yA * yA);
+            const rB = Math.sqrt(xB * xB + yB * yB);
+
+            const canvasXA = centerX + xA * scale;
+            const canvasYA = centerY - yA * scale;
+            const canvasXB = centerX + xB * scale;
+            const canvasYB = centerY - yB * scale;
+
+            // Connecting line & Barycenter marker
+            if (document.getElementById('chk-center').checked) {
+                ctx.beginPath();
+                ctx.moveTo(canvasXA, canvasYA);
+                ctx.lineTo(canvasXB, canvasYB);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Barycenter cross
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(centerX - 6, centerY);
+                ctx.lineTo(centerX + 6, centerY);
+                ctx.moveTo(centerX, centerY - 6);
+                ctx.lineTo(centerX, centerY + 6);
+                ctx.stroke();
+            }
+
+            // Gravity Force Vectors
+            if (document.getElementById('chk-force').checked) {
+                const dx = canvasXB - canvasXA;
+                const dy = canvasYB - canvasYA;
+                const distPx = Math.hypot(dx, dy);
+                if (distPx > 12) {
+                    const ux = dx / distPx;
+                    const uy = dy / distPx;
+                    const arrowLen = Math.min(48, Math.max(20, (params.massA * params.massB) * 14));
+
+                    drawArrow(canvasXA, canvasYA, canvasXA + ux * arrowLen, canvasYA + uy * arrowLen, '#fda4af');
+                    drawArrow(canvasXB, canvasYB, canvasXB - ux * arrowLen, canvasYB - uy * arrowLen, '#93c5fd');
+                }
+            }
+
+            // Draw Star A & Star B with clean static corona glow
+            const radiusA = Math.max(7, Math.min(18, 7 * Math.cbrt(params.massA)));
+            drawStar(canvasXA, canvasYA, radiusA, '#f43f5e', '#ffe4e6');
+
+            const radiusB = Math.max(7, Math.min(18, 7 * Math.cbrt(params.massB)));
+            drawStar(canvasXB, canvasYB, radiusB, '#3b82f6', '#dbeafe');
+
+            // Only update numerical readouts while simulation is actively running
+            if (simState.isRunning) {
+                const rTotal = Math.sqrt(Math.pow(xA - xB, 2) + Math.pow(yA - yB, 2));
+                const vFactor = Math.sqrt(totalMass * Math.max(0.0001, (2 / Math.max(0.001, rTotal) - 1 / params.smaTotal)));
+
+                const vA_kms = vFactor * (params.massB / totalMass) * EARTH_ORBIT_VELOCITY_KMS;
+                const vB_kms = vFactor * (params.massA / totalMass) * EARTH_ORBIT_VELOCITY_KMS;
+
+                document.getElementById('out-dist-a').textContent = rA.toFixed(2) + ' AU';
+                document.getElementById('out-vel-a').textContent = (isNaN(vA_kms) ? 0 : vA_kms).toFixed(1) + ' km/s';
+                document.getElementById('out-dist-b').textContent = rB.toFixed(2) + ' AU';
+                document.getElementById('out-vel-b').textContent = (isNaN(vB_kms) ? 0 : vB_kms).toFixed(1) + ' km/s';
+            }
+        }
+
+        function drawStar(x, y, radius, mainColor, coreColor) {
+            ctx.save();
+            // Outer soft corona
+            const outerGlow = ctx.createRadialGradient(x, y, radius * 0.2, x, y, radius * 2.0);
+            outerGlow.addColorStop(0, coreColor);
+            outerGlow.addColorStop(0.35, mainColor + '88');
+            outerGlow.addColorStop(1, mainColor + '00');
+            ctx.fillStyle = outerGlow;
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2.0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Core star disc
+            const coreGrad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            coreGrad.addColorStop(0, '#ffffff');
+            coreGrad.addColorStop(0.45, coreColor);
+            coreGrad.addColorStop(1, mainColor);
+            ctx.fillStyle = coreGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawArrow(fromX, fromY, toX, toY, color) {
+            const headLen = 7;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        window.addEventListener('resize', fitAppContainer);
+        window.addEventListener('DOMContentLoaded', () => {
+            fitAppContainer();
+            renderStaticKaTeX();
+            setupQuizDrag();
+            initSimulation();
+        });
+    </script>
+</body>
+</html>

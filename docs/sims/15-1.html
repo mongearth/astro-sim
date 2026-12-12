@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>태양 활동 시뮬레이션 - 행성우주과학</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #030712;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(56, 189, 248, 0.18);
+            border-radius: 14px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        }
+        .glass-card {
+            background: rgba(2, 6, 23, 0.68);
+            border: 1px solid rgba(71, 85, 105, 0.35);
+            border-radius: 10px;
+        }
+        .text-gradient-amber {
+            background: linear-gradient(135deg, #fde68a 0%, #f59e0b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .text-gradient-cyan {
+            background: linear-gradient(135deg, #bae6fd 0%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* 커스텀 슬라이더 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(30, 41, 59, 0.9);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+            border: 1px solid rgba(71, 85, 105, 0.4);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+            border: 2px solid #fef3c7;
+        }
+        /* 스캔 그리드 오버레이 */
+        .scanner-grid {
+            background-image: 
+                linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 p-2 gap-2">
+
+    <!-- 상단 헤더 바 -->
+    <header class="glass-panel px-4 py-2 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                <svg class="w-5 h-5 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 7a5 5 0 100 10 5 5 0 000-10zm0-5a1 1 0 011 1v2a1 1 0 11-2 0V3a1 1 0 011-1zm0 16a1 1 0 011 1v2a1 1 0 11-2 0v-2a1 1 0 011-1zm9-7a1 1 0 01-1 1h-2a1 1 0 110-2h2a1 1 0 011 1zM6 12a1 1 0 01-1 1H3a1 1 0 110-2h2a1 1 0 011 1zm12.364-6.364a1 1 0 010 1.414l-1.414 1.414a1 1 0 11-1.414-1.414l1.414-1.414a1 1 0 011.414 0zM7.05 16.95a1 1 0 010 1.414l-1.414 1.414a1 1 0 11-1.414-1.414l1.414-1.414a1 1 0 011.414 0zm11.314 1.414a1 1 0 01-1.414 0l-1.414-1.414a1 1 0 111.414-1.414l1.414 1.414a1 1 0 010 1.414zM7.05 7.05a1 1 0 01-1.414 0L4.222 5.636a1 1 0 011.414-1.414L7.05 5.636a1 1 0 010 1.414z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">행성우주과학</span>
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100">태양 활동과 우주 기상 관측 시뮬레이터</h1>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden sm:block">11년 흑점 주기, 슈푀러 법칙, 빈의 변위 법칙 및 태양 플레어·코로나 질량 방출 탐구</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- 탐구 문제 버튼 (설명 버튼 왼쪽) -->
+            <button id="btn-open-quiz" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/50 transition flex items-center gap-1.5 shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+                <span id="btn-quiz-label">탐구 문제</span>
+            </button>
+
+            <!-- 설명 버튼 -->
+            <button id="btn-open-guide" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>설명</span>
+            </button>
+
+            <!-- 전체화면 버튼 -->
+            <button id="btn-fullscreen" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition flex items-center gap-1" title="전체화면 전환">
+                <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+                <span class="hidden md:inline">전체화면</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 3단 레이아웃 -->
+    <main class="flex-1 grid grid-cols-12 gap-2 min-h-0 overflow-hidden">
+
+        <!-- 왼쪽 조작판 패널 (3열) -->
+        <section class="col-span-3 glass-panel p-2.5 flex flex-col justify-between gap-1.5 overflow-hidden">
+            <!-- 1. 태양 활동 주기 및 시간 제어 -->
+            <div class="glass-card p-2 space-y-1.5 shrink-0">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-amber-400">1. 태양 활동 주기 제어</span>
+                    <span id="phase-badge" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-300 border border-slate-600">극소기</span>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                        <span class="text-slate-300">주기 안의 시점 (t)</span>
+                        <span class="font-mono font-bold text-amber-300 tabular-nums"><span id="val-time">0.0</span> 년 / 11.0년</span>
+                    </div>
+                    <input type="range" id="slider-time" min="0" max="11" step="0.1" value="0" class="w-full">
+                    <div class="flex justify-between text-[9px] text-slate-500 mt-0.5 font-mono">
+                        <span>0년(극소)</span>
+                        <span>4.6년(극대)</span>
+                        <span>11년(극소)</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <button id="btn-play" type="button" class="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 transition flex items-center justify-center gap-1 shadow">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                            <path id="play-icon" d="M8 5v14l11-7z"/>
+                        </svg>
+                        <span id="play-text">자동 재생</span>
+                    </button>
+                    <select id="select-speed" class="bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-mono text-slate-200 focus:outline-none">
+                        <option value="1">1배속</option>
+                        <option value="5">5배속</option>
+                        <option value="10" selected>10배속</option>
+                        <option value="20">20배속</option>
+                        <option value="50">50배속</option>
+                        <option value="200">200배속</option>
+                        <option value="1000">1000배속</option>
+                        <option value="5000">5000배속</option>
+                        <option value="20000">20000배속</option>
+                    </select>
+                    <button id="btn-reset" type="button" class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">초기화</button>
+                </div>
+
+                <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between min-h-[22px]">
+                    <span class="text-[10px] text-slate-400 whitespace-nowrap">위성 누적 관측</span>
+                    <div class="text-[11px] text-right font-mono tabular-nums text-sky-300 whitespace-nowrap leading-none" id="obs-clock">관측 누적: 0일 0시간 (0.0년)</div>
+                </div>
+            </div>
+
+            <!-- 2. 관측 파장대 선택 -->
+            <div class="glass-card p-2 space-y-1.5 shrink-0">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-sky-400">2. 관측 파장 필터</span>
+                    <span id="layer-badge" class="text-[10px] text-slate-400 font-semibold">광구 관측</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <button type="button" data-wave="visible" class="wave-btn active py-1.5 px-2 rounded-lg font-semibold border transition text-left bg-amber-500/20 border-amber-400 text-amber-200">
+                        <div class="text-[11px] font-bold">백색광</div>
+                        <div class="text-[9px] opacity-80">광구 · 5,778 K</div>
+                    </button>
+                    <button type="button" data-wave="halpha" class="wave-btn py-1.5 px-2 rounded-lg font-semibold border transition text-left bg-slate-900/80 border-slate-700 text-slate-300 hover:border-slate-500">
+                        <div class="text-[11px] font-bold">Hα선</div>
+                        <div class="text-[9px] opacity-80">채층 · 10,000 K</div>
+                    </button>
+                    <button type="button" data-wave="euv" class="wave-btn py-1.5 px-2 rounded-lg font-semibold border transition text-left bg-slate-900/80 border-slate-700 text-slate-300 hover:border-slate-500">
+                        <div class="text-[11px] font-bold">극자외선</div>
+                        <div class="text-[9px] opacity-80">전이층/코로나</div>
+                    </button>
+                    <button type="button" data-wave="xray" class="wave-btn py-1.5 px-2 rounded-lg font-semibold border transition text-left bg-slate-900/80 border-slate-700 text-slate-300 hover:border-slate-500">
+                        <div class="text-[11px] font-bold">X선</div>
+                        <div class="text-[9px] opacity-80">고온 코로나</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. 빈의 변위 법칙 계산 결과 -->
+            <div class="glass-card p-2 space-y-1 shrink-0">
+                <div class="flex justify-between items-center gap-1">
+                    <span class="text-xs font-bold text-cyan-300 truncate">3. 복사 에너지 분석</span>
+                    <span id="math-wien-formula" class="text-[10px] font-mono text-slate-400 shrink-0"></span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <div class="bg-slate-950/80 px-2 py-1.5 rounded border border-slate-800 min-w-0">
+                        <span class="text-[10px] text-slate-400 block truncate">관측층 온도 (T)</span>
+                        <span id="val-temp" class="font-mono font-bold text-amber-300 tabular-nums text-[11px] xl:text-xs block truncate">5,778 K</span>
+                    </div>
+                    <div class="bg-slate-950/80 px-2 py-1.5 rounded border border-slate-800 min-w-0">
+                        <span class="text-[10px] text-slate-400 block truncate">최대 세기 파장</span>
+                        <span id="val-lambda" class="font-mono font-bold text-cyan-300 tabular-nums text-[11px] xl:text-xs block truncate" title="501.5 나노미터">501.5 나노미터</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 흑점 상대 수 계산기 -->
+            <div class="glass-card p-2 border-amber-500/30 space-y-1 shrink-0">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-amber-400">4. 울프 수 확인 칸</span>
+                    <span id="math-r-formula" class="text-[10px] font-mono text-slate-400"></span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                        <span class="text-[10px] text-slate-400 block mb-0.5 whitespace-nowrap">흑점 집단 수 (g):</span>
+                        <input type="number" id="calc-g" value="3" min="0" max="50" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-xs tabular-nums focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-slate-400 block mb-0.5 whitespace-nowrap">총 흑점 수 (s):</span>
+                        <input type="number" id="calc-s" value="12" min="0" max="300" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-xs tabular-nums focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+                <div class="flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs min-h-[26px]">
+                    <span class="text-slate-400 whitespace-nowrap">흑점 상대수 R (k = 1)</span>
+                    <span id="calc-result" class="font-bold text-amber-400 font-mono tabular-nums text-base leading-none whitespace-nowrap">42</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 중앙 초고화질 태양 관측 뷰포트 (5열) -->
+        <section class="col-span-5 glass-panel relative overflow-hidden flex flex-col justify-between p-3 scanner-grid">
+            <!-- 상단 우주 망원경 데이터 오버레이 -->
+            <div class="relative z-10 flex justify-between items-start pointer-events-none">
+                <div class="space-y-0.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="hud-channel" class="text-xs font-bold tracking-wider text-amber-300 font-mono">관측 채널: 연속체 백색광 (광구)</span>
+                    </div>
+                    <div id="hud-layer-desc" class="text-[11px] text-slate-300">주연 감광, 쌀알 무늬, 백반 및 본영·반영 흑점 구조 실시간 관측</div>
+                </div>
+                <div class="flex flex-col items-end gap-1">
+                    <!-- 플레어 발생 중 우상단 배지 -->
+                    <div id="active-flare-badge" class="hidden px-2.5 py-1 rounded-lg bg-rose-600/90 border border-rose-300 text-white font-mono text-xs font-bold shadow-lg shadow-rose-600/50 animate-pulse">
+                        X2.1 플레어 발생 중 · CME
+                    </div>
+                    <div class="text-right font-mono text-[10px] text-sky-300/90 space-y-0.5 tabular-nums">
+                        <div id="hud-solar-wind">태양풍 속도: 380 km/s</div>
+                        <div id="hud-corona-status" class="text-cyan-300">자기장 활동도: 안정</div>
+                        <div id="hud-belt-lat" class="text-amber-300/90">흑점 평균 위도: ±30.0°</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중앙 고해상도 망원경 관측 캔버스 컨테이너 (마우스 드래그 회전 지원) -->
+            <div id="sun-viewport" class="flex-1 relative w-full min-h-0 flex items-center justify-center cursor-grab active:cursor-grabbing overflow-hidden my-1">
+                <canvas id="sun-telescope-canvas" class="max-w-full max-h-full object-contain"></canvas>
+                <!-- 좌하단 헬리오그래픽 좌표 그리드 토글 버튼 -->
+                <button id="btn-toggle-grid" type="button" class="absolute bottom-1.5 left-1.5 z-10 px-2 py-0.5 rounded bg-slate-900/80 hover:bg-slate-800 text-[10px] font-mono text-sky-300 border border-sky-500/35 transition">
+                    위도·경도선: ON
+                </button>
+            </div>
+
+            <!-- X급 플레어 발생 시 화면 전체 순간 번쩍임 오버레이 -->
+            <div id="xray-flash-overlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-150 z-20"></div>
+
+            <!-- 스캔 조준선 장식 -->
+            <div class="pointer-events-none absolute inset-3 border border-sky-400/15 rounded-xl">
+                <div class="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-sky-400/50"></div>
+                <div class="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-sky-400/50"></div>
+                <div class="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-sky-400/50"></div>
+                <div class="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-sky-400/50"></div>
+            </div>
+
+            <!-- 원반 아래 최근 24시간 GOES X선 세기 그래프 + 현재 등급 + 최근 플레어 3개 -->
+            <div class="relative z-10 glass-card p-2 space-y-1.5 shrink-0">
+                <div class="flex items-center justify-between text-[11px]">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-cyan-300">최근 24시간 GOES X선 세기</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-amber-300 tabular-nums">현재 등급: <strong id="current-goes-class">B1.2</strong></span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 font-mono">마우스 드래그: 시점 회전 · 1초 = 1시간</span>
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-6 h-[54px] relative bg-slate-950/80 rounded border border-slate-800/80 px-1 py-0.5">
+                        <canvas id="chart-goes-flux"></canvas>
+                    </div>
+                    <div id="recent-flares-3" class="col-span-6 space-y-1 text-[10px] font-mono tabular-nums">
+                        <div class="text-slate-500 text-center py-3">최근 24시간 내 M/C/X급 플레어 기록 대기 중</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 오른쪽 그래프 및 수치 데이터 패널 (4열) -->
+        <section class="col-span-4 glass-panel p-2.5 flex flex-col justify-between gap-1.5 overflow-hidden">
+            <!-- 1. 수치 데이터 카드 요약 -->
+            <div class="grid grid-cols-4 gap-1.5 text-center shrink-0">
+                <div class="glass-card py-1.5 px-1">
+                    <span class="text-[10px] text-slate-400 block whitespace-nowrap">상대수(R)</span>
+                    <span id="val-r" class="text-sm font-bold text-gradient-amber font-mono tabular-nums whitespace-nowrap">0</span>
+                </div>
+                <div class="glass-card py-1.5 px-1">
+                    <span class="text-[10px] text-slate-400 block whitespace-nowrap">평균위도(φ)</span>
+                    <span id="val-lat" class="text-sm font-bold text-gradient-cyan font-mono tabular-nums whitespace-nowrap">30.0°</span>
+                </div>
+                <div class="glass-card py-1.5 px-1">
+                    <span class="text-[10px] text-slate-400 block whitespace-nowrap">집단수(g)</span>
+                    <span id="val-g" class="text-sm font-bold text-slate-200 font-mono tabular-nums whitespace-nowrap">0</span>
+                </div>
+                <div class="glass-card py-1.5 px-1">
+                    <span class="text-[10px] text-slate-400 block whitespace-nowrap">흑점수(s)</span>
+                    <span id="val-s" class="text-sm font-bold text-slate-200 font-mono tabular-nums whitespace-nowrap">0</span>
+                </div>
+            </div>
+
+            <!-- 2. 플레어 일일 발생 빈도 모니터 & 즉시 일으키기 -->
+            <div class="glass-card p-2 space-y-1 shrink-0">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] font-bold text-slate-300 whitespace-nowrap">플레어 발생 빈도 & 실험</span>
+                    <div class="flex items-center gap-1">
+                        <button id="btn-trigger-m" type="button" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-orange-500/20 hover:bg-orange-500/35 text-orange-300 border border-orange-500/40 transition whitespace-nowrap">M급 일으키기</button>
+                        <button id="btn-trigger-x" type="button" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/40 transition whitespace-nowrap">X급 일으키기</button>
+                    </div>
+                </div>
+                
+                <div class="space-y-1 text-xs">
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-0.5">
+                            <span class="text-amber-300 font-medium">C급 플레어</span>
+                            <span id="flare-c-freq" class="font-mono tabular-nums text-slate-300 whitespace-nowrap">0.00 회/일</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-1 rounded-full overflow-hidden">
+                            <div id="flare-c-bar" class="bg-amber-400 h-full w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-0.5">
+                            <span class="text-orange-400 font-medium">M급 플레어</span>
+                            <span id="flare-m-freq" class="font-mono tabular-nums text-slate-300 whitespace-nowrap">0.00 회/일</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-1 rounded-full overflow-hidden">
+                            <div id="flare-m-bar" class="bg-orange-500 h-full w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-0.5">
+                            <span class="text-rose-500 font-semibold">X급 플레어</span>
+                            <span id="flare-x-freq" class="font-mono tabular-nums text-slate-300 whitespace-nowrap">0.00 회/일</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-1 rounded-full overflow-hidden">
+                            <div id="flare-x-bar" class="bg-rose-500 h-full w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 흑점 수 주기 곡선 그래프 -->
+            <div class="flex-1 flex flex-col min-h-[115px]">
+                <span class="text-[11px] font-semibold text-slate-300 mb-0.5">흑점 상대 수 주기 곡선</span>
+                <div class="flex-1 relative w-full min-h-[95px] glass-card p-1.5">
+                    <canvas id="chart-sunspot" class="w-full h-full"></canvas>
+                </div>
+            </div>
+
+            <!-- 4. 슈푀러 법칙 나비 도표 -->
+            <div class="flex-1 flex flex-col min-h-[115px]">
+                <span class="text-[11px] font-semibold text-slate-300 mb-0.5">슈푀러 법칙 나비 도표 (0~11년 위도 분포)</span>
+                <div class="flex-1 relative w-full min-h-[95px] glass-card p-1.5">
+                    <canvas id="chart-butterfly" class="w-full h-full"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 드래그 가능한 소형 탐구 문제 플로팅 창 -->
+    <div id="quiz-modal" class="hidden fixed top-16 right-6 z-50 w-[350px] sm:w-[380px] glass-panel border border-amber-400/50 shadow-2xl">
+        <!-- 드래그 핸들 제목 바 -->
+        <div id="quiz-modal-header" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-700/80 rounded-t-[13px] flex items-center justify-between cursor-move">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="quiz-step-title" class="text-xs font-bold text-amber-300">문제 1. 기본</span>
+            </div>
+            <button id="btn-close-quiz" type="button" class="px-2 py-0.5 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition">닫기</button>
+        </div>
+
+        <!-- 문제 본문 영역 -->
+        <div class="p-3.5 space-y-3 text-xs leading-relaxed">
+            <div id="quiz-body">
+                <p id="quiz-question" class="text-slate-100 font-medium mb-3"></p>
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- 정답 확인 버튼 -->
+                <div class="mt-3 flex justify-end">
+                    <button id="btn-check-answer" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow">정답 확인</button>
+                </div>
+
+                <!-- 정답 및 해설 피드백 (확인 전 숨김) -->
+                <div id="quiz-feedback" class="hidden mt-3 p-2.5 rounded-lg bg-slate-950/90 border border-slate-700 space-y-1.5">
+                    <div id="quiz-result-status" class="font-bold text-xs"></div>
+                    <p id="quiz-explanation" class="text-[11px] text-slate-300 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <!-- 3문제 모두 완료 시 요약 화면 -->
+            <div id="quiz-summary" class="hidden text-center py-3 space-y-3">
+                <div id="quiz-achievement-banner" class="hidden p-2.5 rounded-xl bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-emerald-500/25 border border-amber-400/60 shadow-lg shadow-amber-500/15 space-y-1">
+                    <div class="text-xs font-extrabold tracking-wide text-amber-300">🏆 도전과제 달성!</div>
+                    <div class="text-[11px] font-semibold text-emerald-300">태양 활동 탐구 마스터 · 모든 문제를 해결했습니다</div>
+                </div>
+                <div id="quiz-summary-title" class="text-sm font-bold text-amber-300">탐구 문제 풀이 완료</div>
+                <p id="quiz-score-text" class="text-xs text-slate-200 font-semibold"></p>
+                <button id="btn-retry-quiz" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">다시 풀기</button>
+            </div>
+
+            <!-- 하단 이전 / 다음 이동 바 -->
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+                <button id="btn-prev-quiz" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold disabled:opacity-40 transition">이전</button>
+                <span id="quiz-progress" class="text-[11px] font-mono text-slate-400">1 / 3</span>
+                <button id="btn-next-quiz" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold transition">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 시뮬레이션 원리 및 수식 안내 모달 -->
+    <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-slate-900/95 border border-sky-500/40 shadow-2xl overflow-hidden">
+            <div class="flex justify-between items-center px-5 py-3.5 bg-slate-950/90 border-b border-slate-800 shrink-0">
+                <h2 class="text-base font-bold text-sky-300">시뮬레이션 설명</h2>
+                <button id="btn-close-guide" type="button" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">닫기</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-200 leading-relaxed select-text">
+                <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                    <h3 class="text-sm font-bold text-amber-300">목적</h3>
+                    <p>태양 활동 주기 안의 시점과 관측 파장을 바꾸면서 흑점 수와 흑점 위도, 플레어 발생 빈도, 파장별 태양의 모습이 어떻게 달라지는지 탐구한다. 또 플레어와 같은 우주 기상 현상을 직접 일으켜 관찰하면서, 태양 활동이 활발해질수록 태양 대기의 각 층에서 어떤 변화가 나타나는지 이해한다.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                    <h3 class="text-sm font-bold text-cyan-300">원리와 수식</h3>
+                    <p>태양 활동은 약 11년을 주기로 활발해졌다 잠잠해지기를 반복하며, 활동 정도는 흑점 상대수 <span id="guide-inline-r"></span>로 나타낸다. 여기서 <span id="guide-inline-g"></span>는 흑점 집단 수, <span id="guide-inline-s"></span>는 흑점 수, <span id="guide-inline-k"></span>는 관측 보정 계수가 1이고, <span id="guide-inline-r2"></span>은 극소기에 약 0, 극대기에 약 160이 된다. 흑점은 주기 초에 위도 30° 부근에서 나타나 주기가 진행될수록 적도 쪽으로 내려오며(슈푀러 법칙), 평균 위도는 <span id="guide-inline-phi"></span>로 나타냈다. 태양 대기는 층마다 온도가 다르므로, 빈의 변위 법칙 <span id="guide-inline-wien"></span>에 따라 뜨거운 층일수록 짧은 파장에서 강하게 빛난다. 그래서 광구는 가시광선, 채층은 Hα선, 수백만 K의 코로나는 극자외선과 X선으로 관측한다.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+                    <h3 class="text-sm font-bold text-emerald-300">사용 방법</h3>
+                    <p>왼쪽 슬라이더를 움직이거나 자동 재생을 눌러 극소기부터 극대기를 지나 다시 극소기까지 주기 안의 시점을 바꾸고, 파장 필터로 백색광, Hα선, 극자외선, X선 중 관측 파장을 고른다. 파장을 바꾸면 태양 원반의 모습과 함께 관측층의 온도와 최대 세기 파장도 바뀐다. 오른쪽에서 흑점 상대수, 평균 위도, 플레어 빈도를 확인하고, 주기 곡선에서 현재 시점의 위치를, 나비 도표에서 흑점이 적도 쪽으로 내려오는 모습을 본다. 울프 수 확인 칸에 <span id="guide-inline-g2"></span>와 <span id="guide-inline-s2"></span>를 넣어 <span id="guide-inline-r3"></span>을 직접 계산하고, 태양 원반은 마우스로 끌어 돌려 볼 수 있다. 위쪽의 탐구 문제 버튼을 누르면 문제 창이 열리며, 창을 연 채로 시뮬레이션을 조작해 세 문제를 풀고 정답 확인으로 정답과 해설을 볼 수 있다.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                    <h3 class="text-sm font-bold text-orange-300">한계점</h3>
+                    <p>주기 길이: 주기를 11년으로 고정했지만, 실제 주기는 9~14년으로 매번 다르다. 그래서 극대기와 극소기 시기가 실제와 어긋날 수 있다.</p>
+                    <p>주기 곡선: 주기 곡선을 매끈한 함수로 나타냈지만, 실제 흑점 수는 불규칙하게 오르내리고 주기마다 세기가 다르다. 그래서 특정 시점의 흑점 수를 정확히 예측할 수 없다.</p>
+                    <p>흑점 위도: 흑점 위도가 일정하게 줄어든다고 가정했지만, 실제로는 감소 속도가 달라지고 다음 주기와 겹친다. 그래서 주기 말의 위도 분포가 실제보다 단순하다.</p>
+                    <p>플레어 빈도: 플레어 빈도가 흑점 수에 비례한다고 가정했지만, 실제로는 활동 영역의 자기장 복잡도에 크게 좌우된다. 그래서 큰 플레어의 발생 시기는 실제와 다를 수 있다.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 전역 상태 변수
+        // ==========================================
+        const HOURS_PER_YEAR = 365.25 * 24; // 1년 = 8,766시간 (관측 누적 날짜와 11년 주기 1:1 동기화)
+        let currentWave = 'visible';
+        let isPlaying = false;
+        let playSpeed = 10;
+        let obsHoursTotal = 0; // 실제 1초 = 1시간(배속 비례) 기준 누적 시간
+
+        // 태양 관측 시점 회전 각도 (마우스 드래그 제어)
+        let viewLonOffset = 0;
+        let viewLatTilt = 0;
+        let isDraggingSun = false;
+        let prevMouse = { x: 0, y: 0 };
+        let showHelioGrid = true;
+
+        // 진행 중인 플레어 및 CME 목록
+        let activeFlares = [];
+        // 최근 플레어 로그 (최대 3개)
+        let flareLogs = [];
+        // 최근 24시간 GOES X선 세기 (48샘플, 0.5시간 간격, log10 W/m^2)
+        let goesFluxHistory = new Array(48).fill(-6.8);
+        let goesSampleAccum = 0;
+
+        // 캔버스 및 버퍼 캐시
+        let sunCanvas, sunCtx;
+        let surfaceBuffer = document.createElement('canvas');
+        let surfaceCtx = surfaceBuffer.getContext('2d');
+        let bloomSmallBuffer = document.createElement('canvas');
+        let bloomSmallCtx = bloomSmallBuffer.getContext('2d');
+        let cachedWave = '';
+        let cachedR = -1;
+        let cachedRotKey = '';
+        let cachedActiveRegions = [];
+
+        // Chart.js 인스턴스
+        let sunspotChart = null;
+        let butterflyChart = null;
+        let goesFluxChart = null;
+
+        // ==========================================
+        // 2. 천체 물리 계산 함수 (수식 100% 준수)
+        // ==========================================
+        function calculateSunspots(t) {
+            const clampedT = Math.max(0, Math.min(11, t));
+            let R = 0;
+            if (clampedT > 0.001 && clampedT < 10.999) {
+                const raw = 160 * Math.pow(Math.sin((Math.PI * clampedT) / 11), 1.45) * Math.exp(-0.18 * (clampedT - 4.6));
+                const normPeak = 160 * Math.pow(Math.sin((Math.PI * 4.6) / 11), 1.45);
+                R = Math.round(Math.max(0, Math.min(165, (raw / normPeak) * 160)));
+            }
+
+            const lat = Math.max(5.8, Number((30.0 - 2.2 * clampedT).toFixed(1)));
+            const g = R === 0 ? 0 : Math.max(1, Math.round(R / 13.5));
+            const s = R === 0 ? 0 : Math.max(g, R - 10 * g);
+
+            const freqC = Number((0.045 * R).toFixed(2));
+            const freqM = Number((0.0045 * R).toFixed(2));
+            const freqX = Number((0.00045 * R).toFixed(3));
+
+            let phase = '극소기';
+            if (R >= 120) phase = '극대기';
+            else if (R >= 35) phase = clampedT < 4.6 ? '상승기' : '하강기';
+
+            return { t: clampedT, R, lat, g, s, freqC, freqM, freqX, phase };
+        }
+
+        const waveConfigs = {
+            visible: {
+                temp: 5778,
+                lambdaText: '501.5 나노미터',
+                layerBadge: '광구 관측',
+                hudChannel: '관측 채널: 연속체 백색광 (광구)',
+                hudDesc: '주연 감광, 쌀알 무늬, 백반 및 본영·반영 흑점 구조 실시간 관측'
+            },
+            halpha: {
+                temp: 10000,
+                lambdaText: '656.3 나노미터 (Hα)',
+                layerBadge: '채층 관측',
+                hudChannel: '관측 채널: Hα 656.3 nm 협대역 (채층)',
+                hudDesc: '채층 스피큘 띠, 밝은 플라주, 자기 중성선 필라멘트 및 고리형 홍염'
+            },
+            euv: {
+                temp: 1000000,
+                lambdaText: '17.1 나노미터 (극자외선)',
+                layerBadge: '전이층·코로나',
+                hudChannel: '관측 채널: EUV 171 Å 철 이온선 (코로나)',
+                hudDesc: '3차원 반원 코로나 루프 아케이드, 극지방 코로나 구멍 및 코로나 광채'
+            },
+            xray: {
+                temp: 3500000,
+                lambdaText: '0.83 나노미터 (X선)',
+                layerBadge: '고온 코로나',
+                hudChannel: '관측 채널: 연X선 망원경 (고온 코로나)',
+                hudDesc: '초고온 활동 영역 섬광, 코로나 구멍 및 X선 밝은 점 관측'
+            }
+        };
+
+        // ==========================================
+        // 3. 고속 노이즈 & 3D 구면 텍스처 아틀라스 엔진
+        // ==========================================
+        const NOISE_SIZE = 64;
+        const NOISE_MASK = NOISE_SIZE - 1;
+        const noiseGrid = new Float32Array(NOISE_SIZE * NOISE_SIZE);
+        for (let i = 0; i < noiseGrid.length; i++) {
+            const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+            noiseGrid[i] = x - Math.floor(x);
+        }
+
+        function hash2D(ix, iy) {
+            return noiseGrid[((iy & NOISE_MASK) << 6) | (ix & NOISE_MASK)];
+        }
+
+        function fastNoise2D(x, y) {
+            const ix = Math.floor(x);
+            const iy = Math.floor(y);
+            const fx = x - ix;
+            const fy = y - iy;
+            const ux = fx * fx * (3 - 2 * fx);
+            const uy = fy * fy * (3 - 2 * fy);
+            const a = hash2D(ix, iy);
+            const b = hash2D(ix + 1, iy);
+            const c = hash2D(ix, iy + 1);
+            const d = hash2D(ix + 1, iy + 1);
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        function fbm2D(x, y) {
+            return (
+                0.55 * fastNoise2D(x, y) +
+                0.30 * fastNoise2D(x * 2.03 + 11.3, y * 2.03 + 5.7) +
+                0.15 * fastNoise2D(x * 4.07 + 23.1, y * 4.07 + 17.9)
+            );
+        }
+
+        const ATLAS_W = 1024;
+        const ATLAS_H = 512;
+        const waveAtlasCache = {};
+
+        function getWaveTextureAtlas(wave) {
+            if (waveAtlasCache[wave]) return waveAtlasCache[wave];
+            const data = new Uint8ClampedArray(ATLAS_W * ATLAS_H * 4);
+            for (let y = 0; y < ATLAS_H; y++) {
+                const latRad = ((y / (ATLAS_H - 1)) - 0.5) * Math.PI;
+                const sinLat = Math.abs(Math.sin(latRad));
+                for (let x = 0; x < ATLAS_W; x++) {
+                    const u = (x / ATLAS_W) * 24;
+                    const v = (y / ATLAS_H) * 12;
+                    const idx = (y * ATLAS_W + x) * 4;
+                    const n1 = fbm2D(u * 2.4, v * 2.4);
+                    const n2 = fastNoise2D(u * 8.6 + n1 * 1.6, v * 8.6);
+                    const n3 = fastNoise2D(u * 19.2 - n2 * 1.3, v * 19.2);
+
+                    if (wave === 'visible') {
+                        // 세포형 쌀알 무늬(Granulation): 밝은 대류 상승 중심부와 어두운 세포 경계 네트워크
+                        const cell1 = 1.0 - Math.abs(n2 - 0.5) * 1.92;
+                        const cell2 = 1.0 - Math.abs(n3 - 0.5) * 1.85;
+                        const gVal = n1 * 0.32 + cell1 * 0.46 + cell2 * 0.22;
+                        data[idx] = Math.min(255, Math.round(236 + gVal * 19));
+                        data[idx + 1] = Math.min(255, Math.round(145 + gVal * 78));
+                        data[idx + 2] = Math.min(255, Math.round(34 + gVal * 68));
+                        data[idx + 3] = 255;
+                    } else if (wave === 'halpha') {
+                        // 얼룩덜룩한 채층 무늬 + 자기력선 피브릴(Fibrils) 소용돌이 질감
+                        const mottle = fbm2D(u * 1.9 + n2 * 1.2, v * 1.9);
+                        const fibril = 1.0 - Math.abs(n3 - 0.5) * 1.75;
+                        const hVal = mottle * 0.70 + fibril * 0.30;
+                        data[idx] = Math.min(255, Math.round(162 + hVal * 92));
+                        data[idx + 1] = Math.min(255, Math.round(19 + hVal * 54));
+                        data[idx + 2] = Math.min(255, Math.round(15 + hVal * 36));
+                        data[idx + 3] = 255;
+                    } else if (wave === 'euv') {
+                        // 극지방 어두운 코로나 구멍 + 금빛 자기 플라즈마 능선
+                        const polarHole = sinLat > 0.83 ? Math.max(0.16, 1.0 - (sinLat - 0.83) * 5.3) : 1.0;
+                        const ridge = Math.pow(n1 * 0.58 + n2 * 0.28 + n3 * 0.14, 1.32) * polarHole;
+                        data[idx] = Math.min(255, Math.round(40 + ridge * 198));
+                        data[idx + 1] = Math.min(255, Math.round(23 + ridge * 132));
+                        data[idx + 2] = Math.min(255, Math.round(8 + ridge * 44));
+                        data[idx + 3] = 255;
+                    } else {
+                        // 연X선: 어두운 원반과 극지방 코로나 구멍, 미세 고온 자기 루프
+                        const polarHole = sinLat > 0.81 ? Math.max(0.11, 1.0 - (sinLat - 0.81) * 5.1) : 1.0;
+                        const bg = Math.pow(n1 * 0.75 + n2 * 0.25, 2.25) * polarHole;
+                        data[idx] = Math.min(255, Math.round(6 + bg * 28));
+                        data[idx + 1] = Math.min(255, Math.round(13 + bg * 55));
+                        data[idx + 2] = Math.min(255, Math.round(30 + bg * 100));
+                        data[idx + 3] = 255;
+                    }
+                }
+            }
+            waveAtlasCache[wave] = data;
+            return data;
+        }
+
+        function buildActiveRegions(data) {
+            if (data.g <= 0 || data.s <= 0) return [];
+            const regions = [];
+            const totalGroups = data.g;
+            let remainingSpots = data.s;
+
+            for (let i = 0; i < totalGroups; i++) {
+                const hemi = i % 2 === 0 ? 1 : -1;
+                const latJitter = (hash2D(i * 7, 13) - 0.5) * 6.5;
+                const latDeg = hemi * Math.max(3.5, Math.min(36, data.lat + latJitter));
+                const baseLon = ((i / totalGroups) * 320 - 160 + (hash2D(i * 11, 29) - 0.5) * 28);
+                const diffRotRate = 1.0 - 0.24 * Math.pow(Math.sin((latDeg * Math.PI) / 180), 2);
+                const lonDeg = ((baseLon + viewLonOffset * diffRotRate + 540) % 360) - 180;
+
+                const groupsLeft = totalGroups - i;
+                const countInGroup = i === totalGroups - 1
+                    ? Math.max(1, remainingSpots)
+                    : Math.max(1, Math.min(remainingSpots - (groupsLeft - 1), Math.round(remainingSpots / groupsLeft + (hash2D(i, 41) - 0.5) * 1.4)));
+                remainingSpots = Math.max(0, remainingSpots - countInGroup);
+
+                const spots = [];
+                for (let k = 0; k < countInGroup; k++) {
+                    const isLeader = k === 0;
+                    const offsetLon = isLeader ? -2.2 : 1.8 + k * 1.35;
+                    const offsetLat = (hash2D(i * 19 + k, 53) - 0.5) * 2.2;
+                    const radiusDeg = isLeader ? 2.1 + hash2D(i, 61) * 0.9 : 1.0 + hash2D(i + k, 67) * 0.7;
+                    spots.push({
+                        lonDeg: lonDeg + offsetLon,
+                        latDeg: latDeg + offsetLat,
+                        radiusDeg,
+                        isLeader,
+                        seed: i * 31 + k * 17
+                    });
+                }
+
+                regions.push({
+                    id: i,
+                    latDeg,
+                    lonDeg,
+                    scale: 0.85 + hash2D(i * 3, 71) * 0.55,
+                    spots
+                });
+            }
+            return regions;
+        }
+
+        function projectSpherical(lonDeg, latDeg, cx, cy, R) {
+            const lon = (lonDeg * Math.PI) / 180;
+            const lat = (latDeg * Math.PI) / 180;
+            const tilt = (viewLatTilt * Math.PI) / 180;
+
+            const x0 = Math.cos(lat) * Math.sin(lon);
+            const y0 = Math.sin(lat);
+            const z0 = Math.cos(lat) * Math.cos(lon);
+
+            const y1 = y0 * Math.cos(tilt) - z0 * Math.sin(tilt);
+            const z1 = y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
+
+            return {
+                x: cx + x0 * R,
+                y: cy - y1 * R,
+                z: z1,
+                mu: z1,
+                visible: z1 > 0
+            };
+        }
+
+        function rebuildSurfaceBuffer(data) {
+            const bufSize = 440;
+            if (surfaceBuffer.width !== bufSize || surfaceBuffer.height !== bufSize) {
+                surfaceBuffer.width = bufSize;
+                surfaceBuffer.height = bufSize;
+            }
+            const cx = bufSize * 0.5;
+            const cy = bufSize * 0.5;
+            const R = bufSize * 0.48;
+            const invR = 1.0 / R;
+
+            const atlas = getWaveTextureAtlas(currentWave);
+            const imgData = surfaceCtx.createImageData(bufSize, bufSize);
+            const px = imgData.data;
+
+            const tiltRad = (viewLatTilt * Math.PI) / 180;
+            const cosTilt = Math.cos(tiltRad);
+            const sinTilt = Math.sin(tiltRad);
+            const lonShift = ((viewLonOffset % 360) + 360) % 360;
+
+            for (let py = 0; py < bufSize; py++) {
+                const ny = -(py - cy) * invR;
+                const ny2 = ny * ny;
+                if (ny2 >= 1.0) continue;
+                const maxNx = Math.sqrt(1.0 - ny2);
+                const startX = Math.max(0, Math.floor(cx - maxNx * R));
+                const endX = Math.min(bufSize - 1, Math.ceil(cx + maxNx * R));
+
+                for (let pxIdx = startX; pxIdx <= endX; pxIdx++) {
+                    const nx = (pxIdx - cx) * invR;
+                    const r2 = nx * nx + ny2;
+                    if (r2 >= 1.0) continue;
+
+                    const mu = Math.sqrt(1.0 - r2);
+                    const y0 = ny * cosTilt + mu * sinTilt;
+                    const z0 = -ny * sinTilt + mu * cosTilt;
+
+                    const latRad = Math.asin(Math.max(-1, Math.min(1, y0)));
+                    const lonRad = Math.atan2(nx, z0);
+
+                    const uNorm = (((lonRad * 57.29578 - lonShift + 540) % 360) / 360);
+                    const vNorm = (latRad * 57.29578 + 90) / 180;
+
+                    const ax = Math.min(ATLAS_W - 1, Math.max(0, (uNorm * ATLAS_W) | 0));
+                    const ay = Math.min(ATLAS_H - 1, Math.max(0, (vNorm * ATLAS_H) | 0));
+                    const aIdx = (ay * ATLAS_W + ax) << 2;
+
+                    let rCol = atlas[aIdx];
+                    let gCol = atlas[aIdx + 1];
+                    let bCol = atlas[aIdx + 2];
+
+                    if (currentWave === 'visible') {
+                        const oneMinusMu = 1.0 - mu;
+                        const limb = Math.max(0.24, 1.0 - 0.6 * oneMinusMu - 0.12 * oneMinusMu * oneMinusMu);
+                        rCol = rCol * Math.pow(limb, 0.76);
+                        gCol = gCol * Math.pow(limb, 1.05);
+                        bCol = bCol * Math.pow(limb, 1.42);
+                    } else if (currentWave === 'halpha') {
+                        const limb = 0.70 + 0.30 * mu;
+                        rCol *= limb;
+                        gCol *= limb;
+                        bCol *= limb;
+                    } else if (currentWave === 'euv') {
+                        const limbBright = 1.0 + Math.pow(1.0 - mu, 2.3) * 1.25;
+                        rCol = Math.min(255, rCol * limbBright);
+                        gCol = Math.min(255, gCol * limbBright);
+                        bCol = Math.min(255, bCol * limbBright);
+                    }
+
+                    const outIdx = (py * bufSize + pxIdx) << 2;
+                    px[outIdx] = rCol;
+                    px[outIdx + 1] = gCol;
+                    px[outIdx + 2] = bCol;
+                    px[outIdx + 3] = 255;
+                }
+            }
+            surfaceCtx.putImageData(imgData, 0, 0);
+
+            // 활성 영역 및 흑점·플라주·필라멘트·코로나 루프 합성
+            const regions = buildActiveRegions(data);
+            cachedActiveRegions = regions;
+
+            regions.forEach((reg) => {
+                const regProj = projectSpherical(reg.lonDeg, reg.latDeg, cx, cy, R);
+                if (!regProj.visible) return;
+                const foreshorten = Math.max(0.22, regProj.mu);
+
+                if (currentWave === 'visible') {
+                    // 가장자리 백반(Faculae): 망상 세포 빛무리
+                    if (regProj.mu < 0.74) {
+                        surfaceCtx.save();
+                        surfaceCtx.translate(regProj.x, regProj.y);
+                        surfaceCtx.scale(foreshorten, 1);
+                        const facR = R * 0.095 * reg.scale;
+                        const grad = surfaceCtx.createRadialGradient(0, 0, facR * 0.1, 0, 0, facR);
+                        grad.addColorStop(0, 'rgba(255, 253, 232, 0.48)');
+                        grad.addColorStop(0.55, 'rgba(255, 242, 185, 0.26)');
+                        grad.addColorStop(1, 'rgba(255, 230, 150, 0)');
+                        surfaceCtx.fillStyle = grad;
+                        surfaceCtx.beginPath();
+                        surfaceCtx.arc(0, 0, facR, 0, Math.PI * 2);
+                        surfaceCtx.fill();
+
+                        // 백반 미세 망상 구조
+                        surfaceCtx.strokeStyle = 'rgba(255, 255, 235, 0.32)';
+                        surfaceCtx.lineWidth = 0.8;
+                        for (let fc = 0; fc < 6; fc++) {
+                            const fAng = (fc / 6) * Math.PI * 2 + reg.id;
+                            surfaceCtx.beginPath();
+                            surfaceCtx.arc(Math.cos(fAng) * facR * 0.35, Math.sin(fAng) * facR * 0.35, facR * 0.28, 0, Math.PI * 1.4);
+                            surfaceCtx.stroke();
+                        }
+                        surfaceCtx.restore();
+                    }
+
+                    // 흑점 본영(Umbra)과 방사형 반영(Penumbra)
+                    reg.spots.forEach((sp) => {
+                        const spProj = projectSpherical(sp.lonDeg, sp.latDeg, cx, cy, R);
+                        if (!spProj.visible) return;
+                        const fs = Math.max(0.2, spProj.mu);
+                        const penR = (sp.radiusDeg / 57.3) * R * 1.48;
+                        const umbR = penR * 0.47;
+
+                        surfaceCtx.save();
+                        surfaceCtx.translate(spProj.x, spProj.y);
+                        surfaceCtx.scale(fs, 1);
+
+                        // 반영 외곽 밝은 경계 링(Bright Ring)
+                        surfaceCtx.strokeStyle = 'rgba(255, 210, 120, 0.25)';
+                        surfaceCtx.lineWidth = 1.1;
+                        surfaceCtx.beginPath();
+                        surfaceCtx.arc(0, 0, penR * 1.03, 0, Math.PI * 2);
+                        surfaceCtx.stroke();
+
+                        // 반영
+                        const penGrad = surfaceCtx.createRadialGradient(0, 0, umbR * 0.85, 0, 0, penR);
+                        penGrad.addColorStop(0, '#361205');
+                        penGrad.addColorStop(0.65, '#6e2d0f');
+                        penGrad.addColorStop(1, 'rgba(135, 60, 20, 0)');
+                        surfaceCtx.fillStyle = penGrad;
+                        surfaceCtx.beginPath();
+                        surfaceCtx.arc(0, 0, penR, 0, Math.PI * 2);
+                        surfaceCtx.fill();
+
+                        // 32가닥 방사형 섬유 무늬
+                        surfaceCtx.strokeStyle = 'rgba(22, 6, 1, 0.5)';
+                        surfaceCtx.lineWidth = 0.7;
+                        for (let f = 0; f < 32; f++) {
+                            const ang = (f / 32) * Math.PI * 2;
+                            surfaceCtx.beginPath();
+                            surfaceCtx.moveTo(Math.cos(ang) * umbR * 0.9, Math.sin(ang) * umbR * 0.9);
+                            surfaceCtx.lineTo(Math.cos(ang) * penR * 0.94, Math.sin(ang) * penR * 0.94);
+                            surfaceCtx.stroke();
+                        }
+
+                        // 본영 (울퉁불퉁한 검은 암부)
+                        surfaceCtx.fillStyle = '#070201';
+                        surfaceCtx.beginPath();
+                        for (let p = 0; p < 16; p++) {
+                            const a = (p / 16) * Math.PI * 2;
+                            const jag = 0.82 + hash2D(sp.seed + p, 19) * 0.34;
+                            const rx = Math.cos(a) * umbR * jag;
+                            const ry = Math.sin(a) * umbR * jag;
+                            if (p === 0) surfaceCtx.moveTo(rx, ry);
+                            else surfaceCtx.lineTo(rx, ry);
+                        }
+                        surfaceCtx.closePath();
+                        surfaceCtx.fill();
+
+                        // 대형 선도 흑점 빛다리(Light Bridge)
+                        if (sp.isLeader && umbR > 3.2) {
+                            surfaceCtx.strokeStyle = 'rgba(245, 150, 55, 0.72)';
+                            surfaceCtx.lineWidth = 1.0;
+                            surfaceCtx.beginPath();
+                            surfaceCtx.moveTo(-umbR * 0.75, -umbR * 0.2);
+                            surfaceCtx.lineTo(umbR * 0.75, umbR * 0.25);
+                            surfaceCtx.stroke();
+                        }
+                        surfaceCtx.restore();
+                    });
+                } else if (currentWave === 'halpha') {
+                    // 밝은 플라주(Plage)
+                    surfaceCtx.save();
+                    surfaceCtx.translate(regProj.x, regProj.y);
+                    surfaceCtx.scale(foreshorten, 1);
+                    const plageR = R * 0.115 * reg.scale;
+                    const pGrad = surfaceCtx.createRadialGradient(0, 0, plageR * 0.08, 0, 0, plageR);
+                    pGrad.addColorStop(0, 'rgba(255, 232, 200, 0.92)');
+                    pGrad.addColorStop(0.5, 'rgba(255, 112, 75, 0.48)');
+                    pGrad.addColorStop(1, 'rgba(220, 40, 20, 0)');
+                    surfaceCtx.fillStyle = pGrad;
+                    surfaceCtx.beginPath();
+                    surfaceCtx.arc(0, 0, plageR, 0, Math.PI * 2);
+                    surfaceCtx.fill();
+
+                    // 어두운 필라멘트(Filament)
+                    surfaceCtx.strokeStyle = 'rgba(42, 4, 4, 0.82)';
+                    surfaceCtx.lineWidth = 2.8;
+                    surfaceCtx.lineCap = 'round';
+                    surfaceCtx.beginPath();
+                    surfaceCtx.moveTo(-plageR * 0.9, -plageR * 0.35);
+                    surfaceCtx.bezierCurveTo(-plageR * 0.2, plageR * 0.42, plageR * 0.3, -plageR * 0.45, plageR * 0.98, plageR * 0.25);
+                    surfaceCtx.stroke();
+                    surfaceCtx.restore();
+                } else if (currentWave === 'euv') {
+                    // 3차원 반원 코로나 루프 번들 (26개 이중 광택 아치)
+                    const p1 = projectSpherical(reg.lonDeg - 2.9, reg.latDeg, cx, cy, R);
+                    const p2 = projectSpherical(reg.lonDeg + 2.9, reg.latDeg, cx, cy, R);
+                    if (p1.visible && p2.visible) {
+                        const midX = (p1.x + p2.x) * 0.5;
+                        const midY = (p1.y + p2.y) * 0.5;
+                        const nx = (midX - cx) / R;
+                        const ny = (midY - cy) / R;
+                        const loopCount = 26;
+                        for (let l = 0; l < loopCount; l++) {
+                            const frac = (l / (loopCount - 1)) - 0.5;
+                            const archH = R * (0.072 + (1 - Math.abs(frac)) * 0.098) * reg.scale;
+                            const spread = frac * R * 0.046;
+                            const ctrlX = midX + nx * archH - ny * spread;
+                            const ctrlY = midY + ny * archH + nx * spread;
+                            surfaceCtx.strokeStyle = `rgba(255, 224, 130, ${0.25 + (1 - Math.abs(frac)) * 0.34})`;
+                            surfaceCtx.lineWidth = 1.05;
+                            surfaceCtx.beginPath();
+                            surfaceCtx.moveTo(p1.x, p1.y);
+                            surfaceCtx.quadraticCurveTo(ctrlX, ctrlY, p2.x, p2.y);
+                            surfaceCtx.stroke();
+                        }
+                    }
+                } else if (currentWave === 'xray') {
+                    // 초고온 X선 활동 영역 및 밝은 점
+                    surfaceCtx.save();
+                    surfaceCtx.translate(regProj.x, regProj.y);
+                    surfaceCtx.scale(foreshorten, 1);
+                    const xR = R * 0.125 * reg.scale;
+                    const xGrad = surfaceCtx.createRadialGradient(0, 0, xR * 0.05, 0, 0, xR);
+                    xGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+                    xGrad.addColorStop(0.35, 'rgba(145, 225, 255, 0.68)');
+                    xGrad.addColorStop(0.75, 'rgba(45, 135, 255, 0.25)');
+                    xGrad.addColorStop(1, 'rgba(10, 50, 160, 0)');
+                    surfaceCtx.fillStyle = xGrad;
+                    surfaceCtx.beginPath();
+                    surfaceCtx.arc(0, 0, xR, 0, Math.PI * 2);
+                    surfaceCtx.fill();
+                    surfaceCtx.restore();
+                }
+            });
+
+            // X선 작은 밝은 점(X-ray Bright Points)
+            if (currentWave === 'xray') {
+                const bpCount = 16 + Math.round(data.R * 0.14);
+                for (let b = 0; b < bpCount; b++) {
+                    const bLon = ((hash2D(b * 13, 83) * 360 + viewLonOffset + 540) % 360) - 180;
+                    const bLat = (hash2D(b * 17, 89) - 0.5) * 130;
+                    const bpProj = projectSpherical(bLon, bLat, cx, cy, R);
+                    if (bpProj.visible) {
+                        surfaceCtx.fillStyle = 'rgba(205, 242, 255, 0.78)';
+                        surfaceCtx.beginPath();
+                        surfaceCtx.arc(bpProj.x, bpProj.y, 1.35, 0, Math.PI * 2);
+                        surfaceCtx.fill();
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // 4. 심우주 배경 + 태양 원반 + 홍염/코로나 + 플레어/CME 합성
+        // ==========================================
+        const spaceStars = Array.from({ length: 200 }, (_, idx) => {
+            const colors = ['#bae6fd', '#e0f2fe', '#fef9c3', '#fed7aa', '#fbcfe8'];
+            return {
+                x: hash2D(idx, 3),
+                y: hash2D(idx, 7),
+                size: 0.45 + hash2D(idx, 11) * 1.65,
+                alpha: 0.25 + hash2D(idx, 19) * 0.72,
+                color: colors[idx % colors.length],
+                parallax: 0.12 + hash2D(idx, 23) * 0.48,
+                hasSpike: idx % 22 === 0
+            };
+        });
+
+        const solarWindParticles = Array.from({ length: 65 }, (_, idx) => ({
+            angle: (idx / 65) * Math.PI * 2 + hash2D(idx, 5) * 0.2,
+            phase: hash2D(idx, 13),
+            speed: 0.25 + hash2D(idx, 17) * 0.35
+        }));
+
+        function renderSolarTelescope(data, timeSec) {
+            if (!sunCanvas || !sunCtx || sunCanvas.width === 0 || sunCanvas.height === 0) return;
+            const w = sunCanvas.width;
+            const h = sunCanvas.height;
+            const cx = w * 0.5;
+            const cy = h * 0.5;
+            const diskR = Math.min(w, h) * 0.36;
+
+            const rotKey = `${Math.round(viewLonOffset * 2)}_${Math.round(viewLatTilt * 2)}`;
+            if (cachedWave !== currentWave || cachedR !== data.R || cachedRotKey !== rotKey) {
+                rebuildSurfaceBuffer(data);
+                cachedWave = currentWave;
+                cachedR = data.R;
+                cachedRotKey = rotKey;
+            }
+
+            // 1) 심우주 배경 및 은하수 성운
+            sunCtx.clearRect(0, 0, w, h);
+            const bgGrad = sunCtx.createRadialGradient(cx, cy, diskR * 0.2, cx, cy, Math.max(w, h) * 0.75);
+            bgGrad.addColorStop(0, '#0a1329');
+            bgGrad.addColorStop(0.55, '#040814');
+            bgGrad.addColorStop(1, '#02040a');
+            sunCtx.fillStyle = bgGrad;
+            sunCtx.fillRect(0, 0, w, h);
+
+            // 대각선 은하수 성운 띠
+            sunCtx.save();
+            sunCtx.translate(cx, cy);
+            sunCtx.rotate(-0.42);
+            const mwGrad = sunCtx.createLinearGradient(0, -h * 0.32, 0, h * 0.32);
+            mwGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+            mwGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.045)');
+            mwGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            sunCtx.fillStyle = mwGrad;
+            sunCtx.fillRect(-w, -h * 0.32, w * 2, h * 0.64);
+            sunCtx.restore();
+
+            // 별빛 및 밝은 항성 회절 스파이크 렌더링
+            spaceStars.forEach((st) => {
+                const sx = ((st.x * w + viewLonOffset * st.parallax) % w + w) % w;
+                const sy = ((st.y * h + viewLatTilt * st.parallax) % h + h) % h;
+                const twinkle = 0.75 + 0.25 * Math.sin(timeSec * 2.2 + st.x * 30);
+                sunCtx.globalAlpha = st.alpha * twinkle;
+                sunCtx.fillStyle = st.color;
+                sunCtx.beginPath();
+                sunCtx.arc(sx, sy, st.size, 0, Math.PI * 2);
+                sunCtx.fill();
+
+                if (st.hasSpike) {
+                    sunCtx.strokeStyle = st.color;
+                    sunCtx.lineWidth = 0.6;
+                    sunCtx.beginPath();
+                    sunCtx.moveTo(sx - st.size * 3.5, sy);
+                    sunCtx.lineTo(sx + st.size * 3.5, sy);
+                    sunCtx.moveTo(sx, sy - st.size * 3.5);
+                    sunCtx.lineTo(sx, sy + st.size * 3.5);
+                    sunCtx.stroke();
+                }
+            });
+            sunCtx.globalAlpha = 1;
+
+            // 2) 외곽 코로나 / 코로나 스트리머 / 채층 스피큘 & 홍염 효과
+            const actRatio = data.R / 160;
+            const pulse = 1.0 + 0.025 * Math.sin(timeSec * 2.1);
+
+            if (currentWave === 'euv' || currentWave === 'xray') {
+                const cGrad = sunCtx.createRadialGradient(cx, cy, diskR * 0.96, cx, cy, diskR * (1.46 + actRatio * 0.28) * pulse);
+                if (currentWave === 'euv') {
+                    cGrad.addColorStop(0, 'rgba(255, 200, 80, 0.62)');
+                    cGrad.addColorStop(0.45, 'rgba(217, 119, 6, 0.2)');
+                    cGrad.addColorStop(1, 'rgba(120, 53, 15, 0)');
+                } else {
+                    cGrad.addColorStop(0, 'rgba(96, 165, 250, 0.5)');
+                    cGrad.addColorStop(0.5, 'rgba(37, 99, 235, 0.16)');
+                    cGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+                }
+                sunCtx.fillStyle = cGrad;
+                sunCtx.beginPath();
+                sunCtx.arc(cx, cy, diskR * 1.75, 0, Math.PI * 2);
+                sunCtx.fill();
+
+                // 코로나 스트리머(극소기: 적도 쌍극자, 극대기: 전방위 방사형)
+                const streamerCount = Math.round(4 + actRatio * 10);
+                for (let sIdx = 0; sIdx < streamerCount; sIdx++) {
+                    const baseAng = actRatio < 0.3
+                        ? (sIdx % 2 === 0 ? 0 : Math.PI) + (sIdx - streamerCount * 0.5) * 0.16
+                        : (sIdx / streamerCount) * Math.PI * 2 + 0.2;
+                    const sLen = diskR * (1.35 + actRatio * 0.35 + 0.06 * Math.sin(timeSec * 1.5 + sIdx));
+                    sunCtx.save();
+                    sunCtx.translate(cx, cy);
+                    sunCtx.rotate(baseAng);
+                    const stGrad = sunCtx.createLinearGradient(diskR * 0.95, 0, sLen, 0);
+                    stGrad.addColorStop(0, currentWave === 'euv' ? 'rgba(255, 210, 110, 0.22)' : 'rgba(125, 211, 252, 0.18)');
+                    stGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    sunCtx.fillStyle = stGrad;
+                    sunCtx.beginPath();
+                    sunCtx.moveTo(diskR * 0.95, -diskR * 0.14);
+                    sunCtx.lineTo(sLen, 0);
+                    sunCtx.lineTo(diskR * 0.95, diskR * 0.14);
+                    sunCtx.closePath();
+                    sunCtx.fill();
+                    sunCtx.restore();
+                }
+
+                // 실시간 태양풍 입자 스트림
+                const windSpeedScale = 0.6 + actRatio * 1.4;
+                solarWindParticles.forEach((wp) => {
+                    const prog = (wp.phase + timeSec * wp.speed * windSpeedScale * 0.35) % 1.0;
+                    const r1 = diskR * (1.03 + prog * 0.72);
+                    const r2 = r1 + diskR * 0.06;
+                    sunCtx.strokeStyle = currentWave === 'euv'
+                        ? `rgba(253, 224, 71, ${(1 - prog) * 0.25})`
+                        : `rgba(147, 197, 253, ${(1 - prog) * 0.25})`;
+                    sunCtx.lineWidth = 1;
+                    sunCtx.beginPath();
+                    sunCtx.moveTo(cx + Math.cos(wp.angle) * r1, cy + Math.sin(wp.angle) * r1);
+                    sunCtx.lineTo(cx + Math.cos(wp.angle) * r2, cy + Math.sin(wp.angle) * r2);
+                    sunCtx.stroke();
+                });
+            } else if (currentWave === 'halpha') {
+                // 원반 둘레 얇은 채층 띠 & 미세 스피큘 잔디 띠 (320가닥)
+                sunCtx.strokeStyle = 'rgba(255, 95, 75, 0.78)';
+                sunCtx.lineWidth = Math.max(2, diskR * 0.018);
+                sunCtx.beginPath();
+                sunCtx.arc(cx, cy, diskR * 1.008, 0, Math.PI * 2);
+                sunCtx.stroke();
+
+                sunCtx.strokeStyle = 'rgba(255, 115, 88, 0.45)';
+                sunCtx.lineWidth = 0.85;
+                sunCtx.beginPath();
+                for (let spIdx = 0; spIdx < 320; spIdx++) {
+                    const ang = (spIdx / 320) * Math.PI * 2;
+                    const spLen = diskR * (0.016 + 0.013 * Math.sin(timeSec * 4.5 + spIdx * 1.7));
+                    sunCtx.moveTo(cx + Math.cos(ang) * diskR, cy + Math.sin(ang) * diskR);
+                    sunCtx.lineTo(cx + Math.cos(ang) * (diskR + spLen), cy + Math.sin(ang) * (diskR + spLen));
+                }
+                sunCtx.stroke();
+
+                // 여러 가닥의 반투명 고리형 홍염 + 내부 고온 플라즈마 매듭
+                const promCount = 3 + Math.round(actRatio * 6);
+                for (let p = 0; p < promCount; p++) {
+                    const ang = (p / promCount) * Math.PI * 2 + 0.35;
+                    const pH = diskR * (0.078 + actRatio * 0.098) * (0.82 + 0.18 * Math.sin(timeSec * 1.8 + p));
+                    const a1 = ang - 0.075;
+                    const a2 = ang + 0.075;
+                    const ctrlX = cx + Math.cos(ang) * (diskR + pH * 1.65);
+                    const ctrlY = cy + Math.sin(ang) * (diskR + pH * 1.65);
+                    sunCtx.strokeStyle = 'rgba(255, 85, 65, 0.68)';
+                    sunCtx.lineWidth = Math.max(2, diskR * 0.022);
+                    sunCtx.beginPath();
+                    sunCtx.moveTo(cx + Math.cos(a1) * diskR, cy + Math.sin(a1) * diskR);
+                    sunCtx.quadraticCurveTo(ctrlX, ctrlY, cx + Math.cos(a2) * diskR, cy + Math.sin(a2) * diskR);
+                    sunCtx.stroke();
+
+                    // 홍염 아치 내부 고온 플라즈마 코어
+                    sunCtx.strokeStyle = 'rgba(255, 195, 160, 0.42)';
+                    sunCtx.lineWidth = Math.max(1, diskR * 0.009);
+                    sunCtx.stroke();
+                }
+            }
+
+            // 3) 고해상도 태양 원반 그리기
+            const drawSize = (diskR * 2) / 0.96;
+            sunCtx.drawImage(surfaceBuffer, cx - drawSize * 0.5, cy - drawSize * 0.5, drawSize, drawSize);
+
+            // Hα선, 극자외선, X선 망원경 광채(Bloom) 합성
+            if (currentWave !== 'visible') {
+                const small = 56;
+                bloomSmallBuffer.width = small;
+                bloomSmallBuffer.height = small;
+                bloomSmallCtx.clearRect(0, 0, small, small);
+                bloomSmallCtx.drawImage(surfaceBuffer, 0, 0, small, small);
+                sunCtx.save();
+                sunCtx.globalCompositeOperation = 'screen';
+                sunCtx.globalAlpha = currentWave === 'xray' ? 0.52 : 0.38;
+                sunCtx.drawImage(bloomSmallBuffer, cx - drawSize * 0.515, cy - drawSize * 0.515, drawSize * 1.03, drawSize * 1.03);
+                sunCtx.restore();
+            }
+
+            // 4) 헬리오그래픽 위도·경도 좌표 그리드 및 활성 위도 벨트 가이드
+            if (showHelioGrid) {
+                sunCtx.save();
+                sunCtx.beginPath();
+                sunCtx.arc(cx, cy, diskR, 0, Math.PI * 2);
+                sunCtx.clip();
+
+                // 적도선 (0°) 및 ±30° 기준 위도선
+                sunCtx.strokeStyle = 'rgba(56, 189, 248, 0.26)';
+                sunCtx.lineWidth = 1;
+                sunCtx.beginPath();
+                for (let lon = -90; lon <= 90; lon += 6) {
+                    const pt = projectSpherical(lon, 0, cx, cy, diskR);
+                    if (lon === -90) sunCtx.moveTo(pt.x, pt.y);
+                    else sunCtx.lineTo(pt.x, pt.y);
+                }
+                sunCtx.stroke();
+
+                sunCtx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+                [-30, 30].forEach((refLat) => {
+                    sunCtx.beginPath();
+                    for (let lon = -90; lon <= 90; lon += 6) {
+                        const pt = projectSpherical(lon, refLat, cx, cy, diskR);
+                        if (lon === -90) sunCtx.moveTo(pt.x, pt.y);
+                        else sunCtx.lineTo(pt.x, pt.y);
+                    }
+                    sunCtx.stroke();
+                });
+
+                // 현재 슈푀러 평균 위도 벨트 (±φ) 점선 가이드
+                sunCtx.setLineDash([4, 4]);
+                sunCtx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
+                [-data.lat, data.lat].forEach((bLat) => {
+                    sunCtx.beginPath();
+                    for (let lon = -90; lon <= 90; lon += 6) {
+                        const pt = projectSpherical(lon, bLat, cx, cy, diskR);
+                        if (lon === -90) sunCtx.moveTo(pt.x, pt.y);
+                        else sunCtx.lineTo(pt.x, pt.y);
+                    }
+                    sunCtx.stroke();
+                });
+                sunCtx.setLineDash([]);
+                sunCtx.restore();
+            }
+
+            // 5) 활성 플레어 및 3단 코로나 질량 방출(CME) 렌더링
+            activeFlares.forEach((fl) => {
+                // 빠른 상승(0~0.18), 완만한 감쇠(0.18~1.0) 곡선
+                const intensity = fl.progress < 0.18
+                    ? fl.progress / 0.18
+                    : Math.pow(1.0 - (fl.progress - 0.18) / 0.82, 1.8);
+
+                const fProj = projectSpherical(fl.lonDeg, fl.latDeg, cx, cy, diskR);
+                const fx = fProj.visible ? fProj.x : cx + Math.cos(fl.edgeAngle) * diskR * 0.92;
+                const fy = fProj.visible ? fProj.y : cy + Math.sin(fl.edgeAngle) * diskR * 0.92;
+
+                sunCtx.save();
+                sunCtx.globalCompositeOperation = 'screen';
+
+                // 파장별 특화 플레어 연출
+                const baseSize = diskR * (fl.tier === 'X' ? 0.38 : (fl.tier === 'M' ? 0.25 : 0.15)) * (0.5 + intensity * 0.8);
+                if (currentWave === 'halpha') {
+                    // 자기 중성선 양쪽 하얀 플레어 리본 두 줄이 점점 벌어짐
+                    const sep = 2 + fl.progress * 9;
+                    sunCtx.strokeStyle = `rgba(255, 255, 255, ${0.95 * intensity})`;
+                    sunCtx.lineWidth = 3.2;
+                    sunCtx.beginPath();
+                    sunCtx.moveTo(fx - 10, fy - sep);
+                    sunCtx.quadraticCurveTo(fx, fy - sep - 3, fx + 10, fy - sep + 2);
+                    sunCtx.moveTo(fx - 10, fy + sep);
+                    sunCtx.quadraticCurveTo(fx, fy + sep + 3, fx + 10, fy + sep - 2);
+                    sunCtx.stroke();
+                } else if (currentWave === 'euv') {
+                    // 강한 섬광 + 가로 방향 포화 번짐 줄(Blooming Streak)
+                    const streakGrad = sunCtx.createLinearGradient(fx - baseSize * 1.9, fy, fx + baseSize * 1.9, fy);
+                    streakGrad.addColorStop(0, 'rgba(255, 220, 120, 0)');
+                    streakGrad.addColorStop(0.5, `rgba(255, 250, 220, ${0.95 * intensity})`);
+                    streakGrad.addColorStop(1, 'rgba(255, 220, 120, 0)');
+                    sunCtx.fillStyle = streakGrad;
+                    sunCtx.fillRect(fx - baseSize * 1.9, fy - 2.5, baseSize * 3.8, 5);
+
+                    const coreGrad = sunCtx.createRadialGradient(fx, fy, 1, fx, fy, baseSize);
+                    coreGrad.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
+                    coreGrad.addColorStop(0.4, `rgba(253, 224, 71, ${0.72 * intensity})`);
+                    coreGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+                    sunCtx.fillStyle = coreGrad;
+                    sunCtx.beginPath();
+                    sunCtx.arc(fx, fy, baseSize, 0, Math.PI * 2);
+                    sunCtx.fill();
+                } else {
+                    // 백색광 및 X선 고온 플레어 코어 섬광
+                    const coreGrad = sunCtx.createRadialGradient(fx, fy, 1, fx, fy, baseSize * 1.15);
+                    coreGrad.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
+                    coreGrad.addColorStop(0.35, currentWave === 'xray'
+                        ? `rgba(125, 211, 252, ${0.82 * intensity})`
+                        : `rgba(254, 240, 138, ${0.78 * intensity})`);
+                    coreGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    sunCtx.fillStyle = coreGrad;
+                    sunCtx.beginPath();
+                    sunCtx.arc(fx, fy, baseSize * 1.15, 0, Math.PI * 2);
+                    sunCtx.fill();
+                }
+
+                // M/X급 플레어 시 전구면 충격파(Moreton Wave) & 3단 입체 CME 방출
+                if (fl.hasCME) {
+                    const waveR = diskR * (0.08 + fl.progress * 0.95);
+                    const waveAlpha = Math.max(0, (1.0 - fl.progress * 1.2) * 0.42);
+                    if (waveAlpha > 0.01) {
+                        sunCtx.save();
+                        sunCtx.beginPath();
+                        sunCtx.arc(cx, cy, diskR, 0, Math.PI * 2);
+                        sunCtx.clip();
+                        sunCtx.strokeStyle = `rgba(255, 248, 220, ${waveAlpha})`;
+                        sunCtx.lineWidth = 2.2;
+                        sunCtx.beginPath();
+                        sunCtx.arc(fx, fy, waveR, 0, Math.PI * 2);
+                        sunCtx.stroke();
+                        sunCtx.restore();
+                    }
+
+                    // 3단 입체 CME 고리 (전단 충격파 아치 + 필라멘트 코어 + 사출 입자 궤적)
+                    const cmeR = diskR * (1.02 + fl.progress * 0.98);
+                    const cmeAlpha = (1.0 - fl.progress) * 0.85;
+                    const ang = Math.atan2(fy - cy, fx - cx);
+                    sunCtx.strokeStyle = `rgba(186, 230, 253, ${cmeAlpha})`;
+                    sunCtx.lineWidth = 5.0 * (1.0 - fl.progress * 0.45);
+                    sunCtx.beginPath();
+                    sunCtx.arc(cx, cy, cmeR, ang - 0.68, ang + 0.68);
+                    sunCtx.stroke();
+
+                    sunCtx.strokeStyle = `rgba(253, 186, 116, ${cmeAlpha * 0.82})`;
+                    sunCtx.lineWidth = 2.8;
+                    sunCtx.beginPath();
+                    sunCtx.arc(cx, cy, cmeR * 0.84, ang - 0.46, ang + 0.46);
+                    sunCtx.stroke();
+
+                    // 사출 고온 플라즈마 입자 스트림(Ejecta Sparks)
+                    for (let spk = 0; spk < 10; spk++) {
+                        const spkAng = ang + ((spk / 9) - 0.5) * 0.85;
+                        const spkDist = diskR * (1.04 + fl.progress * (0.55 + (spk % 3) * 0.18));
+                        const sx1 = cx + Math.cos(spkAng) * spkDist;
+                        const sy1 = cy + Math.sin(spkAng) * spkDist;
+                        const sx2 = cx + Math.cos(spkAng) * (spkDist + diskR * 0.08);
+                        const sy2 = cy + Math.sin(spkAng) * (spkDist + diskR * 0.08);
+                        sunCtx.strokeStyle = `rgba(255, 245, 200, ${cmeAlpha * 0.7})`;
+                        sunCtx.lineWidth = 1.4;
+                        sunCtx.beginPath();
+                        sunCtx.moveTo(sx1, sy1);
+                        sunCtx.lineTo(sx2, sy2);
+                        sunCtx.stroke();
+                    }
+                }
+                sunCtx.restore();
+            });
+        }
+
+        // ==========================================
+        // 5. 플레어 & CME 발생 이벤트 엔진
+        // ==========================================
+        function triggerFlareEvent(forcedTier) {
+            const sliderTime = document.getElementById('slider-time');
+            const data = calculateSunspots(parseFloat(sliderTime.value));
+
+            let tier = forcedTier;
+            if (!tier) {
+                const total = data.freqC + data.freqM + data.freqX;
+                if (total <= 0) return;
+                const r = Math.random() * total;
+                if (r < data.freqX) tier = 'X';
+                else if (r < data.freqX + data.freqM) tier = 'M';
+                else tier = 'C';
+            }
+
+            const mag = tier === 'X'
+                ? (1.0 + Math.random() * 4.5).toFixed(1)
+                : (1.0 + Math.random() * 8.9).toFixed(1);
+            const label = `${tier}${mag}`;
+            const hasCME = tier === 'M' || tier === 'X';
+
+            let lonDeg = (Math.random() - 0.5) * 110;
+            let latDeg = (Math.random() < 0.5 ? 1 : -1) * data.lat;
+            if (cachedActiveRegions.length > 0) {
+                const pick = cachedActiveRegions[Math.floor(Math.random() * cachedActiveRegions.length)];
+                lonDeg = pick.lonDeg;
+                latDeg = pick.latDeg;
+            }
+
+            if (activeFlares.length >= 12) activeFlares.shift();
+            activeFlares.push({
+                tier,
+                label,
+                hasCME,
+                lonDeg,
+                latDeg,
+                edgeAngle: (Math.random() - 0.5) * Math.PI,
+                progress: 0,
+                durationSec: tier === 'X' ? 4.2 : (tier === 'M' ? 3.2 : 2.2)
+            });
+
+            // X급 플레어 화면 전체 순간 번쩍임
+            if (tier === 'X') {
+                const flashEl = document.getElementById('xray-flash-overlay');
+                if (flashEl) {
+                    flashEl.style.opacity = '0.55';
+                    setTimeout(() => { flashEl.style.opacity = '0'; }, 140);
+                }
+            }
+
+            // 우상단 배지 표시
+            const badge = document.getElementById('active-flare-badge');
+            if (badge) {
+                badge.textContent = hasCME ? `${label} 플레어 발생 중 · CME` : `${label} 플레어 발생 중`;
+                badge.classList.remove('hidden');
+            }
+
+            // 현재 GOES 등급 및 그래프 스파이크 갱신
+            const goesEl = document.getElementById('current-goes-class');
+            if (goesEl) goesEl.textContent = label;
+            const spikeVal = tier === 'X' ? -3.8 : (tier === 'M' ? -4.7 : -5.6);
+            goesFluxHistory.push(spikeVal);
+            if (goesFluxHistory.length > 48) goesFluxHistory.shift();
+            updateGoesChartUI();
+
+            // 최근 플레어 3개 로그 추가
+            const totalH = Math.floor(obsHoursTotal);
+            const dayNum = Math.floor(totalH / 24) + 1;
+            const hourNum = totalH % 24;
+            const ns = latDeg >= 0 ? `N${Math.round(Math.abs(latDeg))}` : `S${Math.round(Math.abs(latDeg))}`;
+            const ew = lonDeg >= 0 ? `W${Math.round(Math.abs(lonDeg))}` : `E${Math.round(Math.abs(lonDeg))}`;
+            const cmeTag = hasCME ? ' · CME' : '';
+            flareLogs.unshift({
+                tier,
+                text: `${label} · ${ns} ${ew} · ${dayNum}일차 ${hourNum}시${cmeTag}`
+            });
+            if (flareLogs.length > 3) flareLogs.pop();
+            renderRecentFlareLogs();
+        }
+
+        function renderRecentFlareLogs() {
+            const box = document.getElementById('recent-flares-3');
+            if (!box) return;
+            if (flareLogs.length === 0) {
+                box.innerHTML = '<div class="text-slate-500 text-center py-3">최근 24시간 내 M/C/X급 플레어 기록 대기 중</div>';
+                return;
+            }
+            box.innerHTML = flareLogs.map((item) => {
+                const badgeCls = item.tier === 'X'
+                    ? 'text-rose-300 bg-rose-500/20 border-rose-500/40'
+                    : (item.tier === 'M' ? 'text-orange-300 bg-orange-500/20 border-orange-500/40' : 'text-amber-300 bg-amber-500/15 border-amber-500/35');
+                return `<div class="px-2 py-0.5 rounded border ${badgeCls} truncate">${item.text}</div>`;
+            }).join('');
+        }
+
+        function updateGoesChartUI() {
+            if (!goesFluxChart) return;
+            goesFluxChart.data.datasets[0].data = [...goesFluxHistory];
+            goesFluxChart.update('none');
+        }
+
+        // ==========================================
+        // 6. Chart.js 그래프 초기화
+        // ==========================================
+        function initCharts() {
+            const cyclePoints = [];
+            for (let yr = 0; yr <= 11.001; yr += 0.25) {
+                const d = calculateSunspots(yr);
+                cyclePoints.push({ x: Number(yr.toFixed(2)), y: d.R });
+            }
+
+            const ctxSun = document.getElementById('chart-sunspot').getContext('2d');
+            sunspotChart = new Chart(ctxSun, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        {
+                            label: '흑점 상대수 (R)',
+                            data: cyclePoints,
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                            borderWidth: 2,
+                            fill: true,
+                            pointRadius: 0,
+                            tension: 0.35
+                        },
+                        {
+                            label: '현재 시점',
+                            data: [{ x: 0, y: 0 }],
+                            borderColor: '#fef08a',
+                            backgroundColor: '#f59e0b',
+                            pointRadius: 5,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            min: 0,
+                            max: 11,
+                            ticks: { color: '#94a3b8', font: { size: 9 }, stepSize: 2 },
+                            grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                        },
+                        y: {
+                            min: 0,
+                            max: 180,
+                            ticks: { color: '#94a3b8', font: { size: 9 }, stepSize: 60 },
+                            grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                        }
+                    }
+                }
+            });
+
+            // 나비 도표 데이터 생성
+            const butterflyPoints = [];
+            for (let yr = 0.2; yr <= 10.8; yr += 0.25) {
+                const d = calculateSunspots(yr);
+                const count = Math.max(1, Math.round(d.R / 18));
+                for (let c = 0; c < count; c++) {
+                    const spread = (hash2D(Math.round(yr * 10) + c, 97) - 0.5) * 9;
+                    butterflyPoints.push({ x: Number(yr.toFixed(2)), y: Number((d.lat + spread).toFixed(1)) });
+                    butterflyPoints.push({ x: Number(yr.toFixed(2)), y: Number((-d.lat - spread).toFixed(1)) });
+                }
+            }
+
+            const ctxBut = document.getElementById('chart-butterfly').getContext('2d');
+            butterflyChart = new Chart(ctxBut, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: '흑점 위도 분포',
+                            data: butterflyPoints,
+                            backgroundColor: 'rgba(56, 189, 248, 0.65)',
+                            pointRadius: 2
+                        },
+                        {
+                            label: '현재 시점 기준선',
+                            data: [{ x: 0, y: -40 }, { x: 0, y: 40 }],
+                            type: 'line',
+                            borderColor: '#f59e0b',
+                            borderWidth: 1.5,
+                            borderDash: [3, 3],
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            min: 0,
+                            max: 11,
+                            ticks: { color: '#94a3b8', font: { size: 9 }, stepSize: 2 },
+                            grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                        },
+                        y: {
+                            min: -40,
+                            max: 40,
+                            ticks: { color: '#94a3b8', font: { size: 9 }, stepSize: 20 },
+                            grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                        }
+                    }
+                }
+            });
+
+            // 최근 24시간 GOES X선 세기 그래프
+            const ctxGoes = document.getElementById('chart-goes-flux').getContext('2d');
+            goesFluxChart = new Chart(ctxGoes, {
+                type: 'line',
+                data: {
+                    labels: goesFluxHistory.map((_, idx) => idx),
+                    datasets: [{
+                        data: [...goesFluxHistory],
+                        borderColor: '#38bdf8',
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        tension: 0.25
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            min: -8,
+                            max: -3,
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 8 },
+                                stepSize: 2,
+                                callback: (v) => (v === -4 ? 'X' : (v === -6 ? 'C' : ''))
+                            },
+                            grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 7. 전체 UI 및 시뮬레이션 상태 동기화
+        // ==========================================
+        function updateSimulation() {
+            const sliderTime = document.getElementById('slider-time');
+            const t = parseFloat(sliderTime.value) || 0;
+            const data = calculateSunspots(t);
+            const wCfg = waveConfigs[currentWave];
+
+            // 1) 왼쪽 제어판 및 파장 수치 갱신
+            document.getElementById('val-time').textContent = t.toFixed(1);
+            const phaseBadge = document.getElementById('phase-badge');
+            phaseBadge.textContent = data.phase;
+            phaseBadge.className = data.phase === '극대기'
+                ? 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500/25 text-amber-300 border border-amber-400/50'
+                : 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-300 border border-slate-600';
+
+            document.getElementById('layer-badge').textContent = wCfg.layerBadge;
+            document.getElementById('val-temp').textContent = `${wCfg.temp.toLocaleString()} K`;
+            const lambdaEl = document.getElementById('val-lambda');
+            lambdaEl.textContent = wCfg.lambdaText;
+            lambdaEl.title = wCfg.lambdaText;
+
+            // 2) 오른쪽 수치 데이터 카드 갱신
+            document.getElementById('val-r').textContent = data.R;
+            document.getElementById('val-lat').textContent = `${data.lat.toFixed(1)}°`;
+            document.getElementById('val-g').textContent = data.g;
+            document.getElementById('val-s').textContent = data.s;
+
+            // 3) 플레어 일일 발생 빈도 바 갱신
+            document.getElementById('flare-c-freq').textContent = `${data.freqC.toFixed(2)} 회/일`;
+            document.getElementById('flare-m-freq').textContent = `${data.freqM.toFixed(2)} 회/일`;
+            document.getElementById('flare-x-freq').textContent = `${data.freqX.toFixed(3)} 회/일`;
+
+            document.getElementById('flare-c-bar').style.width = `${Math.min(100, (data.freqC / 8) * 100)}%`;
+            document.getElementById('flare-m-bar').style.width = `${Math.min(100, (data.freqM / 0.8) * 100)}%`;
+            document.getElementById('flare-x-bar').style.width = `${Math.min(100, (data.freqX / 0.08) * 100)}%`;
+
+            // 4) 중앙 망원경 HUD
+            document.getElementById('hud-channel').textContent = wCfg.hudChannel;
+            document.getElementById('hud-layer-desc').textContent = wCfg.hudDesc;
+            const swSpeed = Math.round(350 + (data.R / 160) * 320);
+            document.getElementById('hud-solar-wind').textContent = `태양풍 속도: ${swSpeed} km/s`;
+            document.getElementById('hud-corona-status').textContent = data.R >= 120
+                ? '자기장 활동도: 매우 활발'
+                : (data.R >= 40 ? '자기장 활동도: 보통' : '자기장 활동도: 안정');
+            const beltLatEl = document.getElementById('hud-belt-lat');
+            if (beltLatEl) {
+                beltLatEl.textContent = `흑점 평균 위도: ±${data.lat.toFixed(1)}°`;
+            }
+
+            // 위성 누적 관측 시계 동기화 표시
+            const totalH = Math.floor(obsHoursTotal);
+            const days = Math.floor(totalH / 24);
+            const hrs = totalH % 24;
+            const obsYears = (obsHoursTotal / HOURS_PER_YEAR).toFixed(1);
+            const obsClockEl = document.getElementById('obs-clock');
+            if (obsClockEl) {
+                obsClockEl.textContent = `관측 누적: ${days.toLocaleString()}일 ${hrs}시간 (${obsYears}년)`;
+            }
+
+            // 5) 그래프 현재 위치 갱신
+            if (sunspotChart && sunspotChart.data.datasets[1]) {
+                sunspotChart.data.datasets[1].data = [{ x: t, y: data.R }];
+                sunspotChart.update();
+            }
+
+            if (butterflyChart && butterflyChart.data.datasets[1]) {
+                butterflyChart.data.datasets[1].data = [
+                    { x: t, y: -40 },
+                    { x: t, y: 40 }
+                ];
+                butterflyChart.update();
+            }
+
+            renderSolarTelescope(data, performance.now() / 1000);
+        }
+
+        function updateWolfCalculator() {
+            const gVal = Math.max(0, parseInt(document.getElementById('calc-g').value, 10) || 0);
+            const sVal = Math.max(0, parseInt(document.getElementById('calc-s').value, 10) || 0);
+            const rCalc = 10 * gVal + sVal;
+            document.getElementById('calc-result').textContent = rCalc;
+        }
+
+        // ==========================================
+        // 8. 탐구 문제 데이터 및 모달 로직 (원문 100% 유지)
+        // ==========================================
+        const quizData = [
+            {
+                title: '문제 1. 기본',
+                question: '관측 파장을 백색광에서 X선으로 바꾸면, 관측하는 층의 온도가 높아지고 가장 강하게 내는 빛의 파장 λmax는 짧아진다.',
+                options: [
+                    { key: 'o', label: 'o' },
+                    { key: 'x', label: 'x' }
+                ],
+                answer: 'o',
+                explanation: '백색광은 약 5,800 K의 광구를, X선은 수백만 K의 코로나를 관측한다. 빈의 변위 법칙 λmax = b/T에 따라 온도가 높을수록 λmax가 짧아진다. 시뮬레이션에서 백색광(5,778 K)은 약 502 nm, X선은 1 nm보다 짧게 나온다.'
+            },
+            {
+                title: '문제 2. 변화',
+                question: '주기 안의 시점을 0년에서 11년까지 천천히 옮길 때, 흑점 상대수 R과 흑점의 평균 위도 변화로 옳은 것은?',
+                options: [
+                    { key: '1', label: '1. R은 커졌다가 작아지고, 평균 위도는 계속 낮아진다' },
+                    { key: '2', label: '2. R은 계속 커지고, 평균 위도는 계속 높아진다' },
+                    { key: '3', label: '3. R은 커졌다가 작아지고, 평균 위도는 높아졌다가 낮아진다' },
+                    { key: '4', label: '4. R은 일정하고, 평균 위도만 낮아진다.' }
+                ],
+                answer: '1',
+                explanation: '해설: R은 극소기(0년)에 약 0, 극대기(약 4.6년)에 약 160, 다시 극소기(11년)에 약 0이 된다. 평균 위도는 φ = 30 − 2.2t에 따라 30°(0년) → 약 19.9°(4.6년) → 약 5.8°(11년)로 계속 낮아진다(슈푀러 법칙).'
+            },
+            {
+                title: '문제 3. 적용',
+                question: '2024년 어느 날 태양을 관측했더니 흑점 집단이 12개, 흑점이 모두 36개였다(k = 1). 울프 수 확인 칸에 이 값을 넣어 흑점 상대수를 구한 뒤, 주기 안의 시점 슬라이더를 움직여 흑점 수 곡선에서 이 값과 비슷한 R이 나오는 시점을 찾았다. 이때 태양 활동 단계와 그 시점의 X선 관측 모습으로 옳은 것은?',
+                options: [
+                    { key: '1', label: '1. R = 48, 극소기 – X선 원반이 거의 어둡다' },
+                    { key: '2', label: '2. R = 156, 극대기 – 밝은 활동 영역이 많고 플레어가 자주 일어난다' },
+                    { key: '3', label: '3. R = 156, 극소기 – 극지방 코로나 구멍이 넓게 보인다' },
+                    { key: '4', label: '4. R = 480, 극대기 – 흑점이 위도 30° 부근에 몰려 있다' }
+                ],
+                answer: '2',
+                explanation: 'R = k(10g + s) = 10×12 + 36 = 156이다. 흑점 수 곡선에서 R이 약 156인 시점은 극대기 부근(약 4~5년)이다. 극대기에는 X선에서 밝은 활동 영역이 많다. 플레어 빈도도 C급 하루 약 0.045 × 156 ≈ 7회로 높다. 오답 풀이 1: 10g + s 대신 g + s를 더하는 등 식을 잘못 쓴 값이다. 4: 10을 s에 곱한 값이다. 3: R이 156인데 극소기라고 한 것이 틀렸다.'
+            }
+        ];
+
+        let currentQuizIdx = 0;
+        let userSelected = [null, null, null];
+        let userChecked = [false, false, false];
+        let showingSummary = false;
+
+        function formatMathHtml(text) {
+            return text
+                .replace(/λmax/g, '<span class="katex-inline" data-expr="\\lambda_{\\max}">λmax</span>')
+                .replace(/φ = 30 − 2\.2t/g, '<span class="katex-inline" data-expr="\\phi = 30 - 2.2t">φ = 30 − 2.2t</span>')
+                .replace(/R = k\(10g \+ s\)/g, '<span class="katex-inline" data-expr="R = k(10g + s)">R = k(10g + s)</span>');
+        }
+
+        function applyKatexInline(container) {
+            if (!window.katex) return;
+            container.querySelectorAll('.katex-inline').forEach((el) => {
+                const expr = el.getAttribute('data-expr');
+                if (expr) {
+                    try {
+                        katex.render(expr, el, { throwOnError: false });
+                    } catch (e) {}
+                }
+            });
+        }
+
+        function renderQuizStep() {
+            const bodyEl = document.getElementById('quiz-body');
+            const summaryEl = document.getElementById('quiz-summary');
+            const titleEl = document.getElementById('quiz-step-title');
+            const progressEl = document.getElementById('quiz-progress');
+            const prevBtn = document.getElementById('btn-prev-quiz');
+            const nextBtn = document.getElementById('btn-next-quiz');
+
+            if (showingSummary) {
+                bodyEl.classList.add('hidden');
+                summaryEl.classList.remove('hidden');
+                progressEl.textContent = '완료';
+                const correctCount = quizData.reduce((acc, q, idx) => acc + (userSelected[idx] === q.answer ? 1 : 0), 0);
+                const isAllCorrect = correctCount === quizData.length;
+                const achievementBanner = document.getElementById('quiz-achievement-banner');
+                const summaryTitleEl = document.getElementById('quiz-summary-title');
+                const quizBtn = document.getElementById('btn-open-quiz');
+                const quizBtnLabel = document.getElementById('btn-quiz-label');
+
+                if (isAllCorrect) {
+                    titleEl.textContent = '탐구 문제 완료 · 도전과제 달성';
+                    achievementBanner.classList.remove('hidden');
+                    summaryTitleEl.textContent = '탐구 문제 완료';
+                    summaryTitleEl.className = 'text-sm font-bold text-emerald-300';
+                    if (quizBtn && quizBtnLabel) {
+                        quizBtn.classList.remove('bg-amber-500/20', 'hover:bg-amber-500/35', 'text-amber-300', 'border-amber-500/50');
+                        quizBtn.classList.add('bg-emerald-500/25', 'hover:bg-emerald-500/40', 'text-emerald-300', 'border-emerald-400/60');
+                        quizBtnLabel.textContent = '탐구 문제 완료';
+                    }
+                } else {
+                    titleEl.textContent = '탐구 결과 요약';
+                    achievementBanner.classList.add('hidden');
+                    summaryTitleEl.textContent = '탐구 문제 풀이 완료';
+                    summaryTitleEl.className = 'text-sm font-bold text-amber-300';
+                }
+
+                document.getElementById('quiz-score-text').textContent = `총 ${quizData.length}문제 중 ${correctCount}문제를 맞혔습니다.`;
+                prevBtn.disabled = false;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            bodyEl.classList.remove('hidden');
+            summaryEl.classList.add('hidden');
+
+            const item = quizData[currentQuizIdx];
+            titleEl.textContent = item.title;
+            progressEl.textContent = `${currentQuizIdx + 1} / ${quizData.length}`;
+            prevBtn.disabled = currentQuizIdx === 0;
+            nextBtn.disabled = false;
+            nextBtn.textContent = currentQuizIdx === quizData.length - 1 ? '결과 보기' : '다음';
+
+            const qEl = document.getElementById('quiz-question');
+            qEl.innerHTML = formatMathHtml(item.question);
+            applyKatexInline(qEl);
+
+            const optsEl = document.getElementById('quiz-options');
+            optsEl.innerHTML = '';
+            item.options.forEach((opt) => {
+                const isSelected = userSelected[currentQuizIdx] === opt.key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full text-left px-3 py-2 rounded-lg border text-xs transition ${
+                    isSelected
+                        ? 'bg-amber-500/25 border-amber-400 text-amber-100 font-semibold'
+                        : 'bg-slate-900/80 border-slate-700 text-slate-200 hover:border-slate-500'
+                }`;
+                btn.innerHTML = formatMathHtml(opt.label);
+                applyKatexInline(btn);
+                btn.addEventListener('click', () => {
+                    userSelected[currentQuizIdx] = opt.key;
+                    userChecked[currentQuizIdx] = false;
+                    renderQuizStep();
+                });
+                optsEl.appendChild(btn);
+            });
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const statusEl = document.getElementById('quiz-result-status');
+            const expEl = document.getElementById('quiz-explanation');
+
+            if (userChecked[currentQuizIdx] && userSelected[currentQuizIdx] !== null) {
+                feedbackEl.classList.remove('hidden');
+                const isCorrect = userSelected[currentQuizIdx] === item.answer;
+                statusEl.textContent = isCorrect ? '정답입니다!' : '오답입니다. 다시 확인해 보세요.';
+                statusEl.className = isCorrect ? 'font-bold text-xs text-emerald-400' : 'font-bold text-xs text-rose-400';
+                expEl.innerHTML = formatMathHtml(item.explanation);
+                applyKatexInline(expEl);
+            } else {
+                feedbackEl.classList.add('hidden');
+            }
+        }
+
+        function initDraggableQuizModal() {
+            const modal = document.getElementById('quiz-modal');
+            const header = document.getElementById('quiz-modal-header');
+            let dragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            header.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                dragging = true;
+                const rect = modal.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                modal.style.right = 'auto';
+                modal.style.left = `${rect.left}px`;
+                modal.style.top = `${rect.top}px`;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!dragging) return;
+                const maxLeft = window.innerWidth - modal.offsetWidth;
+                const maxTop = window.innerHeight - modal.offsetHeight;
+                const nextLeft = Math.max(0, Math.min(maxLeft, e.clientX - offsetX));
+                const nextTop = Math.max(0, Math.min(maxTop, e.clientY - offsetY));
+                modal.style.left = `${nextLeft}px`;
+                modal.style.top = `${nextTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                dragging = false;
+            });
+        }
+
+        // ==========================================
+        // 9. 메인 애니메이션 루프 및 이벤트 바인딩
+        // ==========================================
+        let lastFrameTime = performance.now();
+
+        function animateLoop(now) {
+            const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            const sliderTime = document.getElementById('slider-time');
+            let t = parseFloat(sliderTime.value) || 0;
+            const data = calculateSunspots(t);
+
+            // 자동 재생 시 시간 흐름 (1초 = 1시간 * 배속, 관측 누적 날짜와 11년 주기 t 정확히 1:1 동기화)
+            if (isPlaying) {
+                const deltaHours = dt * playSpeed;
+                obsHoursTotal += deltaHours;
+
+                // 누적 관측 시간(obsHoursTotal)으로부터 주기 안의 시점 t(0~11년) 정확히 산출
+                t = (obsHoursTotal / HOURS_PER_YEAR) % 11.0;
+                sliderTime.value = t.toFixed(2);
+
+                // 태양 자전 반영 (적도 기준 1일 약 13.8° 자전, 초고배속 시 시각적 어지러움 방지 클램핑)
+                const visualRotHours = Math.min(deltaHours, 18);
+                viewLonOffset = (viewLonOffset + visualRotHours * 0.58) % 360;
+                cachedRotKey = ''; // 차등 자전 위치 변화 즉시 반영
+
+                // 플레어 무작위 발생 (관측 시계 경과 시간에 비례, 고배속 시 프레임당 최대 1회 제한)
+                const probPerHour = (data.freqC + data.freqM + data.freqX) / 24;
+                const effectiveHoursForFlare = Math.min(deltaHours, 24);
+                if (data.R > 15 && Math.random() < probPerHour * effectiveHoursForFlare) {
+                    triggerFlareEvent(null);
+                }
+
+                // GOES X선 배경 세기 샘플링 (0.5시간 간격)
+                goesSampleAccum += deltaHours;
+                if (goesSampleAccum >= 0.5) {
+                    goesSampleAccum = 0;
+                    const baseLog = -7.2 + (data.R / 160) * 1.1 + (Math.random() - 0.5) * 0.15;
+                    goesFluxHistory.push(Number(baseLog.toFixed(2)));
+                    if (goesFluxHistory.length > 48) goesFluxHistory.shift();
+                    updateGoesChartUI();
+                }
+
+                updateSimulation();
+            }
+
+            // 진행 중인 플레어 및 CME 애니메이션 갱신
+            if (activeFlares.length > 0) {
+                for (let i = activeFlares.length - 1; i >= 0; i--) {
+                    activeFlares[i].progress += dt / activeFlares[i].durationSec;
+                    if (activeFlares[i].progress >= 1) {
+                        activeFlares.splice(i, 1);
+                    }
+                }
+                if (activeFlares.length === 0) {
+                    const badge = document.getElementById('active-flare-badge');
+                    if (badge) badge.classList.add('hidden');
+                }
+            }
+            // 실시간 대기 코로나 스트리머 및 광채 호흡 애니메이션 지속 렌더링
+            renderSolarTelescope(data, now / 1000);
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        function resizeSunCanvas() {
+            const viewport = document.getElementById('sun-viewport');
+            if (!viewport || !sunCanvas) return;
+            const rect = viewport.getBoundingClientRect();
+            const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+            const w = Math.max(120, Math.floor(rect.width * dpr));
+            const h = Math.max(120, Math.floor(rect.height * dpr));
+            if (sunCanvas.width !== w || sunCanvas.height !== h) {
+                sunCanvas.width = w;
+                sunCanvas.height = h;
+                cachedR = -1; // 리사이즈 시 고해상도 원반 버퍼 재생성
+            }
+        }
+
+        window.onload = function () {
+            sunCanvas = document.getElementById('sun-telescope-canvas');
+            sunCtx = sunCanvas.getContext('2d');
+
+            // 수식 KaTeX 렌더링
+            if (window.katex) {
+                try {
+                    katex.render('\\lambda_{\\max} = \\frac{b}{T}', document.getElementById('math-wien-formula'), { throwOnError: false });
+                    katex.render('R = k(10g + s)', document.getElementById('math-r-formula'), { throwOnError: false });
+                    katex.render('R = k(10g + s)', document.getElementById('guide-inline-r'), { throwOnError: false });
+                    katex.render('g', document.getElementById('guide-inline-g'), { throwOnError: false });
+                    katex.render('s', document.getElementById('guide-inline-s'), { throwOnError: false });
+                    katex.render('k', document.getElementById('guide-inline-k'), { throwOnError: false });
+                    katex.render('R', document.getElementById('guide-inline-r2'), { throwOnError: false });
+                    katex.render('\\phi = 30^\\circ - 2.2^\\circ t', document.getElementById('guide-inline-phi'), { throwOnError: false });
+                    katex.render('\\lambda_{\\max} = \\frac{b}{T}', document.getElementById('guide-inline-wien'), { throwOnError: false });
+                    katex.render('g', document.getElementById('guide-inline-g2'), { throwOnError: false });
+                    katex.render('s', document.getElementById('guide-inline-s2'), { throwOnError: false });
+                    katex.render('R', document.getElementById('guide-inline-r3'), { throwOnError: false });
+                } catch (e) {}
+            }
+
+            resizeSunCanvas();
+            initCharts();
+            updateWolfCalculator();
+            updateSimulation();
+            initDraggableQuizModal();
+
+            window.addEventListener('resize', () => {
+                resizeSunCanvas();
+                updateSimulation();
+            });
+
+            // 주기 슬라이더 조작 (슬라이더 시점 t에 맞춰 위성 관측 누적 날짜·시간도 1:1 동기화)
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                const newT = parseFloat(e.target.value) || 0;
+                const completedCycles = Math.floor(obsHoursTotal / (11.0 * HOURS_PER_YEAR));
+                obsHoursTotal = (completedCycles * 11.0 + newT) * HOURS_PER_YEAR;
+                updateSimulation();
+            });
+
+            // 재생 / 일시정지 버튼
+            document.getElementById('btn-play').addEventListener('click', () => {
+                isPlaying = !isPlaying;
+                document.getElementById('play-text').textContent = isPlaying ? '일시 정지' : '자동 재생';
+                document.getElementById('play-icon').setAttribute('d', isPlaying ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z' : 'M8 5v14l11-7z');
+            });
+
+            // 배속 선택
+            document.getElementById('select-speed').addEventListener('change', (e) => {
+                playSpeed = parseInt(e.target.value, 10) || 10;
+            });
+
+            // 초기화 버튼
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                document.getElementById('play-text').textContent = '자동 재생';
+                document.getElementById('play-icon').setAttribute('d', 'M8 5v14l11-7z');
+                document.getElementById('slider-time').value = '0';
+                obsHoursTotal = 0;
+                document.getElementById('obs-clock').textContent = '관측 누적: 0일 0시간 (0.0년)';
+                viewLonOffset = 0;
+                viewLatTilt = 0;
+                activeFlares = [];
+                flareLogs = [];
+                goesFluxHistory = new Array(48).fill(-6.8);
+                document.getElementById('active-flare-badge').classList.add('hidden');
+                renderRecentFlareLogs();
+                updateGoesChartUI();
+                updateSimulation();
+            });
+
+            // 파장 필터 버튼
+            document.querySelectorAll('.wave-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.wave-btn').forEach((b) => {
+                        b.classList.remove('active', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200');
+                        b.classList.add('bg-slate-900/80', 'border-slate-700', 'text-slate-300');
+                    });
+                    btn.classList.add('active', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200');
+                    btn.classList.remove('bg-slate-900/80', 'border-slate-700', 'text-slate-300');
+                    currentWave = btn.getAttribute('data-wave');
+                    updateSimulation();
+                });
+            });
+
+            // 울프 수 확인 칸 입력
+            document.getElementById('calc-g').addEventListener('input', updateWolfCalculator);
+            document.getElementById('calc-s').addEventListener('input', updateWolfCalculator);
+
+            // 플레어 즉시 일으키기 버튼
+            document.getElementById('btn-trigger-m').addEventListener('click', () => triggerFlareEvent('M'));
+            document.getElementById('btn-trigger-x').addEventListener('click', () => triggerFlareEvent('X'));
+
+            // 위도·경도선 가이드 토글 버튼
+            const btnGrid = document.getElementById('btn-toggle-grid');
+            if (btnGrid) {
+                btnGrid.addEventListener('click', () => {
+                    showHelioGrid = !showHelioGrid;
+                    btnGrid.textContent = showHelioGrid ? '위도·경도선: ON' : '위도·경도선: OFF';
+                    updateSimulation();
+                });
+            }
+
+            // 중앙 태양 관측 뷰포트 마우스 드래그 시점 회전
+            const viewport = document.getElementById('sun-viewport');
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                isDraggingSun = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingSun) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                prevMouse = { x: e.clientX, y: e.clientY };
+                viewLonOffset = (viewLonOffset + dx * 0.45) % 360;
+                viewLatTilt = Math.max(-45, Math.min(45, viewLatTilt + dy * 0.35));
+                updateSimulation();
+            });
+            window.addEventListener('mouseup', () => {
+                isDraggingSun = false;
+            });
+
+            // 탐구 문제 모달 제어
+            document.getElementById('btn-open-quiz').addEventListener('click', () => {
+                document.getElementById('quiz-modal').classList.remove('hidden');
+                renderQuizStep();
+            });
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                document.getElementById('quiz-modal').classList.add('hidden');
+            });
+            document.getElementById('btn-check-answer').addEventListener('click', () => {
+                if (userSelected[currentQuizIdx] === null) return;
+                userChecked[currentQuizIdx] = true;
+                renderQuizStep();
+            });
+            document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+                if (showingSummary) {
+                    showingSummary = false;
+                    currentQuizIdx = quizData.length - 1;
+                } else if (currentQuizIdx > 0) {
+                    currentQuizIdx--;
+                }
+                renderQuizStep();
+            });
+            document.getElementById('btn-next-quiz').addEventListener('click', () => {
+                if (currentQuizIdx < quizData.length - 1) {
+                    currentQuizIdx++;
+                } else {
+                    showingSummary = true;
+                }
+                renderQuizStep();
+            });
+            document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+                currentQuizIdx = 0;
+                userSelected = [null, null, null];
+                userChecked = [false, false, false];
+                showingSummary = false;
+                const quizBtn = document.getElementById('btn-open-quiz');
+                const quizBtnLabel = document.getElementById('btn-quiz-label');
+                if (quizBtn && quizBtnLabel) {
+                    quizBtn.classList.add('bg-amber-500/20', 'hover:bg-amber-500/35', 'text-amber-300', 'border-amber-500/50');
+                    quizBtn.classList.remove('bg-emerald-500/25', 'hover:bg-emerald-500/40', 'text-emerald-300', 'border-emerald-400/60');
+                    quizBtnLabel.textContent = '탐구 문제';
+                }
+                renderQuizStep();
+            });
+
+            // 설명 안내 모달 제어
+            document.getElementById('btn-open-guide').addEventListener('click', () => {
+                document.getElementById('guide-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-close-guide').addEventListener('click', () => {
+                document.getElementById('guide-modal').classList.add('hidden');
+            });
+
+            // 전체화면 버튼 (iFrame/모바일 브라우저 호환 폴백 포함)
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                const docEl = document.documentElement;
+                const isFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+                if (!isFs) {
+                    const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+                    if (typeof reqFs === 'function') {
+                        Promise.resolve(reqFs.call(docEl)).catch(() => {});
+                    } else {
+                        docEl.classList.toggle('fixed');
+                        docEl.classList.toggle('inset-0');
+                        docEl.classList.toggle('z-50');
+                        resizeSunCanvas();
+                        updateSimulation();
+                    }
+                } else {
+                    const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+                    if (typeof exitFs === 'function') {
+                        Promise.resolve(exitFs.call(document)).catch(() => {});
+                    }
+                }
+            });
+
+            // 메인 애니메이션 루프 시작
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>쌍성계 공전 운동 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #e2e8f0;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+
+        /* 1280x720 고정 비율 컨테이너 (밝은 흰색 테마) */
+        #app-wrapper {
+            width: 1280px;
+            height: 720px;
+            background: #f8fafc;
+            box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.25);
+            border: 1px solid #cbd5e1;
+            transform-origin: center center;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 커스텀 슬라이더 스타일 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 3px;
+            border: 1px solid #94a3b8;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #0284c7;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 1px 4px rgba(2, 132, 199, 0.4);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #0369a1;
+        }
+
+        /* KaTeX 폰트 크기 미세 조정 */
+        .katex {
+            font-size: 1.05em;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+    <!-- 상단 헤더 (높이 60px) -->
+    <header class="h-[60px] px-6 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+        <div class="flex items-baseline gap-3">
+            <h1 class="text-xl font-bold text-sky-700 tracking-tight">쌍성계의 공전 운동과 케플러 법칙</h1>
+            <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-300">행성우주과학</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-bold border border-indigo-300 transition cursor-pointer">
+                탐구 문제
+            </button>
+            <button id="btn-desc" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium border border-slate-300 transition cursor-pointer">
+                설명
+            </button>
+            <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-sm font-medium border border-amber-300 transition cursor-pointer">
+                초기화
+            </button>
+            <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium shadow-sm transition cursor-pointer">
+                전체화면
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 (높이 660px) -->
+    <main class="flex-1 flex p-4 gap-4 overflow-hidden bg-slate-100">
+        
+        <!-- 왼쪽 조작판 (너비 310px) -->
+        <aside class="w-[310px] bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between shrink-0 shadow-sm">
+            <div class="space-y-3.5">
+                <div class="border-b border-slate-200 pb-2">
+                    <h2 class="text-base font-bold text-slate-800">변인 조작</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">질량, 거리, 이심률을 조절해 보세요.</p>
+                </div>
+
+                <!-- 항성 A 질량 -->
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="slider-m1" class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                            <span id="dot-m1" class="w-3 h-3 rounded-full inline-block border border-slate-400"></span>
+                            항성 A 질량
+                        </label>
+                        <span id="val-m1" class="text-sm font-bold text-sky-700">2.0 M☉</span>
+                    </div>
+                    <input type="range" id="slider-m1" min="0.5" max="15.0" step="0.1" value="2.0">
+                    <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                        <span>0.5 M☉ (적색)</span>
+                        <span>15.0 M☉ (청색)</span>
+                    </div>
+                </div>
+
+                <!-- 항성 B 질량 -->
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="slider-m2" class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                            <span id="dot-m2" class="w-3 h-3 rounded-full inline-block border border-slate-400"></span>
+                            항성 B 질량
+                        </label>
+                        <span id="val-m2" class="text-sm font-bold text-sky-700">1.0 M☉</span>
+                    </div>
+                    <input type="range" id="slider-m2" min="0.5" max="15.0" step="0.1" value="1.0">
+                    <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                        <span>0.5 M☉ (적색)</span>
+                        <span>15.0 M☉ (청색)</span>
+                    </div>
+                </div>
+
+                <!-- 두 항성 사이 거리 (상대 궤도 긴반지름 a) -->
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="slider-a" class="text-sm font-bold text-slate-700">두 항성 사이 거리 (긴반지름 a)</label>
+                        <span id="val-a" class="text-sm font-bold text-emerald-700">4.0 AU</span>
+                    </div>
+                    <input type="range" id="slider-a" min="1.0" max="10.0" step="0.1" value="4.0">
+                    <div class="flex justify-between items-center text-xs mt-1.5 pt-1.5 border-t border-slate-200">
+                        <span class="text-slate-600 font-medium">계산된 공전 주기:</span>
+                        <span id="left-period" class="font-bold text-emerald-700">4.62 년</span>
+                    </div>
+                </div>
+
+                <!-- 이심률 e -->
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="slider-e" class="text-sm font-bold text-slate-700">궤도 이심률</label>
+                        <span id="val-e" class="text-sm font-bold text-purple-700">0.30</span>
+                    </div>
+                    <input type="range" id="slider-e" min="0.00" max="1.00" step="0.01" value="0.30">
+                    <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                        <span>0.00 (원궤도)</span>
+                        <span>0.90 (타원)</span>
+                        <span class="text-rose-600 font-medium">1.00 (분리)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 재생 컨트롤 및 배속 -->
+            <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">시간 배속</span>
+                    <div class="flex gap-1" id="speed-group">
+                        <button data-speed="0.5" class="speed-btn px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 cursor-pointer">0.5x</button>
+                        <button data-speed="1" class="speed-btn px-2 py-0.5 text-xs rounded bg-sky-600 text-white font-bold cursor-pointer">1x</button>
+                        <button data-speed="2" class="speed-btn px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 cursor-pointer">2x</button>
+                        <button data-speed="5" class="speed-btn px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 cursor-pointer">5x</button>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-play-pause" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                        일시정지
+                    </button>
+                    <button id="btn-clear-trail" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-medium text-xs transition cursor-pointer">
+                        궤도 지우기
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 가운데 시뮬레이션 캔버스 영역 (흰색 배경) -->
+        <section class="flex-1 bg-white border border-slate-300 rounded-xl relative overflow-hidden flex flex-col shadow-sm">
+            <canvas id="sim-canvas" class="w-full h-full block bg-white"></canvas>
+            
+            <!-- 상단 오버레이 상태 표시 -->
+            <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
+                <div class="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-300 shadow-sm text-xs flex items-center gap-1.5">
+                    <span class="text-rose-600 font-bold">✕</span>
+                    <span class="text-slate-700 font-medium">공통 질량 중심</span>
+                </div>
+                <div class="px-3 py-1.5 rounded-lg bg-white/90 border border-slate-300 shadow-sm text-xs text-slate-700">
+                    경과 시간: <strong id="sim-time" class="text-slate-900">0.00 년</strong>
+                </div>
+                <div class="px-3 py-1.5 rounded-lg bg-emerald-50/95 border border-emerald-300 shadow-sm text-xs text-emerald-900">
+                    공전 주기 (P): <strong id="top-period" class="text-emerald-700 text-sm">4.62 년</strong>
+                </div>
+            </div>
+
+            <!-- 이심률 1.0 (쌍성 분리) 경고 배너 -->
+            <div id="escape-banner" class="hidden absolute inset-0 bg-white/75 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+                <div class="bg-white border-2 border-rose-500 rounded-2xl p-6 max-w-md shadow-xl">
+                    <div class="text-rose-600 font-bold text-lg mb-2">쌍성계 분리 (포물선 탈출 궤도)</div>
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        이심률이 <strong>1.00</strong>에 도달하여 두 항성이 중력 속박을 벗어나 서로 멀어집니다. 다시 공전시키려면 이심률을 <strong>1.00 미만</strong>으로 낮추세요.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 하단 범례 및 축척 -->
+            <div class="absolute bottom-3 left-3 right-3 flex justify-between items-end pointer-events-none">
+                <div class="bg-white/90 border border-slate-300 rounded-lg px-3 py-1.5 text-[11px] text-slate-600 space-y-0.5 shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span> 항성 A 공전 궤도</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-sky-600 inline-block"></span> 항성 B 공전 궤도</span>
+                    </div>
+                    <div>• 질량이 클수록 궤도 길이가 짧아지고 별의 색이 <strong>푸른색</strong>으로 변합니다.</div>
+                </div>
+                <div class="bg-white/90 border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-700 flex items-center gap-2 shadow-sm">
+                    <span>축척:</span>
+                    <div id="scale-bar" class="w-12 h-1.5 border-x border-b border-slate-700"></div>
+                    <span id="scale-text" class="font-bold text-slate-900">2 AU</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 오른쪽 수치와 그래프 및 수식 패널 (너비 330px) -->
+        <aside class="w-[330px] bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between shrink-0 overflow-hidden shadow-sm">
+            
+            <!-- 핵심 수식 카드 -->
+            <div class="space-y-2">
+                <h2 class="text-base font-bold text-slate-800 border-b border-slate-200 pb-1.5">핵심 물리 수식</h2>
+                
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                    <div class="text-xs font-bold text-sky-700 mb-0.5">케플러 제3법칙 (조화 법칙)</div>
+                    <div id="formula-kepler" class="text-center py-0.5 text-slate-900"></div>
+                    <div class="text-[11px] text-slate-500 text-center">
+                        (총 질량 고려 시 <span id="formula-kepler-mass"></span>)
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                    <div class="text-xs font-bold text-purple-700 mb-0.5">타원 궤도의 이심률과 궤도 반경</div>
+                    <div id="formula-ecc" class="text-center py-0.5 text-slate-900"></div>
+                </div>
+            </div>
+
+            <!-- 실시간 측정 수치 -->
+            <div class="space-y-2 my-1.5">
+                <h3 class="text-sm font-bold text-slate-800">실시간 궤도 측정값</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
+                        <div class="text-[11px] font-medium text-emerald-800">공전 주기 (P)</div>
+                        <div id="out-period" class="text-lg font-bold text-emerald-700 mt-0.5">4.62 년</div>
+                    </div>
+                    <div class="bg-purple-50 border border-purple-200 rounded-lg p-2.5">
+                        <div class="text-[11px] font-medium text-purple-800">짧은반지름 (b)</div>
+                        <div id="out-b" class="text-lg font-bold text-purple-700 mt-0.5">3.82 AU</div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <div class="text-[11px] text-rose-700 font-bold">항성 A 궤도 반지름</div>
+                        <div id="out-a1" class="text-sm font-bold text-slate-900 mt-0.5">1.33 AU</div>
+                        <div id="out-len1" class="text-[11px] text-slate-500">둘레: 8.17 AU</div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                        <div class="text-[11px] text-sky-700 font-bold">항성 B 궤도 반지름</div>
+                        <div id="out-a2" class="text-sm font-bold text-slate-900 mt-0.5">2.67 AU</div>
+                        <div id="out-len2" class="text-[11px] text-slate-500">둘레: 16.34 AU</div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 flex justify-between items-center text-xs">
+                    <div>
+                        <span class="text-slate-600 font-medium">긴반지름 (a): </span>
+                        <span id="out-a" class="font-bold text-sky-700">4.00 AU</span>
+                    </div>
+                    <div class="h-3 w-[1px] bg-slate-300"></div>
+                    <div>
+                        <span class="text-slate-600 font-medium">현재 거리: </span>
+                        <span id="out-dist" class="font-bold text-slate-900">4.00 AU</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 케플러 제3법칙 그래프 (P^2 vs a^3) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex flex-col">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-slate-700">케플러 제3법칙 그래프</span>
+                    <span id="graph-label" class="text-[11px] font-medium text-sky-700">a³=64, P²=21.3</span>
+                </div>
+                <canvas id="graph-canvas" width="280" height="120" class="w-full h-[120px] rounded bg-white border border-slate-200"></canvas>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- 설명 버튼 클릭 시 열리는 모달 창 -->
+    <div id="desc-modal" class="hidden absolute inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-white border border-slate-300 rounded-2xl w-[660px] max-h-[580px] p-6 flex flex-col justify-between shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-200 pb-3 shrink-0">
+                <h3 class="text-lg font-bold text-slate-800">시뮬레이션 설명</h3>
+                <button id="btn-close-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer">✕</button>
+            </div>
+            <div id="desc-content" class="flex-1 overflow-y-auto my-3 pr-2 space-y-4 text-sm text-slate-700 leading-relaxed select-text">
+                <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <h4 class="text-base font-bold text-sky-700 mb-1.5">목적</h4>
+                    <p>쌍성의 두 항성 각각의 질량을 바꾸고, 두 항성 사이의 거리를 바꾸고, 궤도 이심률을 바꾸며 공전 주기, 짧은반지름, 두 항성 각각의 궤도 반지름, 항성의 색이 어떻게 나타나는지 알아보는 시뮬레이션이다.</p>
+                </section>
+                <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+                    <h4 class="text-base font-bold text-sky-700 mb-1.5">원리와 수식</h4>
+                    <p>케플러 제3법칙 $P^2 = \frac{a^3}{M}$ (P: 공전 주기, 년 / a: 긴반지름, AU / 두 항성 질량의 합 M, 태양 질량 단위)</p>
+                    <p>이심률과 궤도 반경 공식 $e = \sqrt{1 - \frac{b^2}{a^2}}$ (e: 이심률 / a: 긴반지름, AU / b: 짧은반지름, AU)</p>
+                </section>
+                <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <h4 class="text-base font-bold text-sky-700 mb-1.5">사용 방법</h4>
+                    <p>슬라이드로 두 항성의 질량을 바꾸며 공전 주기의 변화, 별의 색 변화를 본다. 두 항성 사이의 거리를 바꾸며 공전 주기의 변화를 본다. 궤도 이심률을 바꾸며 궤도의 짧은반지름 변화를 본다. (물론 이때, 항성 A 질량, 항성 B 질량, 두 항성 사이 거리, 궤도 이심률은 통제 변인도, 조작 변인도 될 수 있다. 네 개 중 바꾼 것은 조작 변인, 바꾸지 않은 것은 통제 변인이다. 하지만 종속 변인은 될 수 없다. 예를 들어, 두 항성 사이의 거리만 변경했을 때, 짧은 반지름은 변경될 수 있지만, 이심률은 변하지 않는다.) “탐구 문제” 버튼을 누르면 탐구 문제 3개를 풀 수 있으며, “설명” 버튼을 누르면 설명을 읽을 수 있다.</p>
+                </section>
+                <section class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <h4 class="text-base font-bold text-sky-700 mb-1.5">한계점</h4>
+                    <p>주변에 있을 수 있는 다른 천체들을 무시하였으며, 항성 두 개는 2차원 평면에서 운동한다. 실제로는 주변에 있는 천체에 따라 궤도와 공전 주기가 크게 달라질 수 있으며, 항성이 2차원 평면이 아닌 3차원 공간에서 운동한다.</p>
+                </section>
+            </div>
+            <div class="flex justify-end border-t border-slate-200 pt-3 shrink-0">
+                <button id="btn-close-modal-bottom" class="px-4 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium border border-slate-300 cursor-pointer">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탐구 문제 플로팅 창 (시뮬레이션 조작과 동시에 볼 수 있는 소형 드래그 창) -->
+    <div id="quiz-window" class="hidden absolute top-[72px] right-[355px] w-[345px] bg-white/95 backdrop-blur-sm border-2 border-indigo-300 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+        <!-- 드래그 가능한 제목 줄 -->
+        <div id="quiz-header" class="bg-indigo-600 text-white px-3.5 py-2 flex items-center justify-between cursor-move select-none">
+            <div class="flex items-center gap-2">
+                <span class="text-sm font-bold">탐구 문제</span>
+                <span id="quiz-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-700">문제 1 · 기본</span>
+            </div>
+            <button id="btn-close-quiz" class="text-indigo-100 hover:text-white text-sm font-bold px-1.5 py-0.5 rounded hover:bg-indigo-500 transition cursor-pointer">
+                닫기 ✕
+            </button>
+        </div>
+
+        <!-- 문제 본문 및 보기 영역 -->
+        <div class="p-3.5 space-y-3 text-slate-800 max-h-[540px] overflow-y-auto">
+            <div id="quiz-question" class="text-[13px] font-bold leading-relaxed text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200"></div>
+
+            <!-- 선택지 목록 -->
+            <div id="quiz-options" class="space-y-1.5"></div>
+
+            <!-- 정답 확인 버튼 -->
+            <div class="flex justify-end">
+                <button id="btn-check-answer" class="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    정답 확인
+                </button>
+            </div>
+
+            <!-- 정답 및 해설 영역 (정답 확인 전에는 숨김) -->
+            <div id="quiz-feedback" class="hidden rounded-lg p-2.5 border text-xs space-y-1.5">
+                <div id="quiz-result-text" class="font-bold text-sm"></div>
+                <div id="quiz-explanation" class="text-slate-700 leading-relaxed"></div>
+            </div>
+
+            <!-- 세 문제를 모두 풀었을 때 나타나는 결과 요약 및 다시 풀기 -->
+            <div id="quiz-summary" class="hidden rounded-lg p-3 bg-indigo-50 border border-indigo-200 text-center space-y-2">
+                <div id="quiz-score-text" class="text-sm font-bold text-indigo-900"></div>
+                <button id="btn-retry-quiz" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    다시 풀기
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 이전 / 다음 이동 바 -->
+        <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <button id="btn-prev-quiz" class="px-3 py-1 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 text-xs font-bold border border-slate-300 transition cursor-pointer">
+                ◀ 이전
+            </button>
+            <span id="quiz-progress" class="text-xs font-medium text-slate-500">1 / 3</span>
+            <button id="btn-next-quiz" class="px-3 py-1 rounded-lg bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 text-xs font-bold border border-slate-300 transition cursor-pointer">
+                다음 ▶
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 쌍성계 공전 운동 천문 시뮬레이션
+ * 
+ * [핵심 물리 수식]
+ * 1. 케플러 제3법칙: P^2 = a^3  (총 질량 M1 + M2 고려 시 P^2 = a^3 / (M1 + M2))
+ *    (P: 공전 주기 [년], a: 두 항성 사이의 평균 거리(긴반지름) [AU])
+ * 2. 이심률: e = (a - b) / a  (정의식) / 기하학적 타원 짧은반지름: b = a * sqrt(1 - e^2)
+ *    (e: 이심률, a: 타원의 긴반지름, b: 타원의 짧은반지름)
+ * 3. 각 항성의 공전 궤도 긴반지름:
+ *    a1 = a * (M2 / (M1 + M2)),  a2 = a * (M1 / (M1 + M2))
+ */
+
+const defaultState = {
+    m1: 2.0,        // 항성 A 질량 (M☉)
+    m2: 1.0,        // 항성 B 질량 (M☉)
+    a: 4.0,         // 두 항성 사이 평균 거리 / 상대 긴반지름 (AU)
+    e: 0.30,        // 이심률 (0.00 ~ 1.00)
+    theta: 0,       // 진근점이각 (라디안)
+    time: 0,        // 경과 시간 (년)
+    isPlaying: true,// 재생 여부
+    speed: 1.0,     // 시간 배속
+    escapeDist: 0,  // e=1 분리 시 추가 이동 거리
+    trail1: [],     // 항성 A가 지나온 궤적 좌표 (AU 단위)
+    trail2: []      // 항성 B가 지나온 궤적 좌표 (AU 단위)
+};
+
+let state = { ...defaultState, trail1: [], trail2: [] };
+
+// DOM 요소 참조
+const appWrapper = document.getElementById('app-wrapper');
+const simCanvas = document.getElementById('sim-canvas');
+const simCtx = simCanvas.getContext('2d');
+const graphCanvas = document.getElementById('graph-canvas');
+const graphCtx = graphCanvas.getContext('2d');
+
+const sliderM1 = document.getElementById('slider-m1');
+const sliderM2 = document.getElementById('slider-m2');
+const sliderA = document.getElementById('slider-a');
+const sliderE = document.getElementById('slider-e');
+
+const valM1 = document.getElementById('val-m1');
+const valM2 = document.getElementById('val-m2');
+const valA = document.getElementById('val-a');
+const valE = document.getElementById('val-e');
+
+const dotM1 = document.getElementById('dot-m1');
+const dotM2 = document.getElementById('dot-m2');
+
+const outPeriod = document.getElementById('out-period');
+const leftPeriod = document.getElementById('left-period');
+const topPeriod = document.getElementById('top-period');
+const outA = document.getElementById('out-a');
+const outB = document.getElementById('out-b');
+const outA1 = document.getElementById('out-a1');
+const outA2 = document.getElementById('out-a2');
+const outLen1 = document.getElementById('out-len1');
+const outLen2 = document.getElementById('out-len2');
+const outDist = document.getElementById('out-dist');
+const simTimeEl = document.getElementById('sim-time');
+const escapeBanner = document.getElementById('escape-banner');
+const graphLabel = document.getElementById('graph-label');
+
+// 1. 한 화면 맞춤 (1280x720 고정 비율 자동 스케일링)
+function resizeApp() {
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const scale = Math.min(scaleX, scaleY);
+    appWrapper.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', resizeApp);
+resizeApp();
+
+// 캔버스 해상도 동기화 (실제 화면 비율과 1:1 일치)
+function setupCanvases() {
+    const dpr = window.devicePixelRatio || 1;
+    const cw = simCanvas.clientWidth;
+    const ch = simCanvas.clientHeight;
+    if (cw > 0 && ch > 0) {
+        const targetW = Math.round(cw * dpr);
+        const targetH = Math.round(ch * dpr);
+        if (simCanvas.width !== targetW || simCanvas.height !== targetH) {
+            simCanvas.width = targetW;
+            simCanvas.height = targetH;
+        }
+    }
+    const gw = graphCanvas.clientWidth || 280;
+    const gh = graphCanvas.clientHeight || 120;
+    const targetGW = Math.round(gw * dpr);
+    const targetGH = Math.round(gh * dpr);
+    if (graphCanvas.width !== targetGW || graphCanvas.height !== targetGH) {
+        graphCanvas.width = targetGW;
+        graphCanvas.height = targetGH;
+    }
+}
+
+// 2. 질량에 따른 연속 그라데이션 색상 계산 (0.5 M☉ 적색 -> 15.0 M☉ 청색)
+function getStarColor(mass) {
+    const stops = [
+        { m: 0.5,  r: 239, g: 68,  b: 68  }, // 적색 (M형)
+        { m: 1.0,  r: 245, g: 158, b: 11  }, // 황색 (G형 태양)
+        { m: 2.2,  r: 234, g: 179, b: 8   }, // 금황백색 (A/F형, 흰 배경 시인성 고려)
+        { m: 6.0,  r: 56,  g: 189, b: 248 }, // 하늘색 (B형 후반)
+        { m: 15.0, r: 37,  g: 99,  b: 235 }  // 푸른색 (O/B형)
+    ];
+
+    const clamped = Math.max(0.5, Math.min(15.0, mass));
+    let i = 0;
+    while (i < stops.length - 2 && clamped > stops[i + 1].m) {
+        i++;
+    }
+    const s0 = stops[i];
+    const s1 = stops[i + 1];
+    const t = (clamped - s0.m) / (s1.m - s0.m);
+
+    const r = Math.round(s0.r + (s1.r - s0.r) * t);
+    const g = Math.round(s0.g + (s1.g - s0.g) * t);
+    const b = Math.round(s0.b + (s1.b - s0.b) * t);
+
+    return {
+        rgb: `rgb(${r}, ${g}, ${b})`,
+        rgba: (a) => `rgba(${r}, ${g}, ${b}, ${a})`,
+        lightRgb: `rgb(${Math.min(255, r + 65)}, ${Math.min(255, g + 65)}, ${Math.min(255, b + 65)})`,
+        darkRgb: `rgb(${Math.round(r * 0.55)}, ${Math.round(g * 0.55)}, ${Math.round(b * 0.55)})`
+    };
+}
+
+// 질량에 따른 항성 시각적 반지름(px)
+function getStarPixelRadius(mass, dpr) {
+    const base = 11 + Math.sqrt((mass - 0.5) / 14.5) * 19;
+    return base * dpr;
+}
+
+// 3. 핵심 물리량 계산
+function calculatePhysics() {
+    const { m1, m2, a, e } = state;
+    const totalMass = m1 + m2;
+    const period = Math.sqrt(Math.pow(a, 3) / totalMass);
+    const b = e >= 1.0 ? 0 : a * Math.sqrt(Math.max(0, 1 - e * e));
+
+    const a1 = a * (m2 / totalMass);
+    const a2 = a * (m1 / totalMass);
+    const b1 = b * (m2 / totalMass);
+    const b2 = b * (m1 / totalMass);
+
+    // 라마누잔 타원 둘레 근사식
+    const calcPerimeter = (semiA, semiB) => {
+        if (semiA <= 0) return 0;
+        if (semiB <= 0) return 4 * semiA;
+        const h = Math.pow(semiA - semiB, 2) / Math.pow(semiA + semiB, 2);
+        return Math.PI * (semiA + semiB) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+    };
+
+    const len1 = calcPerimeter(a1, b1);
+    const len2 = calcPerimeter(a2, b2);
+
+    // 현재 두 항성 사이의 순간 거리 r
+    let currentDist;
+    if (e >= 1.0) {
+        currentDist = a * 0.5 + state.escapeDist;
+    } else {
+        currentDist = (a * (1 - e * e)) / (1 + e * Math.cos(state.theta));
+    }
+
+    return { totalMass, period, b, a1, a2, b1, b2, len1, len2, currentDist };
+}
+
+// 4. UI 텍스트 및 그래프 갱신
+function updateUI() {
+    const phys = calculatePhysics();
+    const c1 = getStarColor(state.m1);
+    const c2 = getStarColor(state.m2);
+
+    valM1.textContent = `${state.m1.toFixed(1)} M☉`;
+    valM2.textContent = `${state.m2.toFixed(1)} M☉`;
+    valA.textContent = `${state.a.toFixed(1)} AU`;
+    valE.textContent = state.e.toFixed(2);
+
+    dotM1.style.backgroundColor = c1.rgb;
+    dotM2.style.backgroundColor = c2.rgb;
+
+    const pText = state.e >= 1.0 ? '∞ (비속박)' : `${phys.period.toFixed(2)} 년`;
+    outPeriod.textContent = pText;
+    leftPeriod.textContent = pText;
+    topPeriod.textContent = pText;
+
+    outA.textContent = `${state.a.toFixed(2)} AU`;
+    outB.textContent = state.e >= 1.0 ? '해당 없음' : `${phys.b.toFixed(2)} AU`;
+    outA1.textContent = `${phys.a1.toFixed(2)} AU`;
+    outA2.textContent = `${phys.a2.toFixed(2)} AU`;
+    outLen1.textContent = state.e >= 1.0 ? '둘레: 비속박' : `둘레: ${phys.len1.toFixed(2)} AU`;
+    outLen2.textContent = state.e >= 1.0 ? '둘레: 비속박' : `둘레: ${phys.len2.toFixed(2)} AU`;
+    outDist.textContent = `${phys.currentDist.toFixed(2)} AU`;
+    simTimeEl.textContent = `${state.time.toFixed(2)} 년`;
+
+    const a3 = Math.pow(state.a, 3);
+    const p2 = state.e >= 1.0 ? 0 : Math.pow(phys.period, 2);
+    graphLabel.textContent = state.e >= 1.0 ? `a³=${a3.toFixed(0)}, 분리됨` : `a³=${a3.toFixed(0)}, P²=${p2.toFixed(1)}`;
+
+    if (state.e >= 1.0) {
+        escapeBanner.classList.remove('hidden');
+    } else {
+        escapeBanner.classList.add('hidden');
+    }
+
+    renderGraph(phys);
+}
+
+// 5. 입체 주연감광(Limb Darkening) + 연속 색상 그라데이션 항성 그리기
+function drawStarBody(ctx, x, y, radius, colorObj, label, dpr) {
+    // 외곽 코로나/광채
+    const halo = ctx.createRadialGradient(x, y, radius * 0.7, x, y, radius * 1.9);
+    halo.addColorStop(0, colorObj.rgba(0.35));
+    halo.addColorStop(1, colorObj.rgba(0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 항성 본체 (상단 광원 + 주연감광 입체 명암)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    const bodyGrad = ctx.createRadialGradient(
+        x - radius * 0.15,
+        y - radius * 0.35,
+        radius * 0.1,
+        x,
+        y,
+        radius
+    );
+    bodyGrad.addColorStop(0, colorObj.lightRgb);
+    bodyGrad.addColorStop(0.62, colorObj.rgb);
+    bodyGrad.addColorStop(1, colorObj.darkRgb);
+
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
+
+    // 테두리 선명도 보강
+    ctx.strokeStyle = colorObj.darkRgb;
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 항성 이름 라벨
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `bold ${Math.round(12 * dpr)}px "Noto Sans KR", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + radius + 16 * dpr);
+}
+
+// 6. 메인 시뮬레이션 캔버스 렌더링
+function renderSimulation() {
+    setupCanvases();
+    const w = simCanvas.width;
+    const h = simCanvas.height;
+    const dpr = window.devicePixelRatio || 1;
+    simCtx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const phys = calculatePhysics();
+
+    // 화면 축척 계산 (최대 반경이 화면 안에 여유 있게 들어오도록 설정)
+    const maxOrbitAU = Math.max(state.a * (1 + Math.min(state.e, 0.95)) * 0.65, 3.0);
+    const pxPerAU = Math.min(w, h) * 0.40 / maxOrbitAU;
+
+    // 축척 막대 업데이트
+    const scaleAU = maxOrbitAU > 6 ? 4 : (maxOrbitAU > 3 ? 2 : 1);
+    const scaleBarEl = document.getElementById('scale-bar');
+    const scaleTextEl = document.getElementById('scale-text');
+    if (scaleBarEl && scaleTextEl) {
+        scaleBarEl.style.width = `${Math.round((scaleAU * pxPerAU) / dpr)}px`;
+        scaleTextEl.textContent = `${scaleAU} AU`;
+    }
+
+    // 배경 격자
+    simCtx.strokeStyle = '#f1f5f9';
+    simCtx.lineWidth = 1 * dpr;
+    const gridStep = scaleAU * pxPerAU;
+    for (let gx = cx % gridStep; gx < w; gx += gridStep) {
+        simCtx.beginPath();
+        simCtx.moveTo(gx, 0);
+        simCtx.lineTo(gx, h);
+        simCtx.stroke();
+    }
+    for (let gy = cy % gridStep; gy < h; gy += gridStep) {
+        simCtx.beginPath();
+        simCtx.moveTo(0, gy);
+        simCtx.lineTo(w, gy);
+        simCtx.stroke();
+    }
+
+    // 이론적 기준 타원 궤도 (점선)
+    if (state.e < 1.0) {
+        simCtx.save();
+        simCtx.setLineDash([4 * dpr, 4 * dpr]);
+        simCtx.lineWidth = 1.2 * dpr;
+
+        // 항성 A 기준 타원 (질량 중심이 오른쪽 초점에 위치 -> 왼쪽으로 확장)
+        const c1Offset = phys.a1 * state.e * pxPerAU;
+        simCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+        simCtx.beginPath();
+        simCtx.ellipse(cx - c1Offset, cy, phys.a1 * pxPerAU, phys.b1 * pxPerAU, 0, 0, Math.PI * 2);
+        simCtx.stroke();
+
+        // 항성 B 기준 타원 (질량 중심이 왼쪽 초점에 위치 -> 오른쪽으로 확장)
+        const c2Offset = phys.a2 * state.e * pxPerAU;
+        simCtx.strokeStyle = 'rgba(2, 132, 199, 0.35)';
+        simCtx.beginPath();
+        simCtx.ellipse(cx + c2Offset, cy, phys.a2 * pxPerAU, phys.b2 * pxPerAU, 0, 0, Math.PI * 2);
+        simCtx.stroke();
+        simCtx.restore();
+    }
+
+    // 항성 A와 B의 현재 위치 계산 (AU 단위)
+    let x1AU, y1AU, x2AU, y2AU;
+    if (state.e >= 1.0) {
+        const d1 = (state.a * 0.5 + state.escapeDist) * (state.m2 / phys.totalMass);
+        const d2 = (state.a * 0.5 + state.escapeDist) * (state.m1 / phys.totalMass);
+        x1AU = -d1;
+        y1AU = -state.escapeDist * 0.35;
+        x2AU = d2;
+        y2AU = state.escapeDist * 0.35;
+    } else {
+        const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.theta));
+        const r1 = r * (state.m2 / phys.totalMass);
+        const r2 = r * (state.m1 / phys.totalMass);
+        // 근일점에서 A는 왼쪽(-), B는 오른쪽(+)
+        x1AU = -r1 * Math.cos(state.theta);
+        y1AU = -r1 * Math.sin(state.theta);
+        x2AU = r2 * Math.cos(state.theta);
+        y2AU = r2 * Math.sin(state.theta);
+    }
+
+    // 지나온 궤적(실선) 그리기
+    const drawTrail = (trail, strokeColor) => {
+        if (trail.length < 2) return;
+        simCtx.strokeStyle = strokeColor;
+        simCtx.lineWidth = 2 * dpr;
+        simCtx.beginPath();
+        for (let i = 0; i < trail.length; i++) {
+            const px = cx + trail[i].x * pxPerAU;
+            const py = cy + trail[i].y * pxPerAU;
+            if (i === 0) simCtx.moveTo(px, py);
+            else simCtx.lineTo(px, py);
+        }
+        simCtx.stroke();
+    };
+    drawTrail(state.trail1, 'rgba(244, 63, 94, 0.85)');
+    drawTrail(state.trail2, 'rgba(2, 132, 199, 0.85)');
+
+    // 두 항성을 잇는 중력 연결선 (점선)
+    const sx1 = cx + x1AU * pxPerAU;
+    const sy1 = cy + y1AU * pxPerAU;
+    const sx2 = cx + x2AU * pxPerAU;
+    const sy2 = cy + y2AU * pxPerAU;
+
+    simCtx.save();
+    simCtx.setLineDash([3 * dpr, 3 * dpr]);
+    simCtx.strokeStyle = '#94a3b8';
+    simCtx.lineWidth = 1.2 * dpr;
+    simCtx.beginPath();
+    simCtx.moveTo(sx1, sy1);
+    simCtx.lineTo(sx2, sy2);
+    simCtx.stroke();
+    simCtx.restore();
+
+    // 공통 질량 중심 표시 (✕)
+    const crossSize = 5 * dpr;
+    simCtx.strokeStyle = '#e11d48';
+    simCtx.lineWidth = 2 * dpr;
+    simCtx.beginPath();
+    simCtx.moveTo(cx - crossSize, cy - crossSize);
+    simCtx.lineTo(cx + crossSize, cy + crossSize);
+    simCtx.moveTo(cx + crossSize, cy - crossSize);
+    simCtx.lineTo(cx - crossSize, cy + crossSize);
+    simCtx.stroke();
+
+    // 항성 A, B 그리기
+    const r1Px = getStarPixelRadius(state.m1, dpr);
+    const r2Px = getStarPixelRadius(state.m2, dpr);
+    drawStarBody(simCtx, sx1, sy1, r1Px, getStarColor(state.m1), `항성 A (${state.m1.toFixed(1)}M☉)`, dpr);
+    drawStarBody(simCtx, sx2, sy2, r2Px, getStarColor(state.m2), `항성 B (${state.m2.toFixed(1)}M☉)`, dpr);
+}
+
+// 7. 케플러 제3법칙 그래프 (P^2 vs a^3) 렌더링
+function renderGraph(phys) {
+    setupCanvases();
+    const w = graphCanvas.width;
+    const h = graphCanvas.height;
+    const dpr = window.devicePixelRatio || 1;
+    graphCtx.clearRect(0, 0, w, h);
+
+    const padL = 28 * dpr;
+    const padR = 12 * dpr;
+    const padT = 10 * dpr;
+    const padB = 20 * dpr;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const maxA3 = 1000; // 10^3
+    const maxP2 = 1000; // 기준선 (M=1일 때 1000)
+
+    // 축 그리기
+    graphCtx.strokeStyle = '#94a3b8';
+    graphCtx.lineWidth = 1 * dpr;
+    graphCtx.beginPath();
+    graphCtx.moveTo(padL, padT);
+    graphCtx.lineTo(padL, padT + plotH);
+    graphCtx.lineTo(padL + plotW, padT + plotH);
+    graphCtx.stroke();
+
+    // 축 라벨
+    graphCtx.fillStyle = '#475569';
+    graphCtx.font = `${Math.round(9 * dpr)}px "Noto Sans KR", sans-serif`;
+    graphCtx.textAlign = 'center';
+    graphCtx.fillText('a³ (AU³)', padL + plotW / 2, h - 4 * dpr);
+
+    graphCtx.save();
+    graphCtx.translate(10 * dpr, padT + plotH / 2);
+    graphCtx.rotate(-Math.PI / 2);
+    graphCtx.fillText('P² (년²)', 0, 0);
+    graphCtx.restore();
+
+    // 기준선 (총 질량 M = 1 M☉ 일 때 P^2 = a^3, 회색 점선)
+    graphCtx.save();
+    graphCtx.setLineDash([3 * dpr, 3 * dpr]);
+    graphCtx.strokeStyle = '#94a3b8';
+    graphCtx.lineWidth = 1.2 * dpr;
+    graphCtx.beginPath();
+    graphCtx.moveTo(padL, padT + plotH);
+    graphCtx.lineTo(padL + plotW, padT);
+    graphCtx.stroke();
+    graphCtx.restore();
+
+    // 현재 총 질량 M = m1 + m2 비례선 (파란색 실선)
+    const endP2 = maxA3 / phys.totalMass;
+    const endY = padT + plotH - Math.min(1, endP2 / maxP2) * plotH;
+    const endX = endP2 > maxP2 ? padL + (maxP2 * phys.totalMass / maxA3) * plotW : padL + plotW;
+
+    graphCtx.strokeStyle = '#0284c7';
+    graphCtx.lineWidth = 2 * dpr;
+    graphCtx.beginPath();
+    graphCtx.moveTo(padL, padT + plotH);
+    graphCtx.lineTo(endX, endY);
+    graphCtx.stroke();
+
+    // 현재 상태 점 표시
+    if (state.e < 1.0) {
+        const curA3 = Math.pow(state.a, 3);
+        const curP2 = Math.pow(phys.period, 2);
+        const px = padL + Math.min(1, curA3 / maxA3) * plotW;
+        const py = padT + plotH - Math.min(1, curP2 / maxP2) * plotH;
+
+        graphCtx.fillStyle = '#e11d48';
+        graphCtx.beginPath();
+        graphCtx.arc(px, py, 3.8 * dpr, 0, Math.PI * 2);
+        graphCtx.fill();
+    }
+}
+
+// 8. 물리 애니메이션 스텝 (케플러 제2법칙 면적속도 일정 법칙 적용)
+let lastTimestamp = null;
+function animate(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dtSec = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+    lastTimestamp = timestamp;
+
+    if (state.isPlaying) {
+        const phys = calculatePhysics();
+        // 1초당 기본 시뮬레이션 시간 진행량 (주기 4.62년 기준 보기 좋은 속도)
+        const simDt = dtSec * 1.2 * state.speed;
+        state.time += simDt;
+
+        if (state.e >= 1.0) {
+            state.escapeDist += simDt * 1.5;
+            if (state.escapeDist > 12) state.escapeDist = 0;
+        } else {
+            // 케플러 제2법칙: dθ/dt = (2π / P) * (1 + e cos θ)^2 / (1 - e^2)^(3/2)
+            const meanMotion = (2 * Math.PI) / phys.period;
+            const factor = Math.pow(1 + state.e * Math.cos(state.theta), 2) / Math.pow(1 - state.e * state.e, 1.5);
+            state.theta = (state.theta + meanMotion * factor * simDt) % (Math.PI * 2);
+
+            const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.theta));
+            const r1 = r * (state.m2 / phys.totalMass);
+            const r2 = r * (state.m1 / phys.totalMass);
+
+            state.trail1.push({ x: -r1 * Math.cos(state.theta), y: -r1 * Math.sin(state.theta) });
+            state.trail2.push({ x: r2 * Math.cos(state.theta), y: r2 * Math.sin(state.theta) });
+
+            if (state.trail1.length > 260) state.trail1.shift();
+            if (state.trail2.length > 260) state.trail2.shift();
+        }
+        updateUI();
+    }
+
+    renderSimulation();
+    requestAnimationFrame(animate);
+}
+
+// 9. 슬라이더 및 컨트롤 이벤트 연결
+function clearTrails() {
+    state.trail1 = [];
+    state.trail2 = [];
+}
+
+sliderM1.addEventListener('input', (e) => {
+    state.m1 = parseFloat(e.target.value);
+    clearTrails();
+    updateUI();
+});
+
+sliderM2.addEventListener('input', (e) => {
+    state.m2 = parseFloat(e.target.value);
+    clearTrails();
+    updateUI();
+});
+
+sliderA.addEventListener('input', (e) => {
+    state.a = parseFloat(e.target.value);
+    clearTrails();
+    updateUI();
+});
+
+sliderE.addEventListener('input', (e) => {
+    state.e = parseFloat(e.target.value);
+    state.escapeDist = 0;
+    clearTrails();
+    updateUI();
+});
+
+const btnPlayPause = document.getElementById('btn-play-pause');
+btnPlayPause.addEventListener('click', () => {
+    state.isPlaying = !state.isPlaying;
+    btnPlayPause.textContent = state.isPlaying ? '일시정지' : '재생';
+    btnPlayPause.className = state.isPlaying
+        ? 'flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition cursor-pointer'
+        : 'flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm shadow-sm transition cursor-pointer';
+});
+
+document.getElementById('btn-clear-trail').addEventListener('click', () => {
+    clearTrails();
+    renderSimulation();
+});
+
+document.querySelectorAll('.speed-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        state.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach((b) => {
+            b.className = 'speed-btn px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 cursor-pointer';
+        });
+        btn.className = 'speed-btn px-2 py-0.5 text-xs rounded bg-sky-600 text-white font-bold cursor-pointer';
+    });
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+    state = { ...defaultState, trail1: [], trail2: [] };
+    sliderM1.value = state.m1;
+    sliderM2.value = state.m2;
+    sliderA.value = state.a;
+    sliderE.value = state.e;
+    btnPlayPause.textContent = '일시정지';
+    btnPlayPause.className = 'flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition cursor-pointer';
+    document.querySelectorAll('.speed-btn').forEach((b) => {
+        b.className = b.dataset.speed === '1'
+            ? 'speed-btn px-2 py-0.5 text-xs rounded bg-sky-600 text-white font-bold cursor-pointer'
+            : 'speed-btn px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 cursor-pointer';
+    });
+    updateUI();
+});
+
+// 전체화면 토글
+document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+        document.exitFullscreen().catch(() => {});
+    }
+});
+
+// 설명 모달 열기/닫기
+const descModal = document.getElementById('desc-modal');
+document.getElementById('btn-desc').addEventListener('click', () => {
+    descModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-modal').addEventListener('click', () => {
+    descModal.classList.add('hidden');
+});
+document.getElementById('btn-close-modal-bottom').addEventListener('click', () => {
+    descModal.classList.add('hidden');
+});
+
+// 10. 탐구 문제 데이터 및 창 제어
+const quizData = [
+    {
+        step: '문제 1 · 기본',
+        question: '이심률을 0으로 놓으면 궤도 모양은 원형이다.',
+        options: ['O', 'X'],
+        answerIndex: 0,
+        explanation: '이심률의 수식은 다음과 같다. $e = \\frac{a-b}{a}$ ($e$: 이심률, $a$: 타원의 긴반지름, $b$: 타원의 짧은 반지름). 이심률이 0일 때 공전 궤도의 긴반지름과 짧은 반지름의 길이가 같으므로 공전 궤도는 원이다.'
+    },
+    {
+        step: '문제 2 · 변화',
+        question: '두 항성 사이의 거리를 2AU에서 3AU으로 늘리면 공전 주기는 몇 년이 되는가?',
+        options: [
+            '1) 항성 사이의 거리는 공전 주기에 영향을 미치지 않으므로 변화가 없다.',
+            '2) 2분의 3배로 변한다.',
+            '3) 항성의 질량을 알지 못하므로 답을 말할 수 없다.'
+        ],
+        answerIndex: 2,
+        explanation: '$P^2 = a^3$ ($P$: 공전 주기, 년 / $a$: 긴반지름, AU) 공식은 두 항성의 질량의 합이 1태양질량일 때만 해당되며, 그렇지 않을 때의 $P^2$은 $\\frac{a^3}{M_1+M_2}$이다.'
+    },
+    {
+        step: '문제 3 · 적용',
+        question: '두 항성 사이의 거리를 5AU, 항성 A, B의 질량을 1태양질량, 이심률을 0으로 놓으면 항성 궤도의 반지름은 몇이야?',
+        options: [
+            '1) 두 항성 궤도의 반지름이 다르므로 하나로 답할 수 없다.',
+            '2) 2.5AU',
+            '3) 5AU'
+        ],
+        answerIndex: 1,
+        explanation: '두 항성의 궤도가 완전히 겹치므로 반지름은 같으며, 지름이 곧 5AU이므로 반지름은 2.5AU이다.'
+    }
+];
+
+let quizIndex = 0;
+let userChoices = [null, null, null];
+let userChecked = [false, false, false];
+
+const quizWindow = document.getElementById('quiz-window');
+const quizBadge = document.getElementById('quiz-badge');
+const quizQuestion = document.getElementById('quiz-question');
+const quizOptions = document.getElementById('quiz-options');
+const btnCheckAnswer = document.getElementById('btn-check-answer');
+const quizFeedback = document.getElementById('quiz-feedback');
+const quizResultText = document.getElementById('quiz-result-text');
+const quizExplanation = document.getElementById('quiz-explanation');
+const quizSummary = document.getElementById('quiz-summary');
+const quizScoreText = document.getElementById('quiz-score-text');
+const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+const btnNextQuiz = document.getElementById('btn-next-quiz');
+const quizProgress = document.getElementById('quiz-progress');
+
+function renderMathInElementSafe(el) {
+    if (typeof renderMathInElement === 'function') {
+        renderMathInElement(el, {
+            delimiters: [
+                { left: '$$', right: '$$', display: true },
+                { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+        });
+    }
+}
+
+function renderQuiz() {
+    const q = quizData[quizIndex];
+    const selected = userChoices[quizIndex];
+    const checked = userChecked[quizIndex];
+
+    quizBadge.textContent = q.step;
+    quizQuestion.textContent = q.question;
+    quizProgress.textContent = `${quizIndex + 1} / ${quizData.length}`;
+
+    quizOptions.innerHTML = '';
+    q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let styleClass = 'w-full text-left px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ';
+        if (checked) {
+            if (idx === q.answerIndex) {
+                styleClass += 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold';
+            } else if (idx === selected) {
+                styleClass += 'bg-rose-50 border-rose-400 text-rose-800';
+            } else {
+                styleClass += 'bg-white border-slate-200 text-slate-500';
+            }
+        } else {
+            if (idx === selected) {
+                styleClass += 'bg-indigo-50 border-indigo-500 text-indigo-900 font-bold';
+            } else {
+                styleClass += 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700';
+            }
+        }
+        btn.className = styleClass;
+        btn.textContent = optText;
+        btn.addEventListener('click', () => {
+            if (userChecked[quizIndex]) return;
+            userChoices[quizIndex] = idx;
+            renderQuiz();
+        });
+        quizOptions.appendChild(btn);
+    });
+
+    btnCheckAnswer.disabled = selected === null || checked;
+
+    if (checked) {
+        quizFeedback.classList.remove('hidden');
+        const isCorrect = selected === q.answerIndex;
+        quizFeedback.className = isCorrect
+            ? 'rounded-lg p-2.5 border border-emerald-300 bg-emerald-50/80 text-xs space-y-1.5'
+            : 'rounded-lg p-2.5 border border-rose-300 bg-rose-50/80 text-xs space-y-1.5';
+        quizResultText.textContent = isCorrect ? '정답입니다! 🎉' : '오답입니다.';
+        quizResultText.className = isCorrect ? 'font-bold text-sm text-emerald-700' : 'font-bold text-sm text-rose-700';
+        quizExplanation.textContent = q.explanation;
+        renderMathInElementSafe(quizExplanation);
+    } else {
+        quizFeedback.classList.add('hidden');
+    }
+
+    // 세 문제를 모두 확인했을 때 요약 표시
+    if (userChecked.every(Boolean)) {
+        const correctCount = quizData.reduce((acc, item, idx) => acc + (userChoices[idx] === item.answerIndex ? 1 : 0), 0);
+        quizScoreText.textContent = `총 ${quizData.length}문제 중 ${correctCount}문제를 맞혔습니다!`;
+        quizSummary.classList.remove('hidden');
+    } else {
+        quizSummary.classList.add('hidden');
+    }
+
+    btnPrevQuiz.disabled = quizIndex === 0;
+    btnNextQuiz.disabled = quizIndex === quizData.length - 1;
+}
+
+document.getElementById('btn-quiz').addEventListener('click', () => {
+    quizWindow.classList.remove('hidden');
+    renderQuiz();
+});
+
+document.getElementById('btn-close-quiz').addEventListener('click', () => {
+    quizWindow.classList.add('hidden');
+});
+
+btnCheckAnswer.addEventListener('click', () => {
+    if (userChoices[quizIndex] === null) return;
+    userChecked[quizIndex] = true;
+    renderQuiz();
+});
+
+btnPrevQuiz.addEventListener('click', () => {
+    if (quizIndex > 0) {
+        quizIndex--;
+        renderQuiz();
+    }
+});
+
+btnNextQuiz.addEventListener('click', () => {
+    if (quizIndex < quizData.length - 1) {
+        quizIndex++;
+        renderQuiz();
+    }
+});
+
+document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+    quizIndex = 0;
+    userChoices = [null, null, null];
+    userChecked = [false, false, false];
+    renderQuiz();
+});
+
+// 탐구 문제 창 드래그 이동 기능
+const quizHeader = document.getElementById('quiz-header');
+let isDraggingQuiz = false;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+quizHeader.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button')) return;
+    isDraggingQuiz = true;
+    const rect = quizWindow.getBoundingClientRect();
+    const wrapperRect = appWrapper.getBoundingClientRect();
+    const scale = wrapperRect.width / 1280;
+    dragOffsetX = (e.clientX - rect.left) / scale;
+    dragOffsetY = (e.clientY - rect.top) / scale;
+    quizWindow.style.right = 'auto';
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isDraggingQuiz) return;
+    const wrapperRect = appWrapper.getBoundingClientRect();
+    const scale = wrapperRect.width / 1280;
+    let newLeft = (e.clientX - wrapperRect.left) / scale - dragOffsetX;
+    let newTop = (e.clientY - wrapperRect.top) / scale - dragOffsetY;
+
+    newLeft = Math.max(8, Math.min(1280 - quizWindow.offsetWidth - 8, newLeft));
+    newTop = Math.max(64, Math.min(720 - quizWindow.offsetHeight - 8, newTop));
+
+    quizWindow.style.left = `${newLeft}px`;
+    quizWindow.style.top = `${newTop}px`;
+});
+
+window.addEventListener('mouseup', () => {
+    isDraggingQuiz = false;
+});
+
+// 11. 초기 KaTeX 수식 렌더링 및 시뮬레이션 시작
+window.addEventListener('load', () => {
+    if (typeof katex !== 'undefined') {
+        katex.render('P^2 = a^3', document.getElementById('formula-kepler'), { throwOnError: false });
+        katex.render('P^2 = \\frac{a^3}{M_1 + M_2}', document.getElementById('formula-kepler-mass'), { throwOnError: false });
+        katex.render('e = \\sqrt{1 - \\frac{b^2}{a^2}}', document.getElementById('formula-ecc'), { throwOnError: false });
+    }
+    renderMathInElementSafe(document.getElementById('desc-content'));
+    updateUI();
+    requestAnimationFrame(animate);
+});
+</script>
+</body>
+</html>

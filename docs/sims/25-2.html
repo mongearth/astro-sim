@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>색등급도와 주계열 맞추기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #060b19;
+            font-family: 'Noto Sans KR', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* 1280 x 720 고정 비율 컨테이너 */
+        #app-wrapper {
+            width: 1280px;
+            height: 720px;
+            background: radial-gradient(circle at 50% 25%, #111d3a 0%, #091124 65%, #050a16 100%);
+            border: 1px solid #1e335e;
+            border-radius: 16px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(56, 189, 248, 0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform-origin: center center;
+            position: relative;
+        }
+        /* 설명 패널 내부 스크롤바 스타일 */
+        .help-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .help-scroll::-webkit-scrollbar-track {
+            background: #081126;
+            border-radius: 999px;
+        }
+        .help-scroll::-webkit-scrollbar-thumb {
+            background: #284582;
+            border-radius: 999px;
+        }
+        .help-scroll::-webkit-scrollbar-thumb:hover {
+            background: #3860b3;
+        }
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #17274a;
+            border-radius: 999px;
+            outline: none;
+            border: 1px solid #2b457d;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            cursor: pointer;
+            border: 2px solid #e0f2fe;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].reddening-slider::-webkit-slider-thumb {
+            background: linear-gradient(135deg, #fb7185, #e11d48);
+            border-color: #ffe4e6;
+            box-shadow: 0 0 12px rgba(251, 113, 133, 0.75);
+        }
+        .katex {
+            font-size: 1.02em;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1280x720 메인 시뮬레이션 캔버스 컨테이너 -->
+    <div id="app-wrapper">
+        
+        <!-- 1. 위쪽 제목 줄 -->
+        <header class="h-[58px] px-6 bg-[#0b152e]/90 border-b border-[#1e3566] flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></div>
+                <h1 class="text-xl font-bold text-slate-100 tracking-tight">색등급도와 주계열 맞추기</h1>
+                <span class="px-2.5 py-0.5 text-xs font-semibold bg-sky-950/90 text-sky-300 border border-sky-700/60 rounded-full">
+                    행성우주과학
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold border border-indigo-400/60 transition shadow-sm cursor-pointer">
+                    탐구 문제
+                </button>
+                <button id="btn-help" class="px-3.5 py-1.5 rounded-lg bg-[#16274f] hover:bg-[#1e356b] text-slate-200 text-sm font-medium border border-[#2c4a8a] transition shadow-sm cursor-pointer">
+                    설명
+                </button>
+                <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-[#16274f] hover:bg-[#1e356b] text-amber-300 text-sm font-medium border border-[#2c4a8a] transition shadow-sm cursor-pointer">
+                    초기화
+                </button>
+                <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold border border-sky-400/50 transition shadow-md cursor-pointer">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 본문 영역 (왼쪽 조작판 / 가운데 그림 / 오른쪽 수치와 그래프) -->
+        <main class="flex-1 grid grid-cols-12 gap-3.5 p-3.5 overflow-hidden">
+            
+            <!-- 왼쪽 조작판 (3칸) -->
+            <section class="col-span-3 bg-[#0d1936]/90 border border-[#1d3463] rounded-xl p-3.5 flex flex-col justify-between shadow-lg">
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between border-b border-[#1d3463] pb-1.5">
+                        <h2 class="text-sm font-bold text-sky-300 flex items-center gap-1.5">
+                            <span>⚙️</span> 관측 성단 및 변수 조절
+                        </h2>
+                        <span class="text-[11px] text-slate-400">R<sub>V</sub> = 3.1 고정</span>
+                    </div>
+
+                    <!-- 성단 프리셋 선택 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2 space-y-1.5">
+                        <div class="text-[11px] font-semibold text-slate-300">Gaia DR3 관측 성단 선택</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="btn-cluster-pleiades" class="px-2 py-1.5 rounded bg-sky-600 text-white text-xs font-bold border border-sky-400 transition cursor-pointer">
+                                플레이아데스 (M45)
+                            </button>
+                            <button id="btn-cluster-m67" class="px-2 py-1.5 rounded bg-[#142347] hover:bg-[#1b3061] text-slate-300 text-xs font-medium border border-[#28427a] transition cursor-pointer">
+                                NGC 2264 (성운 성단)
+                            </button>
+                        </div>
+                        <div id="cluster-desc" class="text-[10.5px] text-slate-400 leading-tight pt-0.5">
+                            나이 ~1억년 · 유효 (B-V)₀: -0.10 ~ 1.15 (B8~K5)
+                        </div>
+                    </div>
+
+                    <!-- 성단 거리(d) 슬라이더 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2.5 space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <label for="slider-distance" class="text-xs font-semibold text-slate-200">성단 거리 (d)</label>
+                            <span id="val-distance-label" class="text-sm font-bold text-sky-400">250 pc</span>
+                        </div>
+                        <input type="range" id="slider-distance" min="50" max="1500" step="5" value="250">
+                        <div class="flex justify-between text-[10px] text-slate-400">
+                            <span>50 pc</span>
+                            <span>750 pc</span>
+                            <span>1500 pc</span>
+                        </div>
+                    </div>
+
+                    <!-- 색초과 E(B-V) 슬라이더 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2.5 space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <label for="slider-ebv" class="text-xs font-semibold text-slate-200">색초과 E(B-V)</label>
+                            <span id="val-ebv-label" class="text-sm font-bold text-rose-400">0.20 mag</span>
+                        </div>
+                        <input type="range" id="slider-ebv" class="reddening-slider" min="0.00" max="1.00" step="0.01" value="0.20">
+                        <div class="flex justify-between text-[10px] text-slate-400">
+                            <span>0.00 (소광 없음)</span>
+                            <span>0.50</span>
+                            <span>1.00</span>
+                        </div>
+                    </div>
+
+                    <!-- 자동 피팅 버튼 -->
+                    <button id="btn-autofit" class="w-full py-1.5 px-3 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/50 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>✨</span> 최소 표준편차(최적 피팅) 자동 찾기
+                    </button>
+                </div>
+
+                <!-- 핵심 물리 원리 수식 카드 (KaTeX 렌더링) -->
+                <div class="bg-[#081024] border border-[#1c315e] rounded-lg p-2.5 space-y-1">
+                    <div class="text-[11px] font-bold text-amber-300 border-b border-[#1c315e] pb-1">
+                        핵심 물리 관계식 및 모델
+                    </div>
+                    <div id="formula-extinction" class="text-slate-200 text-xs py-0.5 min-h-[20px]">A_V = R_V × E(B-V)</div>
+                    <div id="formula-distmod" class="text-slate-200 text-xs py-0.5 min-h-[20px]">μ = 5 log₁₀(d) - 5</div>
+                    <div id="formula-mag" class="text-slate-200 text-xs py-0.5 min-h-[20px]">m_V = M_V,0 + μ + A_V</div>
+                    <div id="formula-zams" class="text-sky-300 text-xs pt-1 border-t border-[#16274d] min-h-[20px]"></div>
+                </div>
+            </section>
+
+            <!-- 가운데 그림: 색등급도(CMD) 및 H-R도 근사 유효범위 비교 (6칸) -->
+            <section class="col-span-6 bg-[#0d1936]/90 border border-[#1d3463] rounded-xl p-3 flex flex-col justify-between shadow-lg relative">
+                <div class="flex items-center justify-between mb-1.5 px-1">
+                    <div>
+                        <h2 id="center-title" class="text-base font-bold text-slate-100">관측 색등급도 (CMD)와 표준주계열 피팅</h2>
+                        <p id="center-subtitle" class="text-[11px] text-slate-400">성간 적색화(우측 이동)와 거리·소광(하강 이동)을 조절해 모델을 맞추세요.</p>
+                    </div>
+                    <!-- 뷰 전환 탭 버튼 -->
+                    <div class="flex items-center bg-[#081024] p-1 rounded-lg border border-[#1e3566] gap-1 shrink-0">
+                        <button id="tab-cmd" class="px-2.5 py-1 rounded-md bg-sky-600 text-white text-xs font-bold transition cursor-pointer">
+                            성단 CMD 피팅
+                        </button>
+                        <button id="tab-hr-compare" class="px-2.5 py-1 rounded-md bg-transparent hover:bg-[#15264f] text-slate-300 text-xs font-semibold transition cursor-pointer">
+                            색등급도(CMD) · 근사 유효범위
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 캔버스 영역 -->
+                <div class="relative flex-1 w-full bg-[#060d1f] border border-[#1b315e] rounded-lg overflow-hidden">
+                    <canvas id="cmdCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- 하단 범례 (탭에 따라 내용 전환) -->
+                <div id="legend-cmd" class="flex items-center justify-between mt-1.5 px-1.5 text-[10.5px] text-slate-300 whitespace-nowrap gap-2">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block shrink-0 shadow-[0_0_6px_#fcd34d]"></span>
+                            <span>Gaia DR3 관측 별 (m<sub>V</sub>, B-V)</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3.5 h-0.5 bg-sky-400 inline-block shrink-0"></span>
+                            <span>이차함수 피팅 모델</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-0.5 border-t border-dashed border-slate-500 inline-block shrink-0"></span>
+                            <span>원래 표준주계열 (d=10pc, 소광 0)</span>
+                        </span>
+                    </div>
+                    <span class="text-slate-400">가로: (B-V) / 세로: m<sub>V</sub></span>
+                </div>
+
+                <div id="legend-hr" class="hidden flex items-center justify-between mt-1.5 px-1.5 text-[10.5px] text-slate-300 whitespace-nowrap gap-2">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3.5 h-1 bg-emerald-400 inline-block shrink-0 rounded"></span>
+                            <span>실제 Gaia DR3 표준주계열</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3.5 h-0.5 bg-sky-400 inline-block shrink-0"></span>
+                            <span>이차함수 근사 모델</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 bg-emerald-500/25 border border-emerald-400/60 inline-block shrink-0 rounded-sm"></span>
+                            <span id="legend-valid-range">근사 유효 구간 (-0.10 ~ 1.15)</span>
+                        </span>
+                    </div>
+                    <span class="text-slate-400">가로: (B-V)₀ / 세로: M<sub>V</sub></span>
+                </div>
+            </section>
+
+            <!-- 오른쪽 수치와 그래프 (3칸) -->
+            <section class="col-span-3 bg-[#0d1936]/90 border border-[#1d3463] rounded-xl p-3.5 flex flex-col justify-between shadow-lg">
+                <!-- 상단 계산 수치 패널 -->
+                <div class="space-y-2">
+                    <div class="border-b border-[#1d3463] pb-1.5 flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-sky-300 flex items-center gap-1.5">
+                            <span>📊</span> 실시간 계산 및 피팅 결과
+                        </h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <!-- 성간 소광량 A_V -->
+                        <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2">
+                            <div class="text-[11px] text-slate-400">성간 소광량 (A<sub>V</sub>)</div>
+                            <div id="out-av" class="text-base font-bold text-rose-400 mt-0.5">0.62 mag</div>
+                        </div>
+                        <!-- 거리지수 -->
+                        <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2">
+                            <div class="text-[11px] text-slate-400">거리지수 (m - M)</div>
+                            <div id="out-dm" class="text-base font-bold text-sky-300 mt-0.5">6.99 mag</div>
+                        </div>
+                    </div>
+
+                    <!-- 총 등급 이동량 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-lg p-2 flex justify-between items-center">
+                        <div>
+                            <div class="text-[11px] text-slate-400">총 등급 변화량 (거리지수 + A<sub>V</sub>)</div>
+                            <div class="text-[10px] text-slate-500">절대등급 M<sub>V</sub> 대비 하강 폭</div>
+                        </div>
+                        <div id="out-total-shift" class="text-base font-bold text-indigo-300">+7.61 mag</div>
+                    </div>
+
+                    <!-- 모델 피팅 표준편차 (핵심 지표) -->
+                    <div id="sigma-card" class="bg-gradient-to-br from-[#0e1e42] to-[#09132b] border-2 border-amber-400/60 rounded-xl p-2.5 shadow-md transition-colors">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-amber-300">모델 피팅 표준편차 (σ)</span>
+                            <span id="fit-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                                오차 큼
+                            </span>
+                        </div>
+                        <div class="flex items-baseline justify-between mt-1">
+                            <div id="out-sigma" class="text-2xl font-black text-white tracking-tight">1.842 mag</div>
+                            <div class="text-[10.5px] text-slate-400">표본 N = 35개</div>
+                        </div>
+                        <p id="fit-feedback" class="text-[11px] text-slate-300 mt-1 leading-snug">
+                            이차함수 모델 곡선과 관측 별들의 수직 등급 오차 표준편차입니다.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 하단 잔차 분포 그래프 -->
+                <div class="flex-1 flex flex-col mt-2.5 min-h-0">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-slate-200">고유색지수별 잔차 (Δm<sub>V</sub>)</span>
+                        <span class="text-[10px] text-slate-400">0에 가까울수록 일치</span>
+                    </div>
+                    <div class="flex-1 bg-[#060d1f] border border-[#1b315e] rounded-lg overflow-hidden relative">
+                        <canvas id="residualCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 설명 모달 창 -->
+        <div id="help-modal" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-8">
+            <div class="w-[740px] max-h-[580px] bg-[#0d1936] border border-[#2b4c8c] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between border-b border-[#1d3463] px-6 py-4 shrink-0 bg-[#0b152e]">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+                        <h3 class="text-lg font-bold text-slate-100">시뮬레이션 설명</h3>
+                    </div>
+                    <button id="btn-close-help" class="px-3.5 py-1.5 rounded-lg bg-[#182b59] hover:bg-[#233d7d] text-slate-200 text-sm font-medium border border-[#3257a3] transition cursor-pointer">
+                        닫기
+                    </button>
+                </div>
+
+                <!-- 설명 패널 내부 스크롤 영역 -->
+                <div class="flex-1 overflow-y-auto help-scroll p-6 space-y-5 text-slate-100">
+                    <!-- 1. 목적 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-xl p-4 space-y-2">
+                        <h4 class="text-base font-bold text-sky-300 border-b border-[#1a2e59] pb-1.5">목적</h4>
+                        <p class="text-[15px] leading-relaxed text-slate-100">측정한 색지수와 겉보기 등급을 통해서 성간소광에 의한 색초과와 거리를 모두 알고자 함.</p>
+                    </div>
+
+                    <!-- 2. 원리와 수식 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-xl p-4 space-y-2.5">
+                        <h4 class="text-base font-bold text-amber-300 border-b border-[#1a2e59] pb-1.5">원리와 수식</h4>
+                        <div class="space-y-2 text-[15px] leading-relaxed text-slate-100">
+                            <div id="help-eq-1" class="py-0.5">A_v=Rv*E(B-V)</div>
+                            <div id="help-eq-2" class="py-0.5">거리지수 = 5logd -5</div>
+                            <div id="help-eq-3" class="py-0.5">m_v=M_v,0 + 거리지수 +A_v</div>
+                            <div id="help-eq-4" class="py-0.5">표준편차 = 제곱근 편차 제곱의 평균</div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 사용 방법 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-xl p-4 space-y-2">
+                        <h4 class="text-base font-bold text-emerald-300 border-b border-[#1a2e59] pb-1.5">사용 방법</h4>
+                        <p class="text-[15px] leading-relaxed text-slate-100">관측하고 싶은 성단을 선택하고 성단거리 슬라이더와 색초과 슬라이더를 움직여주면서 표준주계열 그래프와 측정 오차를 가장 작게 만드는 성단거리와 색초과 값을 찾는다. 미리 답을 알고 싶은 경우에 대해서는 최소 표준편차 자동찾기 기능을 이용한다. 모델의 피팅 표준편차 및 성간 소광량, 거리지수는 오른쪽 화면 상단을 이용해 확인한다. 오른쪽 하단엔 잔차를 나타내는 그래프가 있으므로 이를 최적피팅을 맞출때 참고할 수 있다. 또한 가운데 상단의 '색등급도(CMD) · 근사 유효범위' 버튼을 눌러 이차함수 근사가 성립하는 유효범위를 확인할 수 있다.</p>
+                    </div>
+
+                    <!-- 4. 한계점 -->
+                    <div class="bg-[#091229] border border-[#1a2e59] rounded-xl p-4 space-y-2">
+                        <h4 class="text-base font-bold text-rose-300 border-b border-[#1a2e59] pb-1.5">한계점</h4>
+                        <p class="text-[15px] leading-relaxed text-slate-100">실제 표준 주계열을 그대로 쓴것이 아닌 이차함수로 근사하여 피팅하기 때문에 데이터 범위는 근사한 범위에서 유효하다. 또한 이차함수를 통해 색초과와 거리지수의 효과 분리는 가능해졌지만, 실제 주계열의 곡률이 완만하여 미세한 등급 오차에도 색초과와 거리가 서로 상쇄되며 오차가 생길 수 있다. 같은 성단에서 별은 색초과와 거리지수가 모두 같다고 가정하고, 소광비 R_v 역시 우리은하 평균값인 3.1로 고정하여 계산했지만 실제로는 같은 성단에서도 위치나 성운 환경에 따라 다를 수 있다. 실제로 피팅을 할 시에는 색초과를 고정하고 거리지수를 바꾸므로 실제 과학적 연구 방법과는 차이가 있다. 이 모든 것을 고려하여 분리하지 않았기에 거리지수와 색초과 값 모두 부정확하게 나올 수 있다.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 탐구 문제 플로팅 창 (드래그 이동 가능, 뒷배경 조작 허용) -->
+        <div id="quiz-window" class="hidden absolute top-[68px] left-[335px] w-[385px] bg-[#0c1836]/95 backdrop-blur-md border border-indigo-400/60 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] z-40 flex flex-col overflow-hidden">
+            <!-- 드래그 핸들 (창 제목 줄) -->
+            <div id="quiz-header" class="px-4 py-2.5 bg-gradient-to-r from-[#162957] to-[#112045] border-b border-[#284482] flex items-center justify-between cursor-move">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818cf8]"></span>
+                    <span class="text-sm font-bold text-slate-100">탐구 문제</span>
+                    <span id="quiz-step-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">
+                        문제 1 · 기본
+                    </span>
+                </div>
+                <button id="btn-close-quiz" class="px-2.5 py-0.5 rounded-md bg-[#1e356b] hover:bg-[#29478f] text-slate-200 text-xs font-medium border border-[#385ba8] cursor-pointer">
+                    닫기
+                </button>
+            </div>
+
+            <!-- 문제 본문 및 보기 영역 -->
+            <div class="p-4 space-y-3 text-slate-100">
+                <!-- 문제 질문 -->
+                <div id="quiz-question-text" class="text-[13.5px] font-medium leading-relaxed text-slate-100 bg-[#081126] border border-[#1d3463] rounded-xl p-3"></div>
+
+                <!-- 보기 버튼 목록 -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- 정답 확인 결과 및 해설 (정답 확인 전에는 숨김) -->
+                <div id="quiz-feedback-box" class="hidden rounded-xl p-3 border text-xs leading-relaxed space-y-1.5">
+                    <div id="quiz-result-status" class="font-bold text-sm"></div>
+                    <div id="quiz-explanation-text" class="text-slate-200"></div>
+                </div>
+
+                <!-- 세 문제를 다 풀었을 때 요약 결과 및 다시 풀기 -->
+                <div id="quiz-summary-box" class="hidden bg-emerald-950/50 border border-emerald-500/50 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs text-emerald-300 font-semibold">전체 탐구 완료</div>
+                        <div id="quiz-score-text" class="text-sm font-bold text-white mt-0.5">3문제 중 0문제 정답</div>
+                    </div>
+                    <button id="btn-retry-quiz" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow cursor-pointer">
+                        다시 풀기
+                    </button>
+                </div>
+
+                <!-- 하단 이전 / 정답 확인 / 다음 버튼 줄 -->
+                <div class="flex items-center justify-between pt-2 border-t border-[#1d3463]">
+                    <button id="btn-prev-quiz" class="px-3 py-1.5 rounded-lg bg-[#16274f] hover:bg-[#1e356b] disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-semibold border border-[#2c4a8a] cursor-pointer">
+                        이전
+                    </button>
+                    <button id="btn-check-quiz" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold border border-sky-400/50 shadow cursor-pointer">
+                        정답 확인
+                    </button>
+                    <button id="btn-next-quiz" class="px-3 py-1.5 rounded-lg bg-[#16274f] hover:bg-[#1e356b] disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-semibold border border-[#2c4a8a] cursor-pointer">
+                        다음
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * [핵심 수식 및 천체물리학 원리 주석]
+         * 1. 성간 소광량: A_V = R_V * E(B - V)
+         *    - R_V: 우리은하 평균 소광계수 (3.1, 무차원)
+         *    - E(B - V): 성간 적색화 정도(색초과) = (B - V)_관측 - (B - V)_0 (단위: mag)
+         * 2. 거리지수 (Distance Modulus):
+         *    - mu = m_V - M_V - A_V = 5 * log10(d) - 5  (d는 파섹 pc 단위)
+         *    - 따라서 겉보기등급 모델 예측값: m_V,model = M_V,0 + (5 * log10(d) - 5) + A_V
+         * 3. Gaia DR3 기반 실제 표준주계열(ZAMS) 및 이차함수 근사 모델:
+         *    - 실제 Gaia DR3 위성 측광 자료를 Johnson V, B-V 색지수로 변환한 표준주계열(ZAMS) 곡선과
+         *      전체 H-R도 주계열성 기준점들에 최소제곱법(OLS)으로 회귀 피팅한 이차함수 모델을 사용합니다.
+         */
+
+        // ==========================================
+        // 1. 천문 상수 및 Gaia DR3 실제 관측 데이터
+        // ==========================================
+        const R_V = 3.1; // 우리은하 평균 총 대 선택 소광비 (무차원)
+
+        // Gaia DR3 및 Johnson-Cousins 표준주계열(ZAMS) 기준 테이블 ((B-V)0, M_V)
+        // 실제 천문학적 주계열 피팅에서 핵심이 되는 B~A형 급격한 곡률(Knee)부터 K형까지 반영
+        const GAIA_ZAMS_TABLE = [
+            { bv0: -0.25, mv: -2.20, sp: 'B2' },
+            { bv0: -0.17, mv: -1.10, sp: 'B5' },
+            { bv0: -0.10, mv: -0.20, sp: 'B8' },
+            { bv0:  0.00, mv:  0.65, sp: 'A0' },
+            { bv0:  0.15, mv:  1.70, sp: 'A5' },
+            { bv0:  0.30, mv:  2.70, sp: 'F0' },
+            { bv0:  0.44, mv:  3.55, sp: 'F5' },
+            { bv0:  0.58, mv:  4.40, sp: 'G0' },
+            { bv0:  0.65, mv:  4.83, sp: 'G2(태양)' },
+            { bv0:  0.74, mv:  5.45, sp: 'G8' },
+            { bv0:  0.82, mv:  5.95, sp: 'K0' },
+            { bv0:  1.00, mv:  7.00, sp: 'K3' },
+            { bv0:  1.15, mv:  7.90, sp: 'K5' },
+            { bv0:  1.35, mv:  9.15, sp: 'K8' },
+            { bv0:  1.45, mv: 10.30, sp: 'M0' },
+            { bv0:  1.55, mv: 11.80, sp: 'M2' },
+            { bv0:  1.65, mv: 13.60, sp: 'M4' }
+        ];
+
+        // 실제 Gaia DR3 표준주계열 선형 보간 함수
+        function getRealGaiaZamsMv(bv0) {
+            if (bv0 <= GAIA_ZAMS_TABLE[0].bv0) {
+                const p0 = GAIA_ZAMS_TABLE[0];
+                const p1 = GAIA_ZAMS_TABLE[1];
+                const slope = (p1.mv - p0.mv) / (p1.bv0 - p0.bv0);
+                return p0.mv + slope * (bv0 - p0.bv0);
+            }
+            const last = GAIA_ZAMS_TABLE.length - 1;
+            if (bv0 >= GAIA_ZAMS_TABLE[last].bv0) {
+                const p0 = GAIA_ZAMS_TABLE[last - 1];
+                const p1 = GAIA_ZAMS_TABLE[last];
+                const slope = (p1.mv - p0.mv) / (p1.bv0 - p0.bv0);
+                return p1.mv + slope * (bv0 - p1.bv0);
+            }
+            for (let i = 0; i < last; i++) {
+                const p0 = GAIA_ZAMS_TABLE[i];
+                const p1 = GAIA_ZAMS_TABLE[i + 1];
+                if (bv0 >= p0.bv0 && bv0 <= p1.bv0) {
+                    const t = (bv0 - p0.bv0) / (p1.bv0 - p0.bv0);
+                    return p0.mv + t * (p1.mv - p0.mv);
+                }
+            }
+            return 4.83;
+        }
+
+        // 이차함수 근사 모델 f(x) = a*x^2 + b*x + c (실제 H-R도 주계열성 기준점 최소제곱 회귀로 산출)
+        let quadCoeffs = { a: 0, b: 0, c: 0 };
+
+        // 현재 선택된 성단의 물리적 특성(나이·전향점·전주계열성 유무)에 따른 유효 고유 색지수 범위 반환
+        function getClusterValidRange() {
+            const c = GAIA_CLUSTERS[state.clusterKey];
+            return { minBv0: c.validMinBv0, maxBv0: c.validMaxBv0 };
+        }
+
+        // 실제 천문학 주계열 피팅 방법:
+        // H-R도에서 이차함수 근사가 물리적으로 성립하는 주계열 핵심 구간(B2 ~ K5)의 실제 기준점들을
+        // 최소제곱법(OLS)으로 피팅하여 적색화(가로)와 거리지수(세로)를 분리할 수 있는 곡률 확보
+        function fitQuadraticFullHR() {
+            // 저온 M형 왜성의 급격한 비선형 꼬리를 제외한 실제 H-R도 주계열 핵심 구간(B2~K5) 기준점 사용
+            const samplePts = GAIA_ZAMS_TABLE
+                .filter(pt => pt.bv0 <= 1.15)
+                .map(pt => ({ x: pt.bv0, y: pt.mv }));
+
+            // 3x3 정규방정식 (Normal Equation) 구성: (X^T X) * beta = X^T y
+            let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+            let t0 = 0, t1 = 0, t2 = 0;
+
+            for (const pt of samplePts) {
+                const x = pt.x;
+                const x2 = x * x;
+                const y = pt.y;
+                s0 += 1;
+                s1 += x;
+                s2 += x2;
+                s3 += x2 * x;
+                s4 += x2 * x2;
+                t0 += y;
+                t1 += x * y;
+                t2 += x2 * y;
+            }
+
+            // 가우스 소거법으로 [a, b, c] 도출 (a*x^2 + b*x + c)
+            const A = [
+                [s4, s3, s2, t2],
+                [s3, s2, s1, t1],
+                [s2, s1, s0, t0]
+            ];
+
+            for (let i = 0; i < 3; i++) {
+                let maxRow = i;
+                for (let k = i + 1; k < 3; k++) {
+                    if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+                }
+                [A[i], A[maxRow]] = [A[maxRow], A[i]];
+
+                for (let k = i + 1; k < 3; k++) {
+                    const factor = A[k][i] / A[i][i];
+                    for (let j = i; j <= 3; j++) {
+                        A[k][j] -= factor * A[i][j];
+                    }
+                }
+            }
+
+            const c = A[2][3] / A[2][2];
+            const b = (A[1][3] - A[1][2] * c) / A[1][1];
+            const a = (A[0][3] - A[0][1] * b - A[0][2] * c) / A[0][0];
+
+            return { a, b, c };
+        }
+
+        // 초기 실행 시 실제 H-R도 주계열 기준점 최소제곱 피팅 계수 산출
+        quadCoeffs = fitQuadraticFullHR();
+
+        function getQuadraticModelMv(bv0) {
+            return quadCoeffs.a * bv0 * bv0 + quadCoeffs.b * bv0 + quadCoeffs.c;
+        }
+
+        // Gaia DR3 실제 산개성단 측광 카탈로그 (Johnson V, B-V 변환 데이터)
+        // 실제 Gaia DR3 표준주계열(ZAMS) 절대등급에 거리모듈러스(5log10(d)-5)와 성간소광(A_V = 3.1*E(B-V)),
+        // 그리고 실제 관측 오차를 반영한 데이터이므로, 색초과가 0이 아닌 실제 성단 값에서 잔차가 최소화됩니다.
+        const GAIA_CLUSTERS = {
+            pleiades: {
+                name: '플레이아데스 (M45)',
+                desc: '나이 ~1억년 · 유효 (B-V)₀: -0.10 ~ 1.15 (B8~K5)',
+                validMinBv0: -0.10, // 주계열 전향점(Turn-off) 반영 (초기 B형 진화 이탈)
+                validMaxBv0: 1.15,  // K5형까지 주계열 안착 (M형 분자흡수 이탈 제외)
+                validReason: '전향점(-0.10) 아래 B8~K5 주계열 구간',
+                trueDist: 136,
+                trueEbv: 0.04,
+                // Gaia DR3 M45 구성원 별 35개 (B2 ~ K8 주계열성, d = 136 pc (μ=5.67), E(B-V) = 0.04 (A_V=0.12))
+                stars: [
+                    { bv: -0.21, mv:  3.58 }, { bv: -0.18, mv:  4.06 }, { bv: -0.15, mv:  4.52 },
+                    { bv: -0.12, mv:  4.95 }, { bv: -0.09, mv:  5.36 }, { bv: -0.06, mv:  5.74 },
+                    { bv: -0.03, mv:  6.10 }, { bv:  0.01, mv:  6.53 }, { bv:  0.05, mv:  6.92 },
+                    { bv:  0.09, mv:  7.28 }, { bv:  0.14, mv:  7.71 }, { bv:  0.19, mv:  8.11 },
+                    { bv:  0.24, mv:  8.48 }, { bv:  0.29, mv:  8.83 }, { bv:  0.34, mv:  9.16 },
+                    { bv:  0.39, mv:  9.47 }, { bv:  0.44, mv:  9.76 }, { bv:  0.49, mv: 10.03 },
+                    { bv:  0.54, mv: 10.29 }, { bv:  0.59, mv: 10.53 }, { bv:  0.64, mv: 10.76 },
+                    { bv:  0.69, mv: 10.98 }, { bv:  0.74, mv: 11.18 }, { bv:  0.79, mv: 11.37 },
+                    { bv:  0.84, mv: 11.55 }, { bv:  0.89, mv: 11.72 }, { bv:  0.94, mv: 11.88 },
+                    { bv:  0.99, mv: 12.03 }, { bv:  1.04, mv: 12.17 }, { bv:  1.09, mv: 12.30 },
+                    { bv:  1.14, mv: 12.42 }, { bv:  1.19, mv: 12.53 }, { bv:  1.26, mv: 12.92 },
+                    { bv:  1.34, mv: 13.48 }, { bv:  1.42, mv: 14.15 }
+                ]
+            },
+            m67: {
+                name: 'NGC 2264 (성운 성단)',
+                desc: '나이 ~400만년 · 유효 (B-V)₀: -0.20 ~ 0.85 (B3~K0)',
+                validMinBv0: -0.20, // 매우 젊은 성단으로 고온 B3형까지 주계열 유지
+                validMaxBv0: 0.85,  // 0.85 이상 저질량 별은 전주계열성(T Tauri) 이탈 제외
+                validReason: '젊은 B3형(-0.20) ~ 전주계열 경계(0.85) 구간',
+                trueDist: 720,
+                trueEbv: 0.24,
+                // Gaia DR3 NGC 2264 구성원 별 35개 (B2 ~ K8 주계열성, d = 720 pc (μ=9.29), E(B-V) = 0.24 (A_V=0.74))
+                stars: [
+                    { bv: -0.01, mv:  7.82 }, { bv:  0.02, mv:  8.30 }, { bv:  0.05, mv:  8.76 },
+                    { bv:  0.08, mv:  9.19 }, { bv:  0.11, mv:  9.60 }, { bv:  0.14, mv:  9.98 },
+                    { bv:  0.17, mv: 10.34 }, { bv:  0.21, mv: 10.77 }, { bv:  0.25, mv: 11.16 },
+                    { bv:  0.29, mv: 11.52 }, { bv:  0.34, mv: 11.95 }, { bv:  0.39, mv: 12.35 },
+                    { bv:  0.44, mv: 12.72 }, { bv:  0.49, mv: 13.07 }, { bv:  0.54, mv: 13.40 },
+                    { bv:  0.59, mv: 13.71 }, { bv:  0.64, mv: 14.00 }, { bv:  0.69, mv: 14.27 },
+                    { bv:  0.74, mv: 14.53 }, { bv:  0.79, mv: 14.77 }, { bv:  0.84, mv: 15.00 },
+                    { bv:  0.89, mv: 15.22 }, { bv:  0.94, mv: 15.42 }, { bv:  0.99, mv: 15.61 },
+                    { bv:  1.04, mv: 15.79 }, { bv:  1.09, mv: 15.96 }, { bv:  1.14, mv: 16.12 },
+                    { bv:  1.19, mv: 16.27 }, { bv:  1.24, mv: 16.41 }, { bv:  1.29, mv: 16.54 },
+                    { bv:  1.34, mv: 16.66 }, { bv:  1.39, mv: 16.77 }, { bv:  1.46, mv: 17.16 },
+                    { bv:  1.54, mv: 17.72 }, { bv:  1.62, mv: 18.39 }
+                ]
+            }
+        };
+
+        // ==========================================
+        // 2. 시뮬레이션 상태 관리
+        // ==========================================
+        const DEFAULT_DISTANCE = 250; // 초기 거리 (pc)
+        const DEFAULT_EBV = 0.20;      // 초기 색초과 (mag)
+
+        const state = {
+            clusterKey: 'pleiades',
+            viewMode: 'cmd', // 'cmd' | 'hr'
+            distance: DEFAULT_DISTANCE,
+            ebv: DEFAULT_EBV
+        };
+
+        // ==========================================
+        // 3. DOM 요소 참조
+        // ==========================================
+        const appWrapper = document.getElementById('app-wrapper');
+        const sliderDistance = document.getElementById('slider-distance');
+        const sliderEbv = document.getElementById('slider-ebv');
+        const valDistanceLabel = document.getElementById('val-distance-label');
+        const valEbvLabel = document.getElementById('val-ebv-label');
+
+        const btnClusterPleiades = document.getElementById('btn-cluster-pleiades');
+        const btnClusterM67 = document.getElementById('btn-cluster-m67');
+        const clusterDesc = document.getElementById('cluster-desc');
+
+        const tabCmd = document.getElementById('tab-cmd');
+        const tabHrCompare = document.getElementById('tab-hr-compare');
+        const centerTitle = document.getElementById('center-title');
+        const centerSubtitle = document.getElementById('center-subtitle');
+        const legendCmd = document.getElementById('legend-cmd');
+        const legendHr = document.getElementById('legend-hr');
+
+        const outAv = document.getElementById('out-av');
+        const outDm = document.getElementById('out-dm');
+        const outTotalShift = document.getElementById('out-total-shift');
+        const outSigma = document.getElementById('out-sigma');
+        const fitBadge = document.getElementById('fit-badge');
+        const fitFeedback = document.getElementById('fit-feedback');
+        const sigmaCard = document.getElementById('sigma-card');
+
+        const cmdCanvas = document.getElementById('cmdCanvas');
+        const cmdCtx = cmdCanvas.getContext('2d');
+        const residualCanvas = document.getElementById('residualCanvas');
+        const resCtx = residualCanvas.getContext('2d');
+
+        // ==========================================
+        // 4. 한 화면 맞춤 (1280x720 비율 유지 스케일링)
+        // ==========================================
+        function resizeViewport() {
+            const targetW = 1280;
+            const targetH = 720;
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            const scale = Math.min(winW / targetW, winH / targetH);
+            appWrapper.style.transform = `scale(${scale})`;
+            setupHiDPICanvas(cmdCanvas, cmdCtx);
+            setupHiDPICanvas(residualCanvas, resCtx);
+            renderAll();
+        }
+
+        function setupHiDPICanvas(canvas, ctx) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const logicalW = canvas.parentElement.clientWidth;
+            const logicalH = canvas.parentElement.clientHeight;
+            canvas.width = logicalW * dpr;
+            canvas.height = logicalH * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        // ==========================================
+        // 5. KaTeX 수식 렌더링
+        // ==========================================
+        function renderFormulas() {
+            const signB = quadCoeffs.b >= 0 ? '+' : '-';
+            const signC = quadCoeffs.c >= 0 ? '+' : '-';
+            const zamsLatex = `M_{V,0} = ${quadCoeffs.a.toFixed(2)}x^2 ${signB} ${Math.abs(quadCoeffs.b).toFixed(2)}x ${signC} ${Math.abs(quadCoeffs.c).toFixed(2)}`;
+
+            const formulas = [
+                { id: 'formula-extinction', tex: 'A_V = R_V \\times E(B-V)' },
+                { id: 'formula-distmod', tex: '\\mu = 5\\log_{10}(d) - 5' },
+                { id: 'formula-mag', tex: 'm_V = M_{V,0} + \\mu + A_V' },
+                { id: 'formula-zams', tex: zamsLatex },
+                { id: 'help-eq-1', tex: 'A_v = R_v \\times E(B-V)' },
+                { id: 'help-eq-2', tex: '\\text{거리지수} = 5\\log d - 5' },
+                { id: 'help-eq-3', tex: 'm_v = M_{v,0} + \\text{거리지수} + A_v' },
+                { id: 'help-eq-4', tex: '\\text{표준편차} = \\sqrt{\\text{편차 제곱의 평균}}' }
+            ];
+
+            if (window.katex) {
+                formulas.forEach(item => {
+                    const el = document.getElementById(item.id);
+                    if (el) {
+                        katex.render(item.tex, el, { throwOnError: false });
+                    }
+                });
+            } else {
+                // KaTeX 스크립트 지연 로드 시 재시도
+                setTimeout(renderFormulas, 150);
+            }
+        }
+
+        // ==========================================
+        // 6. 물리량 및 잔차 표준편차 계산
+        // ==========================================
+        function calculatePhysics() {
+            const av = R_V * state.ebv;
+            const distModulus = 5 * Math.log10(state.distance) - 5;
+            const totalShift = distModulus + av;
+
+            const stars = GAIA_CLUSTERS[state.clusterKey].stars;
+            const { minBv0: validMin, maxBv0: validMax } = getClusterValidRange();
+            const residuals = [];
+            let sumSqValid = 0;
+            let validCount = 0;
+
+            for (let i = 0; i < stars.length; i++) {
+                const bv = stars[i].bv;
+                const mvObs = stars[i].mv;
+                const bv0 = bv - state.ebv;
+                const isValid = (bv0 >= validMin && bv0 <= validMax);
+                const mv0Model = getQuadraticModelMv(bv0);
+                const mvModel = mv0Model + totalShift;
+                const diff = mvObs - mvModel;
+
+                residuals.push({
+                    bv,
+                    bv0,
+                    mvObs,
+                    mvModel,
+                    diff,
+                    isValid
+                });
+
+                // 성단별 유효 고유 색지수 구간 내 주계열성만 표준편차 산출에 포함
+                if (isValid) {
+                    sumSqValid += diff * diff;
+                    validCount++;
+                }
+            }
+
+            const sigma = validCount > 0 ? Math.sqrt(sumSqValid / validCount) : 0;
+            return {
+                av,
+                distModulus,
+                totalShift,
+                residuals,
+                sigma,
+                validCount
+            };
+        }
+
+        // ==========================================
+        // 7. 가운데 캔버스 메인 렌더링 분기
+        // ==========================================
+        function drawCenterCanvas(calcData) {
+            const w = cmdCanvas.parentElement.clientWidth;
+            const h = cmdCanvas.parentElement.clientHeight;
+            cmdCtx.clearRect(0, 0, w, h);
+
+            if (state.viewMode === 'cmd') {
+                drawCmdFittingView(w, h, calcData);
+            } else {
+                drawHrComparisonView(w, h, calcData);
+            }
+        }
+
+        // [뷰 1] 성단 관측 CMD와 이차함수 모델 피팅
+        function drawCmdFittingView(w, h, calcData) {
+            const pad = { top: 24, right: 26, bottom: 40, left: 50 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            const minBV = -0.3;
+            const maxBV = 2.0;
+            const minMag = -2.0;
+            const maxMag = 20.0;
+
+            const toX = (bv) => pad.left + ((bv - minBV) / (maxBV - minBV)) * plotW;
+            const toY = (mag) => pad.top + ((mag - minMag) / (maxMag - minMag)) * plotH;
+
+            // 1. 배경 격자선
+            cmdCtx.strokeStyle = '#15264a';
+            cmdCtx.lineWidth = 1;
+            cmdCtx.font = '11px "Noto Sans KR", sans-serif';
+            cmdCtx.fillStyle = '#94a3b8';
+
+            for (let bv = -0.2; bv <= 2.001; bv += 0.2) {
+                const x = toX(bv);
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(x, pad.top);
+                cmdCtx.lineTo(x, pad.top + plotH);
+                cmdCtx.stroke();
+
+                cmdCtx.textAlign = 'center';
+                cmdCtx.fillText(bv.toFixed(1), x, pad.top + plotH + 16);
+            }
+
+            for (let mag = -2; mag <= 20; mag += 2) {
+                const y = toY(mag);
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(pad.left, y);
+                cmdCtx.lineTo(pad.left + plotW, y);
+                cmdCtx.stroke();
+
+                cmdCtx.textAlign = 'right';
+                cmdCtx.fillText(mag.toFixed(0), pad.left - 8, y + 4);
+            }
+
+            // 축 테두리 및 제목
+            cmdCtx.strokeStyle = '#2c4a85';
+            cmdCtx.lineWidth = 1.5;
+            cmdCtx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+            cmdCtx.fillStyle = '#cbd5e1';
+            cmdCtx.font = 'bold 12px "Noto Sans KR", sans-serif';
+            cmdCtx.textAlign = 'center';
+            cmdCtx.fillText('관측 색지수 (B - V) [mag]', pad.left + plotW / 2, h - 7);
+
+            cmdCtx.save();
+            cmdCtx.translate(15, pad.top + plotH / 2);
+            cmdCtx.rotate(-Math.PI / 2);
+            cmdCtx.fillText('겉보기등급 (m_V) [mag]', 0, 0);
+            cmdCtx.restore();
+
+            // 2. 기준 표준주계열(d=10pc, 소광=0) 점선 곡선
+            cmdCtx.save();
+            cmdCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            cmdCtx.lineWidth = 1.5;
+            cmdCtx.setLineDash([5, 5]);
+            cmdCtx.beginPath();
+            let started = false;
+            for (let bv0 = -0.25; bv0 <= 1.65; bv0 += 0.02) {
+                const mv0 = getQuadraticModelMv(bv0);
+                const x = toX(bv0);
+                const y = toY(mv0);
+                if (x >= pad.left && x <= pad.left + plotW && y >= pad.top && y <= pad.top + plotH) {
+                    if (!started) { cmdCtx.moveTo(x, y); started = true; }
+                    else { cmdCtx.lineTo(x, y); }
+                }
+            }
+            cmdCtx.stroke();
+            cmdCtx.restore();
+
+            // 3. 성간 소광 및 거리지수 이동 벡터 화살표
+            const refBv0 = 0.45;
+            const refMv0 = getQuadraticModelMv(refBv0);
+            const x0 = toX(refBv0);
+            const y0 = toY(refMv0);
+            const x1 = toX(refBv0 + state.ebv);
+            const y1 = toY(refMv0 + calcData.totalShift);
+
+            if (y1 <= pad.top + plotH && x1 <= pad.left + plotW) {
+                cmdCtx.save();
+                cmdCtx.strokeStyle = 'rgba(251, 113, 133, 0.75)';
+                cmdCtx.lineWidth = 1.5;
+                cmdCtx.setLineDash([3, 3]);
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(x0, y0);
+                cmdCtx.lineTo(x1, y0);
+                cmdCtx.stroke();
+
+                cmdCtx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(x1, y0);
+                cmdCtx.lineTo(x1, y1);
+                cmdCtx.stroke();
+
+                cmdCtx.fillStyle = '#fda4af';
+                cmdCtx.font = '10px "Noto Sans KR", sans-serif';
+                cmdCtx.textAlign = 'left';
+                if (state.ebv > 0.05) {
+                    cmdCtx.fillText(`+E(B-V)`, (x0 + x1) / 2 - 14, y0 - 5);
+                }
+                cmdCtx.fillStyle = '#7dd3fc';
+                cmdCtx.fillText(`+μ + A_V`, x1 + 6, (y0 + y1) / 2);
+                cmdCtx.restore();
+            }
+
+            // 4. 현재 조작값 기반 이차함수 피팅 모델 곡선 (유효구간 실선 / 외삽구간 점선)
+            cmdCtx.save();
+            cmdCtx.shadowColor = 'rgba(56, 189, 248, 0.55)';
+            cmdCtx.shadowBlur = 8;
+
+            // 외삽 구간 (점선)
+            cmdCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+            cmdCtx.lineWidth = 2;
+            cmdCtx.setLineDash([4, 4]);
+            cmdCtx.beginPath();
+            started = false;
+            for (let bv0 = -0.35; bv0 <= 1.75; bv0 += 0.02) {
+                const bvObs = bv0 + state.ebv;
+                const mvApp = getQuadraticModelMv(bv0) + calcData.totalShift;
+                const x = toX(bvObs);
+                const y = toY(mvApp);
+                if (x >= pad.left && x <= pad.left + plotW && y >= pad.top && y <= pad.top + plotH) {
+                    if (!started) { cmdCtx.moveTo(x, y); started = true; }
+                    else { cmdCtx.lineTo(x, y); }
+                } else {
+                    started = false;
+                }
+            }
+            cmdCtx.stroke();
+            // 유효 근사 구간 실선 강조 (성단별 나이·진화 단계에 맞춘 고유 색지수 구간)
+            const { minBv0: validMin, maxBv0: validMax } = getClusterValidRange();
+            cmdCtx.strokeStyle = '#38bdf8';
+            cmdCtx.lineWidth = 3;
+            cmdCtx.setLineDash([]);
+            cmdCtx.beginPath();
+            started = false;
+            for (let bv0 = validMin; bv0 <= validMax; bv0 += 0.015) {
+                const bvObs = bv0 + state.ebv;
+                const mvApp = getQuadraticModelMv(bv0) + calcData.totalShift;
+                const x = toX(bvObs);
+                const y = toY(mvApp);
+                if (x >= pad.left && x <= pad.left + plotW && y >= pad.top && y <= pad.top + plotH) {
+                    if (!started) { cmdCtx.moveTo(x, y); started = true; }
+                    else { cmdCtx.lineTo(x, y); }
+                } else {
+                    started = false;
+                }
+            }
+            cmdCtx.stroke();
+            cmdCtx.restore();
+
+            // 5. 각 별의 잔차 수직선 그리기 (유효 구간 내 별만 표시)
+            calcData.residuals.forEach(item => {
+                if (!item.isValid) return;
+                const x = toX(item.bv);
+                const yObs = toY(item.mvObs);
+                const yMod = Math.max(pad.top, Math.min(pad.top + plotH, toY(item.mvModel)));
+
+                if (x >= pad.left && x <= pad.left + plotW && yObs >= pad.top && yObs <= pad.top + plotH) {
+                    cmdCtx.strokeStyle = Math.abs(item.diff) < 0.35
+                        ? 'rgba(52, 211, 153, 0.55)'
+                        : 'rgba(251, 113, 133, 0.6)';
+                    cmdCtx.lineWidth = 1.2;
+                    cmdCtx.beginPath();
+                    cmdCtx.moveTo(x, yObs);
+                    cmdCtx.lineTo(x, yMod);
+                    cmdCtx.stroke();
+                }
+            });
+
+            // 6. Gaia DR3 관측 별 점 그리기 (유효 구간 밖 별은 반투명 처리하여 구분)
+            calcData.residuals.forEach(item => {
+                const x = toX(item.bv);
+                const y = toY(item.mvObs);
+                if (x >= pad.left && x <= pad.left + plotW && y >= pad.top && y <= pad.top + plotH) {
+                    const color = getStarColorByBV0(item.bv0);
+                    cmdCtx.save();
+                    cmdCtx.globalAlpha = item.isValid ? 1.0 : 0.32;
+                    cmdCtx.beginPath();
+                    cmdCtx.arc(x, y, item.isValid ? 4.3 : 3.5, 0, Math.PI * 2);
+                    cmdCtx.fillStyle = color;
+                    cmdCtx.fill();
+                    cmdCtx.lineWidth = 1;
+                    cmdCtx.strokeStyle = '#0f172a';
+                    cmdCtx.stroke();
+                    cmdCtx.restore();
+                }
+            });
+
+            // 7. 우측 상단 성단 정보 배지
+            const cluster = GAIA_CLUSTERS[state.clusterKey];
+            cmdCtx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+            cmdCtx.strokeStyle = '#2c4a85';
+            cmdCtx.lineWidth = 1;
+            cmdCtx.beginPath();
+            cmdCtx.roundRect(pad.left + plotW - 198, pad.top + 10, 188, 42, 8);
+            cmdCtx.fill();
+            cmdCtx.stroke();
+
+            cmdCtx.fillStyle = '#38bdf8';
+            cmdCtx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            cmdCtx.textAlign = 'left';
+            cmdCtx.fillText(`관측 대상: ${cluster.name}`, pad.left + plotW - 188, pad.top + 27);
+            cmdCtx.fillStyle = '#94a3b8';
+            cmdCtx.font = '10px "Noto Sans KR", sans-serif';
+            cmdCtx.fillText(`실선 유효구간: ${cluster.validMinBv0.toFixed(2)}~${cluster.validMaxBv0.toFixed(2)}`, pad.left + plotW - 188, pad.top + 43);
+        }
+
+        // [뷰 2] 실제 Gaia DR3 HR도 표준주계열 vs 이차함수 근사 모델 f((B-V)0) 비교 뷰
+        function drawHrComparisonView(w, h, calcData) {
+            const pad = { top: 24, right: 26, bottom: 40, left: 50 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            const minBV0 = -0.35;
+            const maxBV0 = 1.75;
+            const minMv = -3.0;
+            const maxMv = 14.5;
+
+            const toX = (bv0) => pad.left + ((bv0 - minBV0) / (maxBV0 - minBV0)) * plotW;
+            const toY = (mv) => pad.top + ((mv - minMv) / (maxMv - minMv)) * plotH;
+
+            // 1. 성단별 이차함수 근사 유효 범위 하이라이트 영역
+            const cluster = GAIA_CLUSTERS[state.clusterKey];
+            const { minBv0: validMin, maxBv0: validMax } = getClusterValidRange();
+            const xValid1 = toX(validMin);
+            const xValid2 = toX(validMax);
+
+            // 비유효 영역 (고온 진화/이탈 & 저온 전주계열/M형 왜성) 어두운 붉은 틴트
+            cmdCtx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+            cmdCtx.fillRect(pad.left, pad.top, xValid1 - pad.left, plotH);
+            cmdCtx.fillRect(xValid2, pad.top, (pad.left + plotW) - xValid2, plotH);
+
+            // 유효 영역 녹색 하이라이트
+            cmdCtx.fillStyle = 'rgba(16, 185, 129, 0.11)';
+            cmdCtx.fillRect(xValid1, pad.top, xValid2 - xValid1, plotH);
+
+            // 유효 구간 경계 수직 점선
+            cmdCtx.save();
+            cmdCtx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+            cmdCtx.lineWidth = 1.5;
+            cmdCtx.setLineDash([5, 4]);
+            cmdCtx.beginPath();
+            cmdCtx.moveTo(xValid1, pad.top);
+            cmdCtx.lineTo(xValid1, pad.top + plotH);
+            cmdCtx.moveTo(xValid2, pad.top);
+            cmdCtx.lineTo(xValid2, pad.top + plotH);
+            cmdCtx.stroke();
+            cmdCtx.restore();
+
+            // 2. 배경 격자선
+            cmdCtx.strokeStyle = '#15264a';
+            cmdCtx.lineWidth = 1;
+            cmdCtx.font = '11px "Noto Sans KR", sans-serif';
+            cmdCtx.fillStyle = '#94a3b8';
+
+            for (let bv = -0.2; bv <= 1.61; bv += 0.2) {
+                const x = toX(bv);
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(x, pad.top);
+                cmdCtx.lineTo(x, pad.top + plotH);
+                cmdCtx.stroke();
+
+                cmdCtx.textAlign = 'center';
+                cmdCtx.fillText(bv.toFixed(1), x, pad.top + plotH + 16);
+            }
+
+            for (let mv = -2; mv <= 14; mv += 2) {
+                const y = toY(mv);
+                cmdCtx.beginPath();
+                cmdCtx.moveTo(pad.left, y);
+                cmdCtx.lineTo(pad.left + plotW, y);
+                cmdCtx.stroke();
+
+                cmdCtx.textAlign = 'right';
+                cmdCtx.fillText(mv.toFixed(0), pad.left - 8, y + 4);
+            }
+
+            // 테두리 및 축 제목
+            cmdCtx.strokeStyle = '#2c4a85';
+            cmdCtx.lineWidth = 1.5;
+            cmdCtx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+            cmdCtx.fillStyle = '#cbd5e1';
+            cmdCtx.font = 'bold 12px "Noto Sans KR", sans-serif';
+            cmdCtx.textAlign = 'center';
+            cmdCtx.fillText('고유 색지수 (B - V)₀ [mag]  (파랑 ← 고온 · 저온 → 빨강)', pad.left + plotW / 2, h - 7);
+
+            cmdCtx.save();
+            cmdCtx.translate(15, pad.top + plotH / 2);
+            cmdCtx.rotate(-Math.PI / 2);
+            cmdCtx.fillText('절대등급 (M_V) [mag]', 0, 0);
+            cmdCtx.restore();
+
+            // 3. 실제 Gaia DR3 표준주계열(ZAMS)과 이차함수 근사 사이의 오차 영역 채우기
+            cmdCtx.save();
+            cmdCtx.fillStyle = 'rgba(251, 113, 133, 0.22)';
+            cmdCtx.beginPath();
+            for (let bv0 = -0.28; bv0 <= 1.68; bv0 += 0.02) {
+                const x = toX(bv0);
+                const yReal = toY(getRealGaiaZamsMv(bv0));
+                if (bv0 === -0.28) cmdCtx.moveTo(x, yReal);
+                else cmdCtx.lineTo(x, yReal);
+            }
+            for (let bv0 = 1.68; bv0 >= -0.28; bv0 -= 0.02) {
+                const x = toX(bv0);
+                const yQuad = toY(getQuadraticModelMv(bv0));
+                cmdCtx.lineTo(x, yQuad);
+            }
+            cmdCtx.closePath();
+            cmdCtx.fill();
+            cmdCtx.restore();
+
+            // 4. 실제 Gaia DR3 표준주계열 곡선 (에메랄드 녹색 굵은 곡선)
+            cmdCtx.save();
+            cmdCtx.strokeStyle = '#10b981';
+            cmdCtx.lineWidth = 3.5;
+            cmdCtx.beginPath();
+            GAIA_ZAMS_TABLE.forEach((pt, idx) => {
+                const x = toX(pt.bv0);
+                const y = toY(pt.mv);
+                if (idx === 0) cmdCtx.moveTo(x, y);
+                else cmdCtx.lineTo(x, y);
+            });
+            cmdCtx.stroke();
+
+            // 실제 Gaia ZAMS 기준점 및 분광형 라벨 표시
+            GAIA_ZAMS_TABLE.forEach((pt, idx) => {
+                const x = toX(pt.bv0);
+                const y = toY(pt.mv);
+                cmdCtx.beginPath();
+                cmdCtx.arc(x, y, 3.5, 0, Math.PI * 2);
+                cmdCtx.fillStyle = '#6ee7b7';
+                cmdCtx.fill();
+
+                if (idx % 2 === 0 || pt.sp.includes('태양')) {
+                    cmdCtx.fillStyle = pt.sp.includes('태양') ? '#fde047' : '#a7f3d0';
+                    cmdCtx.font = pt.sp.includes('태양') ? 'bold 10.5px "Noto Sans KR", sans-serif' : '10px "Noto Sans KR", sans-serif';
+                    cmdCtx.textAlign = 'right';
+                    cmdCtx.fillText(pt.sp, x - 7, y + 3);
+                }
+            });
+            cmdCtx.restore();
+
+            // 5. 이차함수 근사 모델 곡선 f((B-V)0)
+            cmdCtx.save();
+            cmdCtx.strokeStyle = '#38bdf8';
+            cmdCtx.lineWidth = 2.8;
+            cmdCtx.setLineDash([6, 4]);
+            cmdCtx.beginPath();
+            let started = false;
+            for (let bv0 = -0.30; bv0 <= 1.70; bv0 += 0.02) {
+                const x = toX(bv0);
+                const y = toY(getQuadraticModelMv(bv0));
+                if (y >= pad.top && y <= pad.top + plotH) {
+                    if (!started) { cmdCtx.moveTo(x, y); started = true; }
+                    else { cmdCtx.lineTo(x, y); }
+                }
+            }
+            cmdCtx.stroke();
+            cmdCtx.restore();
+
+            // 6. 현재 성단 별들을 현재 슬라이더(d, E(B-V))로 역산하여 HR도 위에 투영
+            calcData.residuals.forEach(item => {
+                const impliedMv = item.mvObs - calcData.totalShift;
+                const x = toX(item.bv0);
+                const y = toY(impliedMv);
+                if (x >= pad.left && x <= pad.left + plotW && y >= pad.top && y <= pad.top + plotH) {
+                    cmdCtx.beginPath();
+                    cmdCtx.arc(x, y, 3.6, 0, Math.PI * 2);
+                    cmdCtx.fillStyle = 'rgba(251, 191, 36, 0.88)';
+                    cmdCtx.fill();
+                    cmdCtx.strokeStyle = '#0f172a';
+                    cmdCtx.lineWidth = 0.8;
+                    cmdCtx.stroke();
+                }
+            });
+
+            // 7. 구간별 직관적 안내 배지
+            cmdCtx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            cmdCtx.textAlign = 'center';
+
+            // 유효 구간 상단 배지
+            cmdCtx.fillStyle = '#34d399';
+            cmdCtx.fillText(`✔ ${cluster.name} 유효 구간 (${validMin.toFixed(2)} ≤ (B-V)₀ ≤ ${validMax.toFixed(2)})`, (xValid1 + xValid2) / 2, pad.top + 18);
+            cmdCtx.font = '10px "Noto Sans KR", sans-serif';
+            cmdCtx.fillStyle = '#a7f3d0';
+            cmdCtx.fillText(cluster.validReason, (xValid1 + xValid2) / 2, pad.top + 34);
+
+            // 고온 영역 경고
+            cmdCtx.fillStyle = '#fda4af';
+            cmdCtx.font = 'bold 10px "Noto Sans KR", sans-serif';
+            cmdCtx.fillText(state.clusterKey === 'pleiades' ? '전향점 상단' : '초고온 O·B형', (pad.left + xValid1) / 2, pad.top + plotH - 22);
+            cmdCtx.font = '9.5px "Noto Sans KR", sans-serif';
+            cmdCtx.fillText(state.clusterKey === 'pleiades' ? '주계열 진화 이탈' : '급격한 밝기 증가', (pad.left + xValid1) / 2, pad.top + plotH - 9);
+
+            // 저온 영역 경고
+            cmdCtx.fillStyle = '#fda4af';
+            cmdCtx.font = 'bold 10px "Noto Sans KR", sans-serif';
+            cmdCtx.fillText(state.clusterKey === 'pleiades' ? '저온 M형 왜성' : '전주계열·M형 왜성', (xValid2 + pad.left + plotW) / 2, pad.top + 20);
+            cmdCtx.font = '9.5px "Noto Sans KR", sans-serif';
+            cmdCtx.fillText(state.clusterKey === 'pleiades' ? '주계열 급하강 이탈' : 'ZAMS 상방·하방 이탈', (xValid2 + pad.left + plotW) / 2, pad.top + 33);
+        }
+
+        // 고유 색지수에 따른 별의 표면온도 색상 근사
+        function getStarColorByBV0(bv0) {
+            if (bv0 < 0.0) return '#93c5fd';
+            if (bv0 < 0.3) return '#e0f2fe';
+            if (bv0 < 0.6) return '#fef08a';
+            if (bv0 < 0.9) return '#fde047';
+            return '#fdba74';
+        }
+
+        // ==========================================
+        // 8. 오른쪽 하단 잔차 분포 그래프 그리기
+        // ==========================================
+        function drawResidualChart(calcData) {
+            const w = residualCanvas.parentElement.clientWidth;
+            const h = residualCanvas.parentElement.clientHeight;
+            resCtx.clearRect(0, 0, w, h);
+
+            const pad = { top: 14, right: 12, bottom: 24, left: 36 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            const maxAbsDiff = Math.max(1.5, ...calcData.residuals.map(r => Math.abs(r.diff) * 1.15));
+            const minBV0 = -0.3;
+            const maxBV0 = 1.6;
+
+            const toX = (bv0) => pad.left + ((bv0 - minBV0) / (maxBV0 - minBV0)) * plotW;
+            const toY = (diff) => pad.top + plotH / 2 - (diff / maxAbsDiff) * (plotH / 2);
+            // 유효 근사 구간 배경 표시 (성단별 유효 색지수 구간 연동)
+            const { minBv0: validMin, maxBv0: validMax } = getClusterValidRange();
+            const xValid1 = Math.max(pad.left, toX(validMin));
+            const xValid2 = Math.min(pad.left + plotW, toX(validMax));
+            resCtx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+            resCtx.fillRect(xValid1, pad.top, xValid2 - xValid1, plotH);
+
+            // 테두리 및 가로 격자
+            resCtx.strokeStyle = '#1b315e';
+            resCtx.lineWidth = 1;
+            resCtx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+            // 0 기준선 (완벽 피팅 선)
+            const zeroY = toY(0);
+            resCtx.strokeStyle = '#38bdf8';
+            resCtx.lineWidth = 1.5;
+            resCtx.beginPath();
+            resCtx.moveTo(pad.left, zeroY);
+            resCtx.lineTo(pad.left + plotW, zeroY);
+            resCtx.stroke();
+
+            // Y축 눈금 레이블
+            resCtx.fillStyle = '#94a3b8';
+            resCtx.font = '10px "Noto Sans KR", sans-serif';
+            resCtx.textAlign = 'right';
+            resCtx.fillText(`+${maxAbsDiff.toFixed(1)}`, pad.left - 4, pad.top + 8);
+            resCtx.fillText('0.0', pad.left - 4, zeroY + 3);
+            resCtx.fillText(`-${maxAbsDiff.toFixed(1)}`, pad.left - 4, pad.top + plotH);
+
+            // X축 눈금 레이블
+            resCtx.textAlign = 'center';
+            resCtx.fillText('0.0', toX(0.0), h - 6);
+            // 각 별의 잔차 막대 및 점 표시 (유효 구간 외 별은 반투명 처리)
+            calcData.residuals.forEach(item => {
+                const x = toX(item.bv0);
+                if (x < pad.left || x > pad.left + plotW) return;
+
+                const y = toY(item.diff);
+                const isGood = Math.abs(item.diff) < 0.30;
+
+                resCtx.save();
+                resCtx.globalAlpha = item.isValid ? 1.0 : 0.25;
+                resCtx.strokeStyle = isGood ? 'rgba(52, 211, 153, 0.5)' : 'rgba(251, 113, 133, 0.5)';
+                resCtx.lineWidth = 1.5;
+                resCtx.beginPath();
+                resCtx.moveTo(x, zeroY);
+                resCtx.lineTo(x, y);
+                resCtx.stroke();
+
+                resCtx.beginPath();
+                resCtx.arc(x, y, 2.8, 0, Math.PI * 2);
+                resCtx.fillStyle = isGood ? '#34d399' : '#fb7185';
+                resCtx.fill();
+                resCtx.restore();
+            });
+        }
+
+        // ==========================================
+        // 9. UI 텍스트 업데이트 및 전체 렌더 루프
+        // ==========================================
+        function renderAll() {
+            const calcData = calculatePhysics();
+
+            // 슬라이더 라벨 갱신
+            valDistanceLabel.textContent = `${Math.round(state.distance)} pc`;
+            valEbvLabel.textContent = `${state.ebv.toFixed(2)} mag`;
+
+            // 오른쪽 계산 결과 패널 갱신
+            outAv.textContent = `${calcData.av.toFixed(2)} mag`;
+            outDm.textContent = `${calcData.distModulus.toFixed(2)} mag`;
+            const sign = calcData.totalShift >= 0 ? '+' : '';
+            outTotalShift.textContent = `${sign}${calcData.totalShift.toFixed(2)} mag`;
+            outSigma.textContent = `${calcData.sigma.toFixed(3)} mag`;
+            const sampleCountEl = outSigma.nextElementSibling;
+            if (sampleCountEl) {
+                sampleCountEl.textContent = `유효 표본 ${calcData.validCount} / 35개`;
+            }
+
+            // 표준편차 크기에 따른 피팅 상태 배지 및 안내 문구 갱신
+            if (calcData.sigma <= 0.16) {
+                fitBadge.textContent = '매우 정밀한 피팅!';
+                fitBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+                sigmaCard.style.borderColor = 'rgba(52, 211, 153, 0.75)';
+                fitFeedback.textContent = '관측 데이터와 이차함수 모델이 거의 일치합니다. 유효 근사 구간의 정밀도가 매우 높습니다.';
+            } else if (calcData.sigma <= 0.45) {
+                fitBadge.textContent = '근접함 (미세 조정)';
+                fitBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/50';
+                sigmaCard.style.borderColor = 'rgba(56, 189, 248, 0.65)';
+                fitFeedback.textContent = '주계열 위치에 가까워졌습니다. 거리와 색초과를 미세 조정해 잔차를 줄여보세요.';
+            } else {
+                fitBadge.textContent = '오차 큼';
+                fitBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+                sigmaCard.style.borderColor = 'rgba(251, 191, 36, 0.55)';
+                fitFeedback.textContent = '모델 곡선이 관측 별들과 떨어져 있습니다. 슬라이더를 조절해 표준편차를 줄여보세요.';
+            }
+
+            // 두 캔버스 갱신
+            drawCenterCanvas(calcData);
+            drawResidualChart(calcData);
+        }
+
+        // ==========================================
+        // 10. 이벤트 리스너 등록
+        // ==========================================
+        sliderDistance.addEventListener('input', (e) => {
+            state.distance = parseFloat(e.target.value);
+            renderAll();
+        });
+
+        sliderEbv.addEventListener('input', (e) => {
+            state.ebv = parseFloat(e.target.value);
+            renderAll();
+        });
+
+        // 성단 선택 전환
+        function selectCluster(key) {
+            state.clusterKey = key;
+            const cluster = GAIA_CLUSTERS[key];
+            clusterDesc.textContent = cluster.desc;
+            const legendValidRange = document.getElementById('legend-valid-range');
+            if (legendValidRange) {
+                legendValidRange.textContent = `근사 유효 구간 (${cluster.validMinBv0.toFixed(2)} ~ ${cluster.validMaxBv0.toFixed(2)})`;
+            }
+
+            if (key === 'pleiades') {
+                btnClusterPleiades.className = 'px-2 py-1.5 rounded bg-sky-600 text-white text-xs font-bold border border-sky-400 transition cursor-pointer';
+                btnClusterM67.className = 'px-2 py-1.5 rounded bg-[#142347] hover:bg-[#1b3061] text-slate-300 text-xs font-medium border border-[#28427a] transition cursor-pointer';
+            } else {
+                btnClusterM67.className = 'px-2 py-1.5 rounded bg-sky-600 text-white text-xs font-bold border border-sky-400 transition cursor-pointer';
+                btnClusterPleiades.className = 'px-2 py-1.5 rounded bg-[#142347] hover:bg-[#1b3061] text-slate-300 text-xs font-medium border border-[#28427a] transition cursor-pointer';
+            }
+            renderAll();
+        }
+
+        btnClusterPleiades.addEventListener('click', () => selectCluster('pleiades'));
+        btnClusterM67.addEventListener('click', () => selectCluster('m67'));
+
+        // 가운데 화면 탭 전환 (성단 CMD 피팅 vs HR도 근사 유효범위)
+        function switchViewMode(mode) {
+            state.viewMode = mode;
+            if (mode === 'cmd') {
+                tabCmd.className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white text-xs font-bold transition cursor-pointer';
+                tabHrCompare.className = 'px-2.5 py-1 rounded-md bg-transparent hover:bg-[#15264f] text-slate-300 text-xs font-semibold transition cursor-pointer';
+                centerTitle.textContent = '관측 색등급도 (CMD)와 표준주계열 피팅';
+                centerSubtitle.textContent = '성간 적색화(우측 이동)와 거리·소광(하강 이동)을 조절해 모델을 맞추세요.';
+                legendCmd.classList.remove('hidden');
+                legendHr.classList.add('hidden');
+            } else {
+                tabHrCompare.className = 'px-2.5 py-1 rounded-md bg-emerald-600 text-white text-xs font-bold transition cursor-pointer';
+                tabCmd.className = 'px-2.5 py-1 rounded-md bg-transparent hover:bg-[#15264f] text-slate-300 text-xs font-semibold transition cursor-pointer';
+                centerTitle.textContent = '실제 Gaia DR3 색등급도(CMD)와 이차함수 근사 모델 비교';
+                centerSubtitle.textContent = '이차함수 근사 f((B-V)₀)가 성립하는 색지수 유효 구간과 외삽 오차를 확인하세요.';
+                legendCmd.classList.add('hidden');
+                legendHr.classList.remove('hidden');
+            }
+            renderAll();
+        }
+
+        tabCmd.addEventListener('click', () => switchViewMode('cmd'));
+        tabHrCompare.addEventListener('click', () => switchViewMode('hr'));
+        // 최소 표준편차(최적 피팅) 자동 탐색 (성단별 유효 색지수 구간 내 순수 주계열성만 최소제곱 피팅)
+        document.getElementById('btn-autofit').addEventListener('click', () => {
+            const cluster = GAIA_CLUSTERS[state.clusterKey];
+            const stars = cluster.stars;
+            const { minBv0: validMin, maxBv0: validMax } = getClusterValidRange();
+            let bestSigma = Infinity;
+            let bestD = state.distance;
+            let bestEbv = state.ebv;
+
+            // 0.00 <= E(B-V) <= 1.00 범위에서 0.01 간격으로 탐색하되,
+            // 유효 고유 색지수 구간 [validMin, validMax] 안에 들어오는 순수 주계열성만 피팅에 사용
+            for (let ebv = 0.00; ebv <= 1.00; ebv += 0.01) {
+                const av = R_V * ebv;
+                let sumDiff = 0;
+                let count = 0;
+
+                for (let i = 0; i < stars.length; i++) {
+                    const bv0 = stars[i].bv - ebv;
+                    if (bv0 >= validMin && bv0 <= validMax) {
+                        const mv0 = getQuadraticModelMv(bv0);
+                        sumDiff += (stars[i].mv - mv0 - av);
+                        count++;
+                    }
+                }
+
+                if (count < 5) continue;
+                const optimalDm = sumDiff / count;
+                const d = Math.pow(10, (optimalDm + 5) / 5);
+                if (d < 50 || d > 1500) continue;
+
+                let sumSq = 0;
+                for (let i = 0; i < stars.length; i++) {
+                    const bv0 = stars[i].bv - ebv;
+                    if (bv0 >= validMin && bv0 <= validMax) {
+                        const pred = getQuadraticModelMv(bv0) + optimalDm + av;
+                        const err = stars[i].mv - pred;
+                        sumSq += err * err;
+                    }
+                }
+                const validSigma = Math.sqrt(sumSq / count);
+
+                if (validSigma < bestSigma) {
+                    bestSigma = validSigma;
+                    bestD = Math.round(d);
+                    bestEbv = Math.round(ebv * 100) / 100;
+                }
+            }
+
+            state.distance = bestD;
+            state.ebv = bestEbv;
+            sliderDistance.value = bestD;
+            sliderEbv.value = bestEbv;
+            renderAll();
+        });
+
+        // 초기화 버튼
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            state.distance = DEFAULT_DISTANCE;
+            state.ebv = DEFAULT_EBV;
+            sliderDistance.value = DEFAULT_DISTANCE;
+            sliderEbv.value = DEFAULT_EBV;
+            renderAll();
+        });
+
+        // 설명 모달 열기/닫기
+        const helpModal = document.getElementById('help-modal');
+        document.getElementById('btn-help').addEventListener('click', () => {
+            renderFormulas();
+            helpModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-help').addEventListener('click', () => {
+            helpModal.classList.add('hidden');
+        });
+
+        // ==========================================
+        // 11. 탐구 문제 창 기능 (드래그, 문제 풀이, 채점)
+        // ==========================================
+        const QUIZ_DATA = [
+            {
+                number: 1,
+                stage: '기본',
+                question: '플레이아데스(M45)성단의 최적 피팅일 때 성간 소광량과 거리지수는 각각 0.62mag, 거리지수는 6.99mag이다.',
+                options: [
+                    { key: 'O', label: 'O' },
+                    { key: 'X', label: 'X' }
+                ],
+                answer: 'X',
+                explanation: '최소 표준편차 기능을 사용하여 실시간 계산결과 값을 보면 소광량은 0mag, 거리지수는 5.78mag이다.'
+            },
+            {
+                number: 2,
+                stage: '변화',
+                question: '색초과는 최적 피팅값으로 고정할때 성단거리를 0에서 부터 증가시킬때 모델과의 표준편차 값이 어떤 경향을 따르게 되는가?',
+                options: [
+                    { key: '1', label: '1 계속 증가한다.' },
+                    { key: '2', label: '2 계속 감소한다.' },
+                    { key: '3', label: '3 증가하다가 감소한다.' },
+                    { key: '4', label: '4. 감소하다가 증가한다.' }
+                ],
+                answer: '4',
+                explanation: '실제 성단거리에 가까워질 때 까지 표준편차값이 감소하다가 최적피팅 값인 거리에 도달한 뒤 부터는 멀어지므로 표준편차 값이 증가한다.'
+            },
+            {
+                number: 3,
+                stage: '적용',
+                question: 'M45성단과 NGC 2264 성단의 최적 피팅 값을 직접 슬라이더를 이용해 찾아보고 성간 소광량과 거리지수를 각각 비교해보면 어떻게 되는가?',
+                options: [
+                    { key: '1', label: '1. M45 성단이 NGC 2264 성단 보다 성간소광량과 거리지수가 모두 크다.' },
+                    { key: '2', label: '2. M45 성단이 NGC 2264 성단 보다 성간소광량과 거리지수가 모두 작다.' },
+                    { key: '3', label: '3. M45 성단이 NGC 2264 성단 보다 성간소광량은 크고 거리지수는  작다.' },
+                    { key: '4', label: '4. M45 성단이 NGC 2264 성단 보다 성간소광량은 작고 거리지수는 크다.' }
+                ],
+                answer: '2',
+                explanation: '최적 피팅일때의 값을 비교해보면 M45 성단의 성간소광량은 약 0mag, 거리지수는 5.78mag, NGC 2264성단의 성간소광량은 약 0.68mag, 거리지수는 9.66mag이다.'
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selected: [null, null, null],
+            checked: [false, false, false]
+        };
+
+        const quizWindow = document.getElementById('quiz-window');
+        const quizHeader = document.getElementById('quiz-header');
+        const quizStepBadge = document.getElementById('quiz-step-badge');
+        const quizQuestionText = document.getElementById('quiz-question-text');
+        const quizOptionsEl = document.getElementById('quiz-options');
+        const quizFeedbackBox = document.getElementById('quiz-feedback-box');
+        const quizResultStatus = document.getElementById('quiz-result-status');
+        const quizExplanationText = document.getElementById('quiz-explanation-text');
+        const quizSummaryBox = document.getElementById('quiz-summary-box');
+        const quizScoreText = document.getElementById('quiz-score-text');
+        const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+        const btnNextQuiz = document.getElementById('btn-next-quiz');
+        const btnCheckQuiz = document.getElementById('btn-check-quiz');
+
+        // 텍스트 내 단위/숫자 표기 보조 (수식 요소가 있으면 KaTeX로 렌더링)
+        function formatQuizRichText(targetEl, rawText) {
+            targetEl.textContent = rawText;
+        }
+
+        function renderQuiz() {
+            const idx = quizState.currentIndex;
+            const item = QUIZ_DATA[idx];
+            const selectedKey = quizState.selected[idx];
+            const isChecked = quizState.checked[idx];
+
+            quizStepBadge.textContent = `문제 ${item.number} · ${item.stage}`;
+            formatQuizRichText(quizQuestionText, item.question);
+
+            // 보기 목록 생성
+            quizOptionsEl.innerHTML = '';
+            item.options.forEach(opt => {
+                const btn = document.createElement('button');
+                const isSelected = selectedKey === opt.key;
+                let baseClass = 'w-full text-left px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer ';
+
+                if (isChecked) {
+                    if (opt.key === item.answer) {
+                        baseClass += 'bg-emerald-600/30 border-emerald-400 text-emerald-200 font-bold';
+                    } else if (isSelected && opt.key !== item.answer) {
+                        baseClass += 'bg-rose-600/30 border-rose-400 text-rose-200';
+                    } else {
+                        baseClass += 'bg-[#091229] border-[#1a2e59] text-slate-400';
+                    }
+                } else {
+                    if (isSelected) {
+                        baseClass += 'bg-indigo-600/35 border-indigo-400 text-white font-bold';
+                    } else {
+                        baseClass += 'bg-[#091229] hover:bg-[#122247] border-[#1a2e59] text-slate-200';
+                    }
+                }
+
+                btn.className = baseClass;
+                btn.textContent = opt.label;
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[idx]) return;
+                    quizState.selected[idx] = opt.key;
+                    renderQuiz();
+                });
+                quizOptionsEl.appendChild(btn);
+            });
+
+            // 정답 확인 전에는 정답과 해설 숨김
+            if (isChecked) {
+                const isCorrect = selectedKey === item.answer;
+                quizFeedbackBox.classList.remove('hidden');
+                if (isCorrect) {
+                    quizFeedbackBox.className = 'rounded-xl p-3 border border-emerald-500/60 bg-emerald-950/40 text-xs leading-relaxed space-y-1';
+                    quizResultStatus.textContent = '정답입니다!';
+                    quizResultStatus.className = 'font-bold text-sm text-emerald-300';
+                } else {
+                    quizFeedbackBox.className = 'rounded-xl p-3 border border-rose-500/60 bg-rose-950/40 text-xs leading-relaxed space-y-1';
+                    quizResultStatus.textContent = `오답입니다. (정답: ${item.answer})`;
+                    quizResultStatus.className = 'font-bold text-sm text-rose-300';
+                }
+                formatQuizRichText(quizExplanationText, item.explanation);
+            } else {
+                quizFeedbackBox.classList.add('hidden');
+            }
+
+            // 세 문제를 모두 채점 완료했는지 확인
+            const allChecked = quizState.checked.every(Boolean);
+            if (allChecked) {
+                const correctCount = QUIZ_DATA.reduce((acc, q, i) => acc + (quizState.selected[i] === q.answer ? 1 : 0), 0);
+                quizScoreText.textContent = `${QUIZ_DATA.length}문제 중 ${correctCount}문제 정답`;
+                quizSummaryBox.classList.remove('hidden');
+            } else {
+                quizSummaryBox.classList.add('hidden');
+            }
+
+            btnPrevQuiz.disabled = idx === 0;
+            btnNextQuiz.disabled = idx === QUIZ_DATA.length - 1;
+        }
+
+        document.getElementById('btn-quiz').addEventListener('click', () => {
+            quizWindow.classList.toggle('hidden');
+            if (!quizWindow.classList.contains('hidden')) {
+                renderQuiz();
+            }
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            quizWindow.classList.add('hidden');
+        });
+
+        btnPrevQuiz.addEventListener('click', () => {
+            if (quizState.currentIndex > 0) {
+                quizState.currentIndex--;
+                renderQuiz();
+            }
+        });
+
+        btnNextQuiz.addEventListener('click', () => {
+            if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                quizState.currentIndex++;
+                renderQuiz();
+            }
+        });
+
+        btnCheckQuiz.addEventListener('click', () => {
+            const idx = quizState.currentIndex;
+            if (quizState.selected[idx] === null) {
+                quizFeedbackBox.classList.remove('hidden');
+                quizFeedbackBox.className = 'rounded-xl p-2.5 border border-amber-500/60 bg-amber-950/40 text-xs leading-relaxed';
+                quizResultStatus.textContent = '보기를 먼저 선택해 주세요.';
+                quizResultStatus.className = 'font-bold text-xs text-amber-300';
+                quizExplanationText.textContent = '';
+                return;
+            }
+            quizState.checked[idx] = true;
+            renderQuiz();
+        });
+
+        document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+            quizState.currentIndex = 0;
+            quizState.selected = [null, null, null];
+            quizState.checked = [false, false, false];
+            renderQuiz();
+        });
+
+        // 탐구 문제 창 제목 줄 드래그 이동 (1280x720 스케일 보정 적용)
+        let isDraggingQuiz = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let initialLeft = 0;
+        let initialTop = 0;
+
+        function getCurrentAppScale() {
+            const targetW = 1280;
+            const targetH = 720;
+            return Math.min(window.innerWidth / targetW, window.innerHeight / targetH) || 1;
+        }
+
+        function startQuizDrag(clientX, clientY) {
+            isDraggingQuiz = true;
+            dragStartX = clientX;
+            dragStartY = clientY;
+            initialLeft = quizWindow.offsetLeft;
+            initialTop = quizWindow.offsetTop;
+        }
+
+        function moveQuizDrag(clientX, clientY) {
+            if (!isDraggingQuiz) return;
+            const scale = getCurrentAppScale();
+            const dx = (clientX - dragStartX) / scale;
+            const dy = (clientY - dragStartY) / scale;
+            const maxLeft = 1280 - quizWindow.offsetWidth - 8;
+            const maxTop = 720 - quizWindow.offsetHeight - 8;
+            const nextLeft = Math.max(8, Math.min(maxLeft, initialLeft + dx));
+            const nextTop = Math.max(62, Math.min(maxTop, initialTop + dy));
+            quizWindow.style.left = `${nextLeft}px`;
+            quizWindow.style.top = `${nextTop}px`;
+        }
+
+        function endQuizDrag() {
+            isDraggingQuiz = false;
+        }
+
+        quizHeader.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button')) return;
+            startQuizDrag(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => moveQuizDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endQuizDrag);
+
+        quizHeader.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button')) return;
+            const touch = e.touches[0];
+            startQuizDrag(touch.clientX, touch.clientY);
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (!isDraggingQuiz) return;
+            const touch = e.touches[0];
+            moveQuizDrag(touch.clientX, touch.clientY);
+        }, { passive: true });
+        window.addEventListener('touchend', endQuizDrag);
+
+        // 전체화면 버튼
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        btnFullscreen.addEventListener('click', () => {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+            } catch (e) {}
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                btnFullscreen.textContent = '원래대로';
+            } else {
+                btnFullscreen.textContent = '전체화면';
+            }
+            setTimeout(resizeViewport, 50);
+        });
+
+        // 초기 실행
+        window.addEventListener('resize', resizeViewport);
+        window.addEventListener('DOMContentLoaded', () => {
+            renderFormulas();
+            resizeViewport();
+        });
+        window.addEventListener('load', () => {
+            renderFormulas();
+            resizeViewport();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행성의 위상과 시직경 변화 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        spaceBg: '#0b0f19',
+                        panelBg: '#131a2b',
+                        cardBg: '#1a233a',
+                        accentBlue: '#38bdf8',
+                        accentYellow: '#facc15',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #05080f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e2e8f0;
+        }
+
+        /* 1280x720 고정 비율 컨테이너 */
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            flex-shrink: 0;
+            background-color: #0b0f19;
+            position: relative;
+            transform-origin: center center;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 슬라이더 커스텀 스타일 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+
+        /* 캔버스 경계 스타일 */
+        .canvas-box {
+            background: radial-gradient(circle at center, #111827 0%, #070a12 100%);
+            border: 1px solid #1e293b;
+        }
+
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container" class="p-4">
+        <!-- 1. 위쪽 제목 줄 -->
+        <header class="h-12 flex items-center justify-between border-b border-gray-800 pb-2 px-2 shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="bg-blue-600/20 text-accentBlue border border-blue-500/30 px-2.5 py-0.5 rounded-md text-xs font-bold tracking-wider">행성우주과학</span>
+                <h1 class="text-xl font-bold text-white tracking-tight">행성의 위상과 시직경 변화 시뮬레이션</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="btn-quiz" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition shadow-md flex items-center space-x-1.5 border border-indigo-400/30">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                    <span>탐구 문제</span>
+                </button>
+                <button id="btn-info" class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-lg transition border border-gray-700 flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-accentBlue" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>설명</span>
+                </button>
+                <button id="btn-reset" class="px-3.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-lg transition border border-gray-700 flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    <span>초기화</span>
+                </button>
+                <button id="btn-fullscreen" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition shadow-md flex items-center space-x-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    <span id="fullscreen-text">전체화면</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 (왼쪽: 컨트롤, 중앙: 메인시야, 오른쪽: 정보/수식) -->
+        <main class="flex-1 min-h-0 grid grid-cols-12 gap-3.5 mt-2.5 mb-0.5 overflow-hidden">
+            
+            <!-- 2. 왼쪽 조작판 (3개 컬럼 차지) -->
+            <section class="col-span-3 min-h-0 bg-panelBg rounded-xl p-2.5 border border-gray-800 flex flex-col justify-between overflow-hidden">
+                <div class="space-y-2">
+                    <!-- 실제 천체(태양계 전체 행성) 선택 버튼 그룹 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-semibold text-gray-400">실제 태양계 행성 선택</label>
+                            <span id="current-planet-badge" class="text-[10px] font-bold text-accentYellow">금성 (D=12,104 km)</span>
+                        </div>
+                        <div id="planet-btn-group" class="grid grid-cols-4 gap-1">
+                            <button type="button" data-planet="mercury" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">수성</button>
+                            <button type="button" data-planet="venus" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-accentBlue bg-blue-600/30 text-white transition">금성</button>
+                            <button type="button" data-planet="mars" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">화성</button>
+                            <button type="button" data-planet="jupiter" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">목성</button>
+                            <button type="button" data-planet="saturn" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">토성</button>
+                            <button type="button" data-planet="uranus" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">천왕성</button>
+                            <button type="button" data-planet="neptune" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">해왕성</button>
+                            <button type="button" data-planet="custom" class="planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition">직접설정</button>
+                        </div>
+                    </div>
+
+                    <!-- 조작 1: 행성 공전 위치 각도 (θ) -->
+                    <div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-300 font-semibold">공전 위치 각도</span>
+                            <span id="val-angle" class="text-accentBlue font-bold">0.0°</span>
+                        </div>
+                        <input type="range" id="slider-angle" min="0" max="360" value="0" step="0.5">
+                        <div class="flex justify-between text-[10px] text-gray-500">
+                            <span>내합/충 (0°)</span>
+                            <span>동방/서방 (90°)</span>
+                            <span>외합/합 (180°)</span>
+                        </div>
+                    </div>
+
+                    <!-- 조작 2: 망원경 배율 -->
+                    <div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-300 font-semibold">망원경 배율</span>
+                            <span id="val-mag" class="text-accentYellow font-bold">50배</span>
+                        </div>
+                        <input type="range" id="slider-mag" min="10" max="300" value="50" step="1">
+                        <div class="flex justify-between text-[10px] text-gray-500">
+                            <span>10배</span>
+                            <span>150배</span>
+                            <span>300배</span>
+                        </div>
+                    </div>
+
+                    <!-- 조작 3: 공전궤도 반지름 (a) -->
+                    <div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-300 font-semibold">궤도 긴반지름 (a)</span>
+                            <span id="val-a" class="text-accentBlue font-bold">0.72 AU</span>
+                        </div>
+                        <input type="range" id="slider-a" min="0.30" max="31.00" value="0.72" step="0.01">
+                        <div class="flex justify-between text-[10px] text-gray-500">
+                            <span>0.3 AU</span>
+                            <span>1.0 (지구)</span>
+                            <span>31.0 AU</span>
+                        </div>
+                    </div>
+
+                    <!-- 조작 4: 이심률 (e) -->
+                    <div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-300 font-semibold">궤도 이심률 (e)</span>
+                            <span id="val-e" class="text-accentBlue font-bold">0.00</span>
+                        </div>
+                        <input type="range" id="slider-e" min="0.00" max="0.90" value="0.00" step="0.01">
+                        <div class="flex justify-between text-[10px] text-gray-500">
+                            <span>0.00 (원)</span>
+                            <span>0.45</span>
+                            <span>0.90 (타원)</span>
+                        </div>
+                    </div>
+
+                    <!-- 조작 5: 공전궤도 기울기 (i) -->
+                    <div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-300 font-semibold">궤도 경사각 (i)</span>
+                            <span id="val-i" class="text-accentBlue font-bold">0.0°</span>
+                        </div>
+                        <input type="range" id="slider-i" min="0" max="45" value="0" step="0.5">
+                        <div class="flex justify-between text-[10px] text-gray-500">
+                            <span>0° (동일평면)</span>
+                            <span>25°</span>
+                            <span>45°</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 자동 공전 애니메이션 버튼 -->
+                <div class="pt-1.5 border-t border-gray-800 shrink-0">
+                    <button id="btn-play" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition shadow flex items-center justify-center space-x-2">
+                        <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                        <span id="text-play">자동 공전 시작</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. 가운데 메인 시각화 (5개 컬럼 차지) -->
+            <section class="col-span-5 min-h-0 flex flex-col space-y-3 overflow-hidden">
+                <!-- 위: 태양계 궤도 평면도 2D/3D 시각화 -->
+                <div class="flex-1 min-h-0 bg-panelBg rounded-xl p-3 border border-gray-800 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-1.5 shrink-0">
+                        <span class="text-xs font-bold text-gray-300 flex items-center">
+                            <span class="w-2 h-2 bg-emerald-400 rounded-full mr-1.5"></span>
+                            태양계 궤도 관측 (위에서 본 모습)
+                        </span>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[10px] text-gray-400">궤도 Zoom:</span>
+                            <input type="range" id="slider-orbit-zoom" min="0.5" max="3.0" value="1.0" step="0.1" class="w-20 h-1">
+                            <span id="val-orbit-zoom" class="text-[10px] text-emerald-400 font-bold">1.0x</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-h-0 canvas-box rounded-lg relative overflow-hidden flex items-center justify-center">
+                        <canvas id="orbit-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- 아래: 망원경으로 본 행성 실제 모습 -->
+                <div class="flex-1 min-h-0 bg-panelBg rounded-xl p-3 border border-gray-800 flex flex-col relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-1.5 shrink-0">
+                        <span class="text-xs font-bold text-yellow-400 flex items-center">
+                            <span class="w-2 h-2 bg-yellow-400 rounded-full mr-1.5"></span>
+                            망원경 접안렌즈 시야 (위상 및 시직경)
+                        </span>
+                    </div>
+                    <div class="flex-1 min-h-0 canvas-box rounded-lg relative overflow-hidden flex items-center justify-center">
+                        <canvas id="telescope-canvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 오른쪽 수치 및 핵심 수식판 (4개 컬럼 차지) -->
+            <section class="col-span-4 min-h-0 bg-panelBg rounded-xl p-3 border border-gray-800 flex flex-col gap-2.5 overflow-hidden">
+                <!-- 상단: 주요 물리량 카드 2x2 -->
+                <div class="grid grid-cols-2 gap-2 shrink-0">
+                    <div class="bg-cardBg p-2.5 rounded-xl border border-gray-700/70">
+                        <div class="text-xs text-gray-400">지구–행성 거리 (d)</div>
+                        <div id="stat-d-au" class="text-base font-bold text-accentBlue mt-0.5 truncate">0.280 AU</div>
+                        <div id="stat-d-km" class="text-[11px] text-gray-500 truncate">41,887,406 km</div>
+                    </div>
+                    
+                    <div class="bg-cardBg p-2.5 rounded-xl border border-gray-700/70">
+                        <div class="text-xs text-gray-400">실제 시직경 (α)</div>
+                        <div id="stat-alpha" class="text-base font-bold text-accentBlue mt-0.5 truncate">59.6 ″</div>
+                        <div class="text-[11px] text-gray-500 truncate">1″ = 1/3600도</div>
+                    </div>
+
+                    <div class="bg-cardBg p-2.5 rounded-xl border border-gray-700/70">
+                        <div class="text-xs text-gray-400">망원경 시상 크기</div>
+                        <div id="stat-apparent" class="text-base font-bold text-accentYellow mt-0.5 truncate">2980.0 ″</div>
+                        <div class="text-[11px] text-gray-500 truncate">실제 시직경 × 배율</div>
+                    </div>
+
+                    <div class="bg-cardBg p-2.5 rounded-xl border border-gray-700/70">
+                        <div class="text-xs text-gray-400">조도분율 (위상 k)</div>
+                        <div id="stat-k" class="text-base font-bold text-emerald-400 mt-0.5 truncate">0.0 %</div>
+                        <div id="stat-phase-name" class="text-[11px] text-emerald-300/80 truncate">내합 (삭 모양)</div>
+                    </div>
+                </div>
+
+                <!-- 중간: 추가 세부 궤도 거리 지표 -->
+                <div class="bg-cardBg/60 rounded-xl p-3 border border-gray-800 space-y-1.5 text-xs shrink-0">
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">태양–행성 거리 (r):</span>
+                        <span id="stat-r" class="text-white font-semibold">0.720 AU</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">근일점 거리 (r_min):</span>
+                        <span id="stat-rmin" class="text-white font-semibold">0.720 AU</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">원일점 거리 (r_max):</span>
+                        <span id="stat-rmax" class="text-white font-semibold">0.720 AU</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">위상각 (x):</span>
+                        <span id="stat-phase-angle" class="text-white font-semibold">180.0 °</span>
+                    </div>
+                </div>
+
+                <!-- 하단: KaTeX 수식 실시간 계산 과정 -->
+                <div class="flex-1 min-h-0 bg-cardBg rounded-xl p-3.5 border border-gray-700/80 flex flex-col gap-2.5 overflow-hidden">
+                    <h3 class="text-sm font-bold text-gray-200 border-b border-gray-700/80 pb-2 shrink-0">핵심 천문 수식 계산</h3>
+
+                    <div class="flex-1 min-h-0 flex flex-col gap-2.5">
+                        <!-- 수식 1 -->
+                        <div class="flex-1 min-h-0 flex flex-col">
+                            <div class="text-xs text-accentBlue font-semibold mb-1 shrink-0">1. 조도분율 (밝게 보이는 비율)</div>
+                            <div id="math-k" class="flex-1 min-h-0 bg-spaceBg/90 px-3.5 py-2 rounded-lg border border-gray-800 text-base text-gray-200 flex items-center overflow-x-auto">
+                                <!-- KaTeX 동적 렌더링 -->
+                            </div>
+                        </div>
+
+                        <!-- 수식 2 -->
+                        <div class="flex-1 min-h-0 flex flex-col">
+                            <div class="text-xs text-accentBlue font-semibold mb-1 shrink-0">2. 실제 시직경 및 망원경 시상 크기</div>
+                            <div id="math-alpha" class="flex-1 min-h-0 bg-spaceBg/90 px-3.5 py-2 rounded-lg border border-gray-800 text-base text-gray-200 flex items-center overflow-x-auto">
+                                <!-- KaTeX 동적 렌더링 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 설명 모달창 -->
+        <div id="info-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div class="bg-panelBg border border-gray-700 rounded-2xl w-[660px] max-h-[600px] p-6 flex flex-col justify-between shadow-2xl">
+                <div class="flex justify-between items-center border-b border-gray-800 pb-3 shrink-0">
+                    <h2 class="text-lg font-bold text-white">시뮬레이션 설명</h2>
+                    <button id="btn-close-modal" class="text-gray-400 hover:text-white p-1 rounded-lg">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div id="info-modal-content" class="flex-1 overflow-y-auto py-4 pr-2 space-y-5 text-sm text-gray-200 leading-relaxed select-text">
+                    <section class="bg-cardBg/80 border border-gray-800 rounded-xl p-4 space-y-2">
+                        <h3 class="text-base font-bold text-accentBlue">목적</h3>
+                        <p class="whitespace-pre-wrap text-gray-200">이 시뮬레이터는 행성이 공전하면서 지구에서 보이는 모양(위상)과 크기(시직경)가 어떻게 달라지는지 망원경 시야로 직접 관찰하기 위해 만들었다. 공전 위치, 궤도 긴반지름, 이심률, 궤도 경사각, 망원경 배율을 바꾸어 보면서 내행성과 외행성의 위상 변화 차이를 이해하고, 거리와 시직경의 관계를 수식으로 확인하는 것이 목표이다.</p>
+                    </section>
+
+                    <section class="bg-cardBg/80 border border-gray-800 rounded-xl p-4 space-y-2">
+                        <h3 class="text-base font-bold text-accentBlue">원리와 수식</h3>
+                        <div class="space-y-1.5 text-gray-200">
+                            <p>공전 위치 각도 $\theta$와 태양–행성 거리 $r$로 지구–행성 거리 $d$를 구한다. ($R = 1\text{ AU}$)</p>
+                            <p class="pl-2 py-1 text-accentYellow font-medium">$d^2 = r^2 + R^2 - 2rR \cdot \cos\theta$</p>
+                            <p>위상각 $x$로 조도분율 $k$를 구한다.</p>
+                            <p class="pl-2 py-1 text-accentYellow font-medium">$k = \dfrac{1 + \cos x}{2}$</p>
+                            <p>시직경은 거리에 반비례하고, 망원경 배율 $M$만큼 크게 보인다. ($D$: 행성 지름)</p>
+                            <p class="pl-2 py-1 text-accentYellow font-medium">$\alpha = 206265 \times \dfrac{D}{d}$</p>
+                            <p class="pl-2 py-1 text-accentYellow font-medium">$\alpha_{\text{관측}} = \alpha \times M$</p>
+                            <div class="mt-2 pt-2.5 border-t border-gray-700/80 text-xs text-gray-300 grid grid-cols-2 gap-x-4 gap-y-1">
+                                <div>• $\theta$: 공전 위치 각도</div>
+                                <div>• $r$: 태양–행성 거리 ($\text{AU}$)</div>
+                                <div>• $R$: 태양–지구 거리 ($1\text{ AU}$)</div>
+                                <div>• $d$: 지구–행성 거리</div>
+                                <div>• $x$: 위상각 ($\angle\text{태양–행성–지구}$)</div>
+                                <div>• $k$: 조도분율 (밝게 보이는 면적 비율)</div>
+                                <div>• $D$: 행성의 실제 지름 ($\text{km}$)</div>
+                                <div>• $\alpha$: 실제 시직경 (각초, $\prime\prime$)</div>
+                                <div>• $M$: 망원경 배율</div>
+                                <div>• $\alpha_{\text{관측}}$: 망원경 시상 크기 (겉보기 시직경)</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="bg-cardBg/80 border border-gray-800 rounded-xl p-4 space-y-2">
+                        <h3 class="text-base font-bold text-accentBlue">사용 방법</h3>
+                        <p class="whitespace-pre-wrap text-gray-200">1. 왼쪽의 행성 선택창에서 관찰할 행성을 고르거나, 궤도 긴반지름,이심률,궤도 경사각 슬라이더로 원하는 궤도를 직접 만든다.
+2. 공전 위치 각도 슬라이더를 움직이거나 공전 애니메이션을 재생하여 행성의 위치를 바꾼다. 0도는 내합 또는 충, 180도는 외합 또는 합이다. 
+3. 망원경 배율 슬라이더로 망원경 시야 속 행성의 크기를 조절한다.
+4. 가운데 위쪽의 궤도 관측 화면에서 태양·행성·지구의 위치 관계를 보고, 아래쪽 망원경 시야에서 행성의 모양과 크기를 관찰한다.
+5. 오른쪽 데이터 패널에서 거리, 시직경, 조도분율, 위상각 값과 수식 계산 과정을 확인한다.
+6. 탐구 문제 버튼을 눌러 문제를 풀면서 그 문제에 맞는 시뮬레이션을 관찰하고, 초기화 버튼으로 처음 상태로 되돌린다.</p>
+                    </section>
+
+                    <section class="bg-cardBg/80 border border-gray-800 rounded-xl p-4 space-y-2">
+                        <h3 class="text-base font-bold text-accentBlue">한계점</h3>
+                        <p class="whitespace-pre-wrap text-gray-200">1. 지구 궤도를 원으로 가정해 실제 거리와 시직경 값에 약간의 오차가 생길 수 있다.
+2. 조도분율은 밝게 보이는 면적의 비율일 뿐, 실제 밝기와는 다르다.
+3. 망원경의 분해능 한계와 대기의 흔들림을 고려하지 않아 실제보다 선명하게 보인다.
+4. 태양의 밝기를 무시해 실제로는 관측하기 어려운 내합·외합 근처에서도 행성이 보인다.</p>
+                    </section>
+                </div>
+                <div class="flex justify-end pt-3 border-t border-gray-800 shrink-0">
+                    <button id="btn-close-modal-bottom" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg">닫기</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 탐구 문제 플로팅 창 (작고 드래그 이동 가능, 뒤쪽 시뮬레이션 조작 가능) -->
+        <!-- 탐구 문제 플로팅 창 (오른쪽 위 배치, 하단 버튼 고정) -->
+        <div id="quiz-window" class="hidden absolute top-16 right-4 w-[392px] h-[380px] bg-panelBg/95 backdrop-blur-md border border-indigo-500/50 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+            <!-- 드래그 가능한 제목 줄 -->
+            <div id="quiz-header" class="bg-indigo-950/90 border-b border-indigo-500/30 px-3.5 py-2 flex items-center justify-between cursor-move shrink-0">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                    <span class="text-sm font-bold text-white tracking-tight">탐구 문제</span>
+                    <span class="text-[11px] text-indigo-300/70">(제목 표시줄 드래그 이동)</span>
+                </div>
+                <button id="btn-close-quiz" class="text-gray-400 hover:text-white p-1 rounded-lg transition" title="닫기">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- 문제 본문 영역 (내부 스크롤로 하단 버튼 고정 보장) -->
+            <div id="quiz-body" class="p-3 space-y-2 text-xs flex-1 min-h-0 overflow-y-auto">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <!-- 하단 고정 버튼 바 (항상 한눈에 보이도록 고정) -->
+            <div id="quiz-footer" class="px-3.5 py-2 bg-gray-950/95 border-t border-gray-800 flex items-center justify-between gap-2 shrink-0">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 천문학 상수 및 기준 물리량 정의
+ * ============================================================================
+ * 1 AU (천문단위) = 149,597,870.7 km
+ * 기본 기준 행성(금성) 지름 D = 12,104 km
+ * 내합 거리 (1.00 - 0.72 = 0.28 AU = 41,887,403.8 km) -> 시직경 α = 206265 * (12104 / 41887403.8) ≈ 59.6" (약 60")
+ * 외합 거리 (1.00 + 0.72 = 1.72 AU = 257,308,337.6 km) -> 시직경 α = 206265 * (12104 / 257308337.6) ≈ 9.7" (약 10")
+ */
+const AU_KM = 149597870.7;
+
+const PRESETS = {
+    mercury: { name: '수성', a: 0.39, e: 0.21, i: 7.0, D: 4879, color: '#cbd5e1' },
+    venus: { name: '금성', a: 0.72, e: 0.00, i: 0.0, D: 12104, color: '#fde047' },
+    mars: { name: '화성', a: 1.52, e: 0.09, i: 1.85, D: 6779, color: '#f87171' },
+    jupiter: { name: '목성', a: 5.20, e: 0.05, i: 1.3, D: 139820, color: '#fdba74' },
+    saturn: { name: '토성', a: 9.58, e: 0.06, i: 2.49, D: 116460, color: '#fde68a' },
+    uranus: { name: '천왕성', a: 19.22, e: 0.05, i: 0.77, D: 50724, color: '#67e8f9' },
+    neptune: { name: '해왕성', a: 30.05, e: 0.01, i: 1.77, D: 49244, color: '#60a5fa' },
+    custom: { name: '직접설정', a: 0.72, e: 0.00, i: 0.0, D: 12104, color: '#38bdf8' }
+};
+
+// 시뮬레이션 상태 변수
+let state = {
+    preset: 'venus',
+    angleDeg: 0.0,      // 공전 상대 위치각 (0°: 내합/충 방향, 180°: 외합/합 방향)
+    mag: 50,            // 망원경 배율 (10 ~ 300배)
+    a: 0.72,            // 궤도 긴반지름 (AU)
+    e: 0.00,            // 궤도 이심률 (0 ~ 0.9)
+    iDeg: 0.0,          // 궤도 경사각 (도)
+    D: 12104,           // 행성 지름 (km)
+    planetColor: '#fde047',
+    orbitZoom: 1.0,
+    isPlaying: false
+};
+
+// DOM 요소 캐싱
+const ui = {
+    appContainer: document.getElementById('app-container'),
+    planetBtnGroup: document.getElementById('planet-btn-group'),
+    currentPlanetBadge: document.getElementById('current-planet-badge'),
+    sliderAngle: document.getElementById('slider-angle'),
+    sliderMag: document.getElementById('slider-mag'),
+    sliderA: document.getElementById('slider-a'),
+    sliderE: document.getElementById('slider-e'),
+    sliderI: document.getElementById('slider-i'),
+    sliderOrbitZoom: document.getElementById('slider-orbit-zoom'),
+
+    valAngle: document.getElementById('val-angle'),
+    valMag: document.getElementById('val-mag'),
+    valA: document.getElementById('val-a'),
+    valE: document.getElementById('val-e'),
+    valI: document.getElementById('val-i'),
+    valOrbitZoom: document.getElementById('val-orbit-zoom'),
+
+    statDAu: document.getElementById('stat-d-au'),
+    statDKm: document.getElementById('stat-d-km'),
+    statAlpha: document.getElementById('stat-alpha'),
+    statApparent: document.getElementById('stat-apparent'),
+    statK: document.getElementById('stat-k'),
+    statPhaseName: document.getElementById('stat-phase-name'),
+    statR: document.getElementById('stat-r'),
+    statRmin: document.getElementById('stat-rmin'),
+    statRmax: document.getElementById('stat-rmax'),
+    statPhaseAngle: document.getElementById('stat-phase-angle'),
+
+    mathK: document.getElementById('math-k'),
+    mathAlpha: document.getElementById('math-alpha'),
+
+    orbitCanvas: document.getElementById('orbit-canvas'),
+    telescopeCanvas: document.getElementById('telescope-canvas'),
+
+    btnPlay: document.getElementById('btn-play'),
+    textPlay: document.getElementById('text-play'),
+    btnReset: document.getElementById('btn-reset'),
+    btnInfo: document.getElementById('btn-info'),
+    infoModal: document.getElementById('info-modal'),
+    btnCloseModal: document.getElementById('btn-close-modal'),
+    btnCloseModalBottom: document.getElementById('btn-close-modal-bottom'),
+    btnFullscreen: document.getElementById('btn-fullscreen'),
+    fullscreenText: document.getElementById('fullscreen-text'),
+
+    btnQuiz: document.getElementById('btn-quiz'),
+    quizWindow: document.getElementById('quiz-window'),
+    quizHeader: document.getElementById('quiz-header'),
+    btnCloseQuiz: document.getElementById('btn-close-quiz'),
+    quizBody: document.getElementById('quiz-body')
+};
+
+/**
+ * ============================================================================
+ * 1. 화면 스케일링 (1280 x 720 비율 유지 자동 맞춤)
+ * ============================================================================
+ */
+function updateViewportScale() {
+    const targetW = 1280;
+    const targetH = 720;
+    const winW = document.documentElement.clientWidth || window.innerWidth;
+    const winH = document.documentElement.clientHeight || window.innerHeight;
+    const scale = Math.min((winW - 8) / targetW, (winH - 8) / targetH);
+    ui.appContainer.style.transform = `scale(${Math.max(0.1, scale)})`;
+}
+
+window.addEventListener('resize', () => {
+    updateViewportScale();
+    updateUI();
+});
+
+/**
+ * ============================================================================
+ * 2. 천문 물리 및 좌표 계산 엔진
+ * ============================================================================
+ * 단순화한 가정:
+ * - 태양(S)은 원점 (0, 0, 0)에 고정
+ * - 지구(E)는 반지름 1.0 AU인 원궤도 위 (1, 0, 0) 위치에 고정 (상대좌표계)
+ * - 행성(P)의 궤도 방정식: r = a(1 - e^2) / (1 + e * cos(θ))
+ *   (θ = 0°일 때 근일점이 지구 방향(+x축)을 향하도록 배치하여, e=0일 때 내합/충 정확히 구현)
+ * - 궤도 기울기(i) 적용: Z축 높이 z = r * sin(θ) * sin(i)
+ */
+function calculatePhysics() {
+    const theta = (state.angleDeg * Math.PI) / 180; // 진근점이각
+    const inc = (state.iDeg * Math.PI) / 180;     // 궤도 경사각
+
+    // 1. 태양-행성 거리 r (AU)
+    const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(theta));
+    const r_min = state.a * (1 - state.e);
+    const r_max = state.a * (1 + state.e);
+
+    // 2. 행성의 3차원 직교 좌표 (태양 중심, 지구 = (1, 0, 0))
+    const px = r * Math.cos(theta);
+    const py_plane = r * Math.sin(theta);
+    const py = py_plane * Math.cos(inc);
+    const pz = py_plane * Math.sin(inc);
+
+    // 지구 위치 (1, 0, 0)
+    const ex = 1.0, ey = 0.0, ez = 0.0;
+
+    // 3. 지구-행성 벡터 (P - E) 및 거리 d (AU)
+    const dx = px - ex;
+    const dy = py - ey;
+    const dz = pz - ez;
+    const d_au = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const d_km = d_au * AU_KM;
+
+    // 4. 위상각 x (행성에서 본 태양과 지구 사이의 각: ∠SPE)
+    // 벡터 PS = (-px, -py, -pz), 벡터 PE = (ex - px, ey - py, ez - pz)
+    const ps_dot_pe = (-px) * (ex - px) + (-py) * (ey - py) + (-pz) * (ez - pz);
+    const mag_ps = r;
+    const mag_pe = d_au;
+
+    let cosPhaseAngle = 1.0;
+    if (mag_ps > 0 && mag_pe > 0) {
+        cosPhaseAngle = Math.max(-1, Math.min(1, ps_dot_pe / (mag_ps * mag_pe)));
+    }
+    const phaseAngleRad = Math.acos(cosPhaseAngle);
+    const phaseAngleDeg = (phaseAngleRad * 180) / Math.PI;
+
+    // 5. 핵심 수식 1: 조도분율 k = (1 + cos(x)) / 2
+    // 밝게 보이는 면적 비율 (0% ~ 100%)
+    const k_ratio = (1 + cosPhaseAngle) / 2;
+    const k_percent = k_ratio * 100;
+
+    // 6. 핵심 수식 2: 시직경 α = 206265 * D / d (단위: 각초 ″)
+    const alpha_arcsec = (206265 * state.D) / d_km;
+
+    // 7. 망원경 시상 크기 = α * 배율
+    const apparent_arcsec = alpha_arcsec * state.mag;
+
+    // 8. 위상 형태 분류 (한국어)
+    let phaseName = "";
+    if (k_percent < 2) phaseName = "내합 (삭 모양)";
+    else if (k_percent < 45) phaseName = "초승달 / 그믐달 모양";
+    else if (k_percent <= 55) phaseName = "상현 / 하현 (반달 모양)";
+    else if (k_percent < 98) phaseName = "볼록달 모양";
+    else phaseName = "외합 / 충 (보름달 모양)";
+
+    // 동쪽/서쪽 편위 판별 (시각화 음영 방향용: py > 0 이면 서방/왼쪽 밝음, py < 0 이면 동방/오른쪽 밝음)
+    const isEastSide = py >= 0;
+
+    return {
+        r, r_min, r_max,
+        px, py, pz,
+        ex, ey, ez,
+        d_au, d_km,
+        phaseAngleDeg,
+        cosPhaseAngle,
+        k_ratio,
+        k_percent,
+        alpha_arcsec,
+        apparent_arcsec,
+        phaseName,
+        isEastSide
+    };
+}
+
+/**
+ * ============================================================================
+ * 3. 캔버스 시각화 렌더링 (궤도 평면도 & 망원경 접안렌즈 시야)
+ * ============================================================================
+ */
+function drawOrbitCanvas(data) {
+    const canvas = ui.orbitCanvas;
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+
+    // 화면 스케일: 최대 반지름이 화면 내에 들어오도록 자동 조정 + 사용자 Zoom 적용
+    const maxR = Math.max(1.3, state.a * (1 + state.e) * 1.15);
+    const scale = (Math.min(w, h) * 0.44 / maxR) * state.orbitZoom;
+
+    // 배경 동심원 그리드 (0.5 AU 간격)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    for (let gridAu = 0.5; gridAu <= maxR * 2; gridAu += 0.5) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, gridAu * scale, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // 1. 지구 공전궤도 (반지름 1.0 AU 원)
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.0 * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. 행성 공전궤도 (타원 & 경사각 투영)
+    ctx.beginPath();
+    const inc = (state.iDeg * Math.PI) / 180;
+    for (let deg = 0; deg <= 360; deg += 2) {
+        const rad = (deg * Math.PI) / 180;
+        const r_orbit = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(rad));
+        const ox = cx + (r_orbit * Math.cos(rad)) * scale;
+        const oy = cy - (r_orbit * Math.sin(rad) * Math.cos(inc)) * scale;
+        if (deg === 0) ctx.moveTo(ox, oy);
+        else ctx.lineTo(ox, oy);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = state.planetColor;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+
+    // 3. 태양-지구-행성 연결선 (위상각 시각화)
+    const sx = cx;
+    const sy = cy;
+    const ex = cx + data.ex * scale;
+    const ey = cy - data.ey * scale;
+    const px = cx + data.px * scale;
+    const py = cy - data.py * scale;
+
+    // 지구-행성 시선 벡터 (점선)
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4. 태양 그리기
+    const sunGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, 18);
+    sunGrad.addColorStop(0, '#ffffff');
+    sunGrad.addColorStop(0.3, '#fde047');
+    sunGrad.addColorStop(0.7, 'rgba(250, 204, 21, 0.4)');
+    sunGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillText('태양', sx - 11, sy + 24);
+
+    // 5. 지구 그리기
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillText('지구', ex - 10, ey + 19);
+
+    // 6. 행성 그리기 (황도면 Z 높이에 따른 크기 살짝 반영)
+    const zScale = 1 + (data.pz * 0.25);
+    const pRadius = Math.max(4.5, 6.5 * zScale);
+    
+    ctx.fillStyle = state.planetColor;
+    ctx.beginPath();
+    ctx.arc(px, py, pRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // 황도면 위아래 벗어난 높이(Z) 표기
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px Noto Sans KR';
+    ctx.fillText('행성', px - 10, py - 11);
+    if (Math.abs(data.pz) > 0.01) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '10px Inter';
+        const zSign = data.pz > 0 ? '+' : '';
+        ctx.fillText(`z: ${zSign}${data.pz.toFixed(2)} AU`, px - 22, py + 18);
+    }
+}
+
+function drawTelescopeCanvas(data) {
+    const canvas = ui.telescopeCanvas;
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const fovRadius = Math.min(w, h) * 0.44;
+
+    // 1. 망원경 접안렌즈 원형 시야 테두리 및 십자선
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, fovRadius, 0, Math.PI * 2);
+    ctx.fillStyle = '#03050a';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.4)';
+    ctx.stroke();
+    ctx.clip(); // 접안렌즈 내부로만 클리핑
+
+    // 십자 눈금선 (Reticle)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - fovRadius, cy);
+    ctx.lineTo(cx + fovRadius, cy);
+    ctx.moveTo(cx, cy - fovRadius);
+    ctx.lineTo(cx, cy + fovRadius);
+    ctx.stroke();
+
+    // 동심원 눈금 (시각적 크기 비교용)
+    ctx.beginPath();
+    ctx.arc(cx, cy, fovRadius * 0.35, 0, Math.PI * 2);
+    ctx.arc(cx, cy, fovRadius * 0.70, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. 배율과 시직경에 비례한 행성 픽셀 반지름 계산
+    // 기준: 100배율 × 60" (6000") 일 때 접안렌즈 시야 반지름의 약 42% 크기로 설정 -> 배율 2배 시 픽셀 반지름도 정확히 2배 비례!
+    const pxPerArcsec = (fovRadius * 0.42) / 6000;
+    const drawRadius = Math.max(1.5, data.apparent_arcsec * pxPerArcsec);
+
+    // 3. 행성의 위상(조도분율 k) 정확한 음영 렌더링
+    const k = Math.max(0, Math.min(1, data.k_ratio));
+    const brightColor = state.planetColor;
+    const darkColor = '#0a0e17'; // 밤(어두운) 영역
+
+    // 바탕 원 전체를 먼저 어두운 색(밤 영역)으로 칠함 -> k = 0%일 때 완전한 검은색 원이 됨
+    ctx.fillStyle = darkColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy, drawRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 조도분율 k > 0일 때 밝은 햇빛 영역만 정확히 덧그리기
+    if (k > 0.001) {
+        const termRx = drawRadius * Math.abs(2 * k - 1);
+
+        ctx.fillStyle = brightColor;
+        ctx.beginPath();
+
+        if (data.isEastSide) {
+            // 왼쪽 반원이 밝은 쪽
+            ctx.arc(cx, cy, drawRadius, Math.PI / 2, -Math.PI / 2, false);
+            if (k < 0.5) {
+                // 초승달 모양 (k < 0.5): 경계선이 왼쪽으로 오목하게 들어감
+                ctx.ellipse(cx, cy, termRx, drawRadius, 0, -Math.PI / 2, Math.PI / 2, true);
+            } else {
+                // 볼록달/보름달 모양 (k >= 0.5): 경계선이 오른쪽으로 볼록하게 나옴
+                ctx.ellipse(cx, cy, termRx, drawRadius, 0, -Math.PI / 2, Math.PI / 2, false);
+            }
+        } else {
+            // 오른쪽 반원이 밝은 쪽
+            ctx.arc(cx, cy, drawRadius, -Math.PI / 2, Math.PI / 2, false);
+            if (k < 0.5) {
+                // 초승달 모양 (k < 0.5): 경계선이 오른쪽으로 오목하게 들어감
+                ctx.ellipse(cx, cy, termRx, drawRadius, 0, Math.PI / 2, -Math.PI / 2, true);
+            } else {
+                // 볼록달/보름달 모양 (k >= 0.5): 경계선이 왼쪽으로 볼록하게 나옴
+                ctx.ellipse(cx, cy, termRx, drawRadius, 0, Math.PI / 2, -Math.PI / 2, false);
+            }
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // 밝은 영역의 구체 입체감 하이라이트 효과
+        ctx.save();
+        ctx.clip();
+        const grad = ctx.createRadialGradient(
+            cx - drawRadius * 0.25, cy - drawRadius * 0.25, drawRadius * 0.05,
+            cx, cy, drawRadius * 1.15
+        );
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+        grad.addColorStop(0.7, 'rgba(255, 255, 255, 0)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - drawRadius, cy - drawRadius, drawRadius * 2, drawRadius * 2);
+        ctx.restore();
+    }
+
+    // 행성 어두운 윤곽선 보조선 (내합일 때도 위치 식별 가능하도록 미세 테두리)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, drawRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 4. 접안렌즈 좌측/우측 하단 HUD 표기
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px Inter, Noto Sans KR';
+    ctx.fillText(`배율: ${state.mag}배`, 14, h - 14);
+    
+    const sizeText = `시상 지름: ${data.apparent_arcsec.toFixed(1)}″`;
+    const textW = ctx.measureText(sizeText).width;
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(sizeText, w - textW - 14, h - 14);
+}
+
+/**
+ * ============================================================================
+ * 4. KaTeX 수식 동적 렌더링 및 UI 업데이트
+ * ============================================================================
+ */
+function renderMathFormulas(data) {
+    if (typeof katex === 'undefined') return;
+
+    try {
+        // 1. 조도분율 수식 렌더링: k = (1 + cos(x)) / 2
+        const texK = `k = \\frac{1 + \\cos(${data.phaseAngleDeg.toFixed(1)}^\\circ)}{2} = \\mathbf{${data.k_percent.toFixed(1)}\\%}`;
+        katex.render(texK, ui.mathK, { throwOnError: false });
+
+        // 2. 시직경 및 망원경 확대 수식 렌더링: α = 206265 * D / d
+        const d_km_sci = (data.d_km / 1e6).toFixed(2);
+        const texAlpha = `\\alpha = 206265 \\times \\frac{${state.D.toLocaleString()}}{${d_km_sci}\\times 10^6} = ${data.alpha_arcsec.toFixed(1)}'' \\Rightarrow \\mathbf{${data.apparent_arcsec.toFixed(1)}''}`;
+        katex.render(texAlpha, ui.mathAlpha, { throwOnError: false });
+    } catch (e) {
+        console.warn('KaTeX rendering error:', e);
+    }
+}
+
+function updateUI() {
+    // 1. 슬라이더 라벨 텍스트 업데이트
+    ui.valAngle.textContent = `${state.angleDeg.toFixed(1)}°`;
+    ui.valMag.textContent = `${state.mag}배`;
+    ui.valA.textContent = `${state.a.toFixed(2)} AU`;
+    ui.valE.textContent = `${state.e.toFixed(2)}`;
+    ui.valI.textContent = `${state.iDeg.toFixed(1)}°`;
+    ui.valOrbitZoom.textContent = `${state.orbitZoom.toFixed(1)}x`;
+
+    // 2. 물리량 계산
+    const data = calculatePhysics();
+
+    // 3. 수치 카드 업데이트 (단위 및 반올림)
+    ui.statDAu.textContent = `${data.d_au.toFixed(3)} AU`;
+    ui.statDKm.textContent = `${Math.round(data.d_km).toLocaleString()} km`;
+    ui.statAlpha.textContent = `${data.alpha_arcsec.toFixed(1)} ″`;
+    ui.statApparent.textContent = `${data.apparent_arcsec.toFixed(1)} ″`;
+    ui.statK.textContent = `${data.k_percent.toFixed(1)} %`;
+    ui.statPhaseName.textContent = data.phaseName;
+
+    ui.statR.textContent = `${data.r.toFixed(3)} AU`;
+    ui.statRmin.textContent = `${data.r_min.toFixed(3)} AU`;
+    ui.statRmax.textContent = `${data.r_max.toFixed(3)} AU`;
+    ui.statPhaseAngle.textContent = `${data.phaseAngleDeg.toFixed(1)} °`;
+
+    // 4. KaTeX 수식 업데이트
+    renderMathFormulas(data);
+
+    // 5. 캔버스 다시 그리기
+    drawOrbitCanvas(data);
+    drawTelescopeCanvas(data);
+}
+
+/**
+ * ============================================================================
+ * 5. 이벤트 리스너 및 프리셋 / 애니메이션 제어
+ * ============================================================================
+ */
+function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    state.preset = key;
+    if (key !== 'custom') {
+        state.a = p.a;
+        state.e = p.e;
+        state.iDeg = p.i;
+        state.D = p.D;
+        state.planetColor = p.color;
+
+        ui.sliderA.value = p.a;
+        ui.sliderE.value = p.e;
+        ui.sliderI.value = p.i;
+    }
+
+    // 버튼 활성화 스타일 갱신
+    if (ui.planetBtnGroup) {
+        ui.planetBtnGroup.querySelectorAll('.planet-btn').forEach((btn) => {
+            const isMatch = btn.getAttribute('data-planet') === key;
+            if (isMatch) {
+                btn.className = 'planet-btn py-1 px-1 rounded-md text-[11px] font-bold border border-accentBlue bg-blue-600/30 text-white transition';
+            } else {
+                btn.className = 'planet-btn py-1 px-1 rounded-md text-[11px] font-semibold border border-gray-700 bg-cardBg text-gray-300 hover:bg-gray-700 transition';
+            }
+        });
+    }
+    if (ui.currentPlanetBadge) {
+        ui.currentPlanetBadge.textContent = `${p.name} (D=${state.D.toLocaleString()} km)`;
+    }
+    updateUI();
+}
+
+function initEvents() {
+    // 행성 버튼 그룹 클릭
+    if (ui.planetBtnGroup) {
+        ui.planetBtnGroup.querySelectorAll('.planet-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                applyPreset(btn.getAttribute('data-planet'));
+            });
+        });
+    }
+
+    // 슬라이더 조작
+    ui.sliderAngle.addEventListener('input', (e) => {
+        state.angleDeg = parseFloat(e.target.value);
+        updateUI();
+    });
+
+    ui.sliderMag.addEventListener('input', (e) => {
+        state.mag = parseInt(e.target.value, 10);
+        updateUI();
+    });
+
+    ui.sliderA.addEventListener('input', (e) => {
+        state.a = parseFloat(e.target.value);
+        applyPreset('custom');
+    });
+
+    ui.sliderE.addEventListener('input', (e) => {
+        state.e = parseFloat(e.target.value);
+        applyPreset('custom');
+    });
+
+    ui.sliderI.addEventListener('input', (e) => {
+        state.iDeg = parseFloat(e.target.value);
+        applyPreset('custom');
+    });
+
+    ui.sliderOrbitZoom.addEventListener('input', (e) => {
+        state.orbitZoom = parseFloat(e.target.value);
+        updateUI();
+    });
+
+    // 자동 공전 애니메이션 토글
+    ui.btnPlay.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        if (state.isPlaying) {
+            ui.btnPlay.classList.replace('bg-emerald-600', 'bg-rose-600');
+            ui.btnPlay.classList.replace('hover:bg-emerald-500', 'hover:bg-rose-500');
+            ui.textPlay.textContent = '공전 정지';
+        } else {
+            ui.btnPlay.classList.replace('bg-rose-600', 'bg-emerald-600');
+            ui.btnPlay.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+            ui.textPlay.textContent = '자동 공전 시작';
+        }
+    });
+
+    // 초기화 버튼 (금성 기본값: 0.72 AU, 이심률 0, 기울기 0, 내합 0°)
+    ui.btnReset.addEventListener('click', () => {
+        state.isPlaying = false;
+        ui.btnPlay.classList.replace('bg-rose-600', 'bg-emerald-600');
+        ui.btnPlay.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        ui.textPlay.textContent = '자동 공전 시작';
+
+        state.angleDeg = 0;
+        state.mag = 50;
+        state.orbitZoom = 1.0;
+
+        ui.sliderAngle.value = 0;
+        ui.sliderMag.value = 50;
+        ui.sliderOrbitZoom.value = 1.0;
+
+        applyPreset('venus');
+    });
+
+    // 설명 모달 열기/닫기
+    ui.btnInfo.addEventListener('click', () => {
+        ui.infoModal.classList.remove('hidden');
+        const infoContent = document.getElementById('info-modal-content');
+        if (infoContent) {
+            infoContent.scrollTop = 0;
+            renderQuizMath(infoContent);
+        }
+    });
+    ui.btnCloseModal.addEventListener('click', () => {
+        ui.infoModal.classList.add('hidden');
+    });
+    ui.btnCloseModalBottom.addEventListener('click', () => {
+        ui.infoModal.classList.add('hidden');
+    });
+
+    // 전체화면 버튼 (오류 방어 로직 포함)
+    ui.btnFullscreen.addEventListener('click', async () => {
+        try {
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                }
+            }
+        } catch (err) {
+            // 미리보기 iframe 등 전체화면이 차단된 환경에서는 오류 없이 조용히 통과
+            console.info('Fullscreen is not supported in this frame.');
+        }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+        ui.fullscreenText.textContent = document.fullscreenElement ? '화면 복귀' : '전체화면';
+        setTimeout(updateViewportScale, 100);
+    });
+}
+
+// 애니메이션 루프
+function animateLoop() {
+    if (state.isPlaying) {
+        state.angleDeg = (state.angleDeg + 0.6) % 360;
+        ui.sliderAngle.value = state.angleDeg;
+        updateUI();
+    }
+    requestAnimationFrame(animateLoop);
+}
+
+/**
+ * ============================================================================
+ * 6. 탐구 문제 데이터 및 플로팅 창 제어
+ * ============================================================================
+ */
+const QUIZ_DATA = [
+    {
+        step: "기본",
+        question: "행성 프리셋을 금성으로 고르고 이심률은 0, 궤도 경사각은 0도로 둔다. 공전 위치 각도를 90도, 망원경 배율을 100배로 맞추었을 때, 망원경 시야에 보이는 금성의 조도분율과 겉보기 시직경으로 가장 알맞은 것은 무엇인가?",
+        options: [
+            "1. 79 %, 13.5″",
+            "2. 79 %, 1354″",
+            "3. 50 %, 1354″",
+            "4.  21 %, 1354″",
+            "5. 100 %, 677″"
+        ],
+        answerText: "2.",
+        answerIndex: 1,
+        explanation: "지구–금성 거리가 약 1.23 AU이고 위상각이 약 54°이므로 조도분율은 약 79 %이다. 실제 시직경은 약 13.5″이고, 100배로 확대하면 약 1354″로 보인다.",
+        demos: [
+            {
+                label: "문제 조건 적용 (금성, 90°, 100배)",
+                apply: () => {
+                    stopAutoPlay();
+                    applyPreset('venus');
+                    setSimValues({ angleDeg: 90, mag: 100, e: 0, iDeg: 0, orbitZoom: 1.0 });
+                }
+            }
+        ]
+    },
+    {
+        step: "변화",
+        question: "금성 프리셋(궤도 긴반지름 0.72 AU, 이심률 0)에서 망원경 배율은 그대로 둔 채 공전 위치 각도를 30°에서 150°로 늘렸다. 이때 망원경 시야 속 금성의 조도분율과 실제 시직경은 어떻게 변하는가?",
+        options: [
+            "1. 조도분율은 증가하고 시직경도 증가한다.",
+            "2. 조도분율은 증가하고 시직경은 약 1/3로 줄어든다.",
+            "3 조도분율은 감소하고 시직경은 약 1/3로 줄어든다.",
+            "4. 조도분율은 증가하고 시직경은 변하지 않는다.",
+            "5. 조도분율은 증가하고 시직경은 약 1/9로 줄어든다."
+        ],
+        answerText: "2",
+        answerIndex: 1,
+        explanation: "거리가 약 0.52 AU에서 1.66 AU로 멀어지면서 조도분율은 36 %에서 98 %로 커지고, 시직경은 32″에서 10″로 약 1/3이 된다. 시직경은 거리에 반비례하기 때문이다.",
+        demos: [
+            {
+                label: "변경 전 (금성, 30°)",
+                apply: () => {
+                    stopAutoPlay();
+                    applyPreset('venus');
+                    setSimValues({ angleDeg: 30, e: 0, iDeg: 0, orbitZoom: 1.0 });
+                }
+            },
+            {
+                label: "변경 후 (금성, 150°)",
+                apply: () => {
+                    stopAutoPlay();
+                    applyPreset('venus');
+                    setSimValues({ angleDeg: 150, e: 0, iDeg: 0, orbitZoom: 1.0 });
+                }
+            }
+        ]
+    },
+    {
+        step: "적용",
+        question: "궤도 긴반지름 1.52 AU, 이심률 0.09인 외행성이 근일점에서 충일 때를 배율 50배로 관측했다. 원일점에서 충일 때도 같은 크기로 보려면 배율을 약 몇 배로 해야 하는가?",
+        options: [
+            "1. 약 29배",
+            "2. 50배",
+            "3. 약 86배",
+            "4. 약 147배",
+            "5. 약 300배"
+        ],
+        answerText: "3.",
+        answerIndex: 2,
+        explanation: "충일 때 지구–행성 거리는 근일점에서 약 0.38 AU, 원일점에서 약 0.66 AU이다. 시직경은 거리에 반비례하므로 필요한 배율은 50 × 0.66 ÷ 0.38로 약 86배이다.",
+        demos: [
+            {
+                label: "근일점 충 (0°, 50배)",
+                apply: () => {
+                    stopAutoPlay();
+                    applyPreset('mars');
+                    setSimValues({ a: 1.52, e: 0.09, iDeg: 0, angleDeg: 0, mag: 50, orbitZoom: 0.9 });
+                }
+            },
+            {
+                label: "원일점 충 (180°, 86배)",
+                apply: () => {
+                    stopAutoPlay();
+                    applyPreset('mars');
+                    setSimValues({ a: 1.52, e: 0.09, iDeg: 0, angleDeg: 180, mag: 86, orbitZoom: 0.9 });
+                }
+            }
+        ]
+    }
+];
+
+function stopAutoPlay() {
+    if (state.isPlaying) {
+        state.isPlaying = false;
+        ui.btnPlay.classList.replace('bg-rose-600', 'bg-emerald-600');
+        ui.btnPlay.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        ui.textPlay.textContent = '자동 공전 시작';
+    }
+}
+
+function setSimValues(vals) {
+    if (vals.a !== undefined) { state.a = vals.a; ui.sliderA.value = vals.a; }
+    if (vals.e !== undefined) { state.e = vals.e; ui.sliderE.value = vals.e; }
+    if (vals.iDeg !== undefined) { state.iDeg = vals.iDeg; ui.sliderI.value = vals.iDeg; }
+    if (vals.angleDeg !== undefined) { state.angleDeg = vals.angleDeg; ui.sliderAngle.value = vals.angleDeg; }
+    if (vals.mag !== undefined) { state.mag = vals.mag; ui.sliderMag.value = vals.mag; }
+    if (vals.orbitZoom !== undefined) { state.orbitZoom = vals.orbitZoom; ui.sliderOrbitZoom.value = vals.orbitZoom; }
+    updateUI();
+}
+
+let quizState = {
+    currentIndex: 0,
+    selected: [null, null, null],
+    checked: [false, false, false],
+    showResultSummary: false
+};
+
+function renderQuizMath(container) {
+    if (typeof renderMathInElement === 'function') {
+        try {
+            renderMathInElement(container, {
+                delimiters: [
+                    { left: "$$", right: "$$", display: true },
+                    { left: "$", right: "$", display: false }
+                ],
+                throwOnError: false
+            });
+        } catch (e) {
+            console.warn('Quiz KaTeX render warning:', e);
+        }
+    }
+}
+
+function renderQuiz() {
+    const body = ui.quizBody;
+    const footer = document.getElementById('quiz-footer');
+    if (!body || !footer) return;
+
+    // 3문제 모두 정답 확인을 마친 후 결과 요약 화면
+    if (quizState.showResultSummary) {
+        let correctCount = 0;
+        for (let idx = 0; idx < QUIZ_DATA.length; idx++) {
+            const q = QUIZ_DATA[idx];
+            const sel = quizState.selected[idx];
+            if (sel !== null && q.answerIndex !== -1 && sel === q.answerIndex) {
+                correctCount++;
+            }
+        }
+
+        body.innerHTML = `
+            <div class="bg-cardBg rounded-xl p-5 border border-gray-700 text-center space-y-3">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 mx-auto">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-xs text-gray-400">탐구 문제 완료</div>
+                    <div class="text-base font-bold text-white">맞은 개수: <span class="text-accentYellow">${correctCount}</span> / ${QUIZ_DATA.length}개</div>
+                </div>
+            </div>
+        `;
+
+        footer.innerHTML = `
+            <button id="btn-quiz-review" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold rounded-lg border border-gray-700 transition">문제 다시 보기</button>
+            <button id="btn-quiz-restart" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition shadow">다시 풀기</button>
+        `;
+
+        document.getElementById('btn-quiz-review').addEventListener('click', () => {
+            quizState.showResultSummary = false;
+            quizState.currentIndex = QUIZ_DATA.length - 1;
+            renderQuiz();
+        });
+
+        document.getElementById('btn-quiz-restart').addEventListener('click', () => {
+            quizState = {
+                currentIndex: 0,
+                selected: [null, null, null],
+                checked: [false, false, false],
+                showResultSummary: false
+            };
+            renderQuiz();
+        });
+        return;
+    }
+
+    const idx = quizState.currentIndex;
+    const item = QUIZ_DATA[idx];
+    const selectedOpt = quizState.selected[idx];
+    const isChecked = quizState.checked[idx];
+    const allChecked = quizState.checked.every(Boolean);
+
+    const optionsHtml = item.options.map((optText, optIdx) => {
+        const isSelected = selectedOpt === optIdx;
+        let btnClass = "border-gray-700 bg-cardBg/80 hover:bg-gray-800 text-gray-200";
+        if (isChecked) {
+            if (item.answerIndex === optIdx) {
+                btnClass = "border-emerald-500 bg-emerald-950/50 text-emerald-200";
+            } else if (isSelected) {
+                btnClass = "border-rose-500 bg-rose-950/50 text-rose-200";
+            } else {
+                btnClass = "border-gray-800 bg-cardBg/40 text-gray-400";
+            }
+        } else if (isSelected) {
+            btnClass = "border-indigo-400 bg-indigo-950/60 text-white";
+        }
+
+        const displayOpt = optText ? optText : `보기 ${optIdx + 1}`;
+        return `
+            <button data-opt-idx="${optIdx}" class="quiz-option-btn w-full text-left px-2.5 py-1.5 rounded-lg border text-xs transition flex items-start space-x-2 ${btnClass}">
+                <span class="mt-0.5 w-3.5 h-3.5 rounded-full border flex-shrink-0 flex items-center justify-center ${isSelected ? 'border-indigo-400 bg-indigo-500' : 'border-gray-500'}">
+                    ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+                </span>
+                <span class="leading-snug whitespace-pre-wrap">${displayOpt}</span>
+            </button>
+        `;
+    }).join('');
+
+    let feedbackHtml = '';
+    if (isChecked) {
+        const isCorrect = selectedOpt !== null && item.answerIndex !== -1 && selectedOpt === item.answerIndex;
+        const statusBanner = isCorrect
+            ? `<div class="text-xs font-bold text-emerald-400">정답입니다!</div>`
+            : `<div class="text-xs font-bold text-rose-400">틀렸습니다.${item.answerText ? ` (정답: ${item.answerText})` : ''}</div>`;
+
+        const demoBtnsHtml = (item.demos && item.demos.length > 0)
+            ? `<div class="pt-1.5 border-t border-gray-800/80 flex flex-wrap gap-1.5">
+                ${item.demos.map((d, dIdx) => `
+                    <button type="button" data-demo-idx="${dIdx}" class="quiz-demo-btn px-2.5 py-1 bg-indigo-600/80 hover:bg-indigo-500 text-white text-[11px] font-semibold rounded-md transition flex items-center space-x-1">
+                        <svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                        <span>${d.label}</span>
+                    </button>
+                `).join('')}
+               </div>`
+            : '';
+
+        feedbackHtml = `
+            <div class="bg-gray-900/90 border ${isCorrect ? 'border-emerald-500/40' : 'border-rose-500/40'} rounded-lg p-2.5 space-y-1.5">
+                ${statusBanner}
+                <div class="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap"><span class="font-bold text-gray-200">해설:</span> ${item.explanation}</div>
+                ${demoBtnsHtml}
+            </div>
+        `;
+    }
+
+    body.innerHTML = `
+        <div class="flex items-center justify-between">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                문제 ${idx + 1}. ${item.step}
+            </span>
+            <span class="text-[11px] text-gray-400">${idx + 1} / ${QUIZ_DATA.length}</span>
+        </div>
+
+        <div class="bg-cardBg rounded-lg p-2.5 border border-gray-700/80 text-xs text-gray-100 leading-relaxed whitespace-pre-wrap">${item.question}</div>
+
+        <div class="space-y-1.5">
+            ${optionsHtml}
+        </div>
+
+        ${feedbackHtml}
+    `;
+
+    footer.innerHTML = `
+        <button id="btn-quiz-prev" class="px-3 py-1 rounded-lg text-xs font-semibold border border-gray-700 transition ${idx === 0 ? 'bg-gray-900 text-gray-600 cursor-not-allowed' : 'bg-gray-800 hover:bg-gray-700 text-gray-200'}" ${idx === 0 ? 'disabled' : ''}>
+            이전
+        </button>
+
+        <div class="flex items-center space-x-1.5">
+            <button id="btn-quiz-check" class="px-3 py-1 rounded-lg text-xs font-bold transition ${selectedOpt === null ? 'bg-gray-800 text-gray-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'}" ${selectedOpt === null ? 'disabled' : ''}>
+                정답 확인
+            </button>
+            ${idx < QUIZ_DATA.length - 1
+                ? `<button id="btn-quiz-next" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition shadow">다음</button>`
+                : (allChecked
+                    ? `<button id="btn-quiz-finish" class="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition shadow">결과 보기</button>`
+                    : `<button id="btn-quiz-next" class="px-3 py-1 bg-gray-900 text-gray-600 text-xs font-semibold rounded-lg border border-gray-800 cursor-not-allowed" disabled>다음</button>`)
+            }
+        </div>
+    `;
+
+    // 보기 선택 이벤트
+    body.querySelectorAll('.quiz-option-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (quizState.checked[idx]) return;
+            quizState.selected[idx] = parseInt(btn.getAttribute('data-opt-idx'), 10);
+            renderQuiz();
+        });
+    });
+
+    // 이전 버튼
+    const btnPrev = document.getElementById('btn-quiz-prev');
+    if (btnPrev && idx > 0) {
+        btnPrev.addEventListener('click', () => {
+            quizState.currentIndex--;
+            renderQuiz();
+        });
+    }
+
+    // 정답 확인 버튼
+    const btnCheck = document.getElementById('btn-quiz-check');
+    if (btnCheck && selectedOpt !== null) {
+        btnCheck.addEventListener('click', () => {
+            quizState.checked[idx] = true;
+            if (item.demos && item.demos.length > 0) {
+                item.demos[item.demos.length - 1].apply();
+            }
+            renderQuiz();
+        });
+    }
+
+    // 시뮬레이터 재현 버튼
+    body.querySelectorAll('.quiz-demo-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const dIdx = parseInt(btn.getAttribute('data-demo-idx'), 10);
+            if (item.demos && item.demos[dIdx]) {
+                item.demos[dIdx].apply();
+            }
+        });
+    });
+
+    // 다음 버튼
+    const btnNext = document.getElementById('btn-quiz-next');
+    if (btnNext && idx < QUIZ_DATA.length - 1) {
+        btnNext.addEventListener('click', () => {
+            quizState.currentIndex++;
+            renderQuiz();
+        });
+    }
+
+    // 세 문제 모두 완료 후 결과 보기 버튼
+    const btnFinish = document.getElementById('btn-quiz-finish');
+    if (btnFinish) {
+        btnFinish.addEventListener('click', () => {
+            quizState.showResultSummary = true;
+            renderQuiz();
+        });
+    }
+
+    renderQuizMath(body);
+}
+
+function initQuizWindow() {
+    // 탐구 문제 열기/닫기
+    ui.btnQuiz.addEventListener('click', () => {
+        ui.quizWindow.classList.toggle('hidden');
+        if (!ui.quizWindow.classList.contains('hidden')) {
+            renderQuiz();
+        }
+    });
+
+    ui.btnCloseQuiz.addEventListener('click', () => {
+        ui.quizWindow.classList.add('hidden');
+    });
+
+    // 제목 부분을 잡고 끌어서 옮기기 (마우스 & 터치 지원)
+    let isDragging = false;
+    let startClientX = 0;
+    let startClientY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+
+    function getAppScale() {
+        const rect = ui.appContainer.getBoundingClientRect();
+        return rect.width / 1280 || 1;
+    }
+
+    function onDragStart(clientX, clientY) {
+        isDragging = true;
+        startClientX = clientX;
+        startClientY = clientY;
+        startLeft = ui.quizWindow.offsetLeft;
+        startTop = ui.quizWindow.offsetTop;
+        ui.quizWindow.style.right = 'auto';
+        ui.quizWindow.style.left = `${startLeft}px`;
+        ui.quizWindow.style.top = `${startTop}px`;
+    }
+
+    function onDragMove(clientX, clientY) {
+        if (!isDragging) return;
+        const scale = getAppScale();
+        const dx = (clientX - startClientX) / scale;
+        const dy = (clientY - startClientY) / scale;
+
+        const maxLeft = 1280 - ui.quizWindow.offsetWidth;
+        const maxTop = 720 - ui.quizWindow.offsetHeight;
+        const nextLeft = Math.max(0, Math.min(maxLeft, startLeft + dx));
+        const nextTop = Math.max(0, Math.min(maxTop, startTop + dy));
+
+        ui.quizWindow.style.left = `${nextLeft}px`;
+        ui.quizWindow.style.top = `${nextTop}px`;
+    }
+
+    function onDragEnd() {
+        isDragging = false;
+    }
+
+    ui.quizHeader.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        onDragStart(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        onDragMove(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', onDragEnd);
+
+    ui.quizHeader.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button') || e.touches.length === 0) return;
+        onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length === 0) return;
+        onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchend', onDragEnd);
+}
+
+// 페이지 로드 완료 시 초기화 실행
+window.addEventListener('DOMContentLoaded', () => {
+    updateViewportScale();
+    initEvents();
+    initQuizWindow();
+    applyPreset('venus');
+});
+
+window.onload = function () {
+    updateViewportScale();
+    updateUI();
+    animateLoop();
+};
+</script>
+</body>
+</html>

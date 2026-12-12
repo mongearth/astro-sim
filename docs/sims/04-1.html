@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우주 쓰레기 궤도 속도 시뮬레이션</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- KaTeX CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    
+    <!-- Chart.js (실시간 속도 그래프용) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #030712;
+            color: #f3f4f6;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 1280x720 고정 비율 컨테이너 레아아웃 */
+        #viewport-wrapper {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #020617;
+        }
+
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            background: linear-gradient(135deg, #0f172a 0%, #090d16 100%);
+            position: relative;
+            transform-origin: center center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+            border: 1px solid #1e293b;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 커스텀 슬라이더 스타일 */
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+
+        /* 모달 스타일 */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body>
+
+<div id="viewport-wrapper">
+    <div id="app-container">
+        
+        <!-- 상단 헤더 (메뉴 & 컨트롤) -->
+        <header class="h-16 border-b border-slate-800 px-6 flex items-center justify-between bg-slate-900/80">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-blue-600/20 text-blue-400 rounded-lg border border-blue-500/30">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-100 leading-tight">우주 쓰레기 궤도 속도 & 포집 시뮬레이션</h1>
+                    <p class="text-xs text-slate-400">행성우주과학 | 중력장과 orbital speed 및 포집 게임</p>
+                </div>
+            </div>
+
+            <!-- 상단 우측 상태 표시 & 버튼 그룹 -->
+            <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-3 bg-slate-950/80 border border-slate-800 px-3.5 py-1.5 rounded-lg text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-400">점수:</span>
+                        <span id="score-text" class="font-bold text-emerald-400 font-mono">0 / 100</span>
+                    </div>
+                    <span class="text-slate-700">|</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-400">남은 시간:</span>
+                        <span id="timer-text" class="font-bold text-amber-400 font-mono">02:00</span>
+                    </div>
+                </div>
+
+                <button id="btn-quiz" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold rounded-lg border border-emerald-500/40 transition">
+                    탐구 문제
+                </button>
+                <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition">
+                    설명
+                </button>
+                <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition">
+                    초기화
+                </button>
+                <button id="btn-fullscreen" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition shadow-sm">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 3단 콘텐츠 영역 (왼쪽 조작판 / 가운데 그림 / 오른쪽 수치와 그래프) -->
+        <main class="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+            
+            <!-- 왼쪽 조작판 (4 cols) -->
+            <section class="col-span-4 bg-slate-900/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+                <div class="space-y-4">
+                    <h2 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-2 flex items-center justify-between">
+                        <span>변인 조작판</span>
+                        <span class="text-[11px] font-normal text-slate-400">방향키 ↑/↓ 조작 가능</span>
+                    </h2>
+
+                    <!-- 제거선 위치 슬라이더 -->
+                    <div class="bg-slate-950/60 p-3 rounded-lg border border-slate-800/80 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <label for="slider-r" class="text-slate-300 font-medium">
+                                제거선 거리 (<span id="math-r-label"></span>)
+                            </label>
+                            <span id="val-r-text" class="font-bold text-emerald-400 font-mono">1.00 R<sub>E</sub></span>
+                        </div>
+                        <input id="slider-r" type="range" min="1.0" max="3.8" step="0.05" value="1.0" class="w-full cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>지표 (1.0 R<sub>E</sub>)</span>
+                            <span>원거리 (3.8 R<sub>E</sub>)</span>
+                        </div>
+                    </div>
+
+                    <!-- 중력장 세기 슬라이더 -->
+                    <div class="bg-slate-950/60 p-3 rounded-lg border border-slate-800/80 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <label for="slider-m" class="text-slate-300 font-medium">
+                                중력장 세기 / 지구 질량 (<span id="math-m-label"></span>)
+                            </label>
+                            <span id="val-m-text" class="font-bold text-blue-400 font-mono">1.00 M<sub>E</sub></span>
+                        </div>
+                        <input id="slider-m" type="range" min="0.5" max="3.5" step="0.05" value="1.0" class="w-full cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>약함 (0.5 M<sub>E</sub>)</span>
+                            <span>강함 (3.5 M<sub>E</sub>)</span>
+                        </div>
+                    </div>
+
+                    <!-- 핵심 수식 및 전제 조건 카드 -->
+                    <div class="bg-slate-950/70 p-3 rounded-lg border border-slate-800 space-y-2">
+                        <div class="text-xs font-bold text-blue-300">원궤도 속력 공식</div>
+                        <div id="math-formula" class="py-1 text-slate-100"></div>
+                        <div class="text-[11px] text-slate-400 space-y-1 pt-1.5 border-t border-slate-800/80">
+                            <div>• 지구 반지름: <span id="sim-earth-radius" class="text-slate-200"></span></div>
+                            <div>• 지구 질량: <span id="sim-earth-mass" class="text-slate-200"></span></div>
+                            <div>• 만유인력 상수: <span id="sim-grav-const" class="text-slate-200"></span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 확인용 값 검증 카드 -->
+                <div id="check-val-card" class="mt-2 p-2.5 rounded-lg border text-xs transition-all duration-300 bg-slate-950/90 border-slate-800">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-slate-200">확인용 기준값 검증</span>
+                        <span id="check-badge" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400">대기 중</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-snug mb-2">
+                        지구 중심 거리 1.00 R<sub>E</sub>, 질량 1.00 M<sub>E</sub> 설정 시 기준 속력의 √2/2 배가 됩니다.
+                    </p>
+                    <button id="btn-preset-2re" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold rounded border border-slate-700 transition">
+                        확인용 값 맞추기 (r = 1.0 R<sub>E</sub>, M = 1.0 M<sub>E</sub>)
+                    </button>
+                </div>
+            </section>
+
+            <!-- 가운데 그림 / 캔버스 (4 cols) -->
+            <section class="col-span-4 bg-slate-950/90 border border-slate-800 rounded-xl relative overflow-hidden flex flex-col">
+                <div class="absolute top-3 left-3 z-10 bg-slate-900/80 border border-slate-800 px-2.5 py-1 rounded-md text-[11px] text-slate-300 backdrop-blur-sm">
+                    궤도 시뮬레이션 (우주 쓰레기 포집)
+                </div>
+                <canvas id="sim-canvas" class="w-full h-full block"></canvas>
+                <div class="absolute bottom-3 inset-x-3 z-10 flex justify-between items-center text-[11px] text-slate-400 bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-lg backdrop-blur-sm">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>제거선</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>우주 쓰레기 (+10점)</span>
+                </div>
+            </section>
+
+            <!-- 오른쪽 수치와 그래프 (4 cols) -->
+            <section class="col-span-4 bg-slate-900/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3">
+                <div class="space-y-3">
+                    <h2 class="text-sm font-bold text-slate-200 border-b border-slate-800 pb-2">실시간 측정 수치</h2>
+                    
+                    <div class="grid grid-cols-1 gap-2.5">
+                        <div class="bg-slate-950/70 border border-slate-800 p-3 rounded-lg flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-400">제거선 궤도 속력 (<span id="math-v-label"></span>)</div>
+                                <div class="text-[10px] text-slate-500">거리에 반비례(√r), 중력장에 비례(√M)</div>
+                            </div>
+                            <div id="val-speed" class="text-lg font-bold text-emerald-400 font-mono">5.59 km/s</div>
+                        </div>
+
+                        <div class="bg-slate-950/70 border border-slate-800 p-3 rounded-lg flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-400">기준 속력 대비 비율</div>
+                                <div class="text-[10px] text-slate-500">지표 원궤도 기준 속력 대비 배율</div>
+                            </div>
+                            <div id="val-ratio" class="text-base font-bold text-amber-400 font-mono">0.707 배</div>
+                        </div>
+
+                        <div class="bg-slate-950/70 border border-slate-800 p-3 rounded-lg flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-slate-400">공전 주기 (<span id="math-t-label"></span>)</div>
+                                <div class="text-[10px] text-slate-500">궤도 1회전 소요 시간</div>
+                            </div>
+                            <div id="val-period" class="text-base font-bold text-blue-400 font-mono">84.5 min</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 실시간 거리-속도 그래프 -->
+                <div class="flex-1 bg-slate-950/70 border border-slate-800 rounded-lg p-3 flex flex-col min-h-[210px]">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-300">거리에 따른 궤도 속력 그래프</span>
+                        <span class="text-[10px] text-emerald-400">● 현재 제거선 위치</span>
+                    </div>
+                    <div class="relative flex-1 w-full">
+                        <canvas id="speed-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<!-- 설명 모달 -->
+<div id="modal-info" class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop hidden p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-xl max-h-[620px] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex justify-between items-center border-b border-slate-800 px-6 py-4 bg-slate-900/95 shrink-0">
+            <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                시뮬레이션 설명
+            </h3>
+            <button id="btn-close-modal" class="text-slate-400 hover:text-white transition p-1 rounded hover:bg-slate-800" title="닫기">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <div id="info-modal-content" class="px-6 py-5 overflow-y-auto custom-scrollbar space-y-5 text-sm text-slate-200 leading-relaxed flex-1">
+            <!-- 1. 목적 -->
+            <section class="space-y-2 bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-blue-300 border-b border-slate-800 pb-1.5">목적</h4>
+                <p class="text-slate-200">요즘 우주에 관한 관심이 늘어나고 민간기업까지 우주라는 연구 분야에 띄어들면서 많은 장치들은 우주로 올려보낸다 그 과정에서 장치가 파손되거나 수명을 다한 장치들은 우주에 버려지게 되는데 이러한 우주 쓰레기들이 많아지면 지구에 파편이 떨어지며 큰 피해를 입을 수 있다 난 이러한 우주쓰레기의 문제점을 인식하게 하려면 우선 사람들이 우주쓰레기에 관심을 가져야한다고 생각해 게임형식으로 우주쓰레기를 제거하는 시뮬레이션을 제작했다</p>
+            </section>
+
+            <!-- 2. 원리와 수식 -->
+            <section class="space-y-2 bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-emerald-300 border-b border-slate-800 pb-1.5">원리와 수식</h4>
+                <p class="text-slate-200">제거선이 지구를 돌때 속력은 제거선이 지구 중심으로부터 떨어진 거리에 반비례하고 중력장세기에 비례한다 라는 원리를 이용했고 제거선이 지구로 부터 받는 만유인력은 구심력의 역할을 한다는 점을 이용해 속도를 구할 수 있었고 v는 제거선 속력, r은 제거선이 지구 중심으로 부터 떨어진 거리, M은 지구 질량, G는 만유인력 상수이다 만유인력 공식은 <span id="info-formula-inline"></span>이라는 수식을 사용했고 추가적으로 m은 제거선의 질량이지만 소거된다 실제 지구는 구형이 아니고 지역마다 편평도와 밀도가 달라 중력장의 세기가 달라지므로 지구 질량이 중력장의 세기를 조정한다고 설정했다</p>
+            </section>
+
+            <!-- 3. 사용 방법 -->
+            <section class="space-y-2 bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-1.5">사용 방법</h4>
+                <p class="text-slate-200">사용자가 제거선의 위치,중력장 세기를 조절하면 제거선의 위치,속력이 바뀌는데 이떄 랜덤으로 생성되는 우주쓰레기에 제거선은 가져다 대어 우주쓰레기를 제거하면 된다 제거선의 위치를 늘리면 제거선의 속력이 줄어들고 제거선이 더 큰 원을 돌게 되고, 중력장의 세기를 늘리면 제거선의 속력리 빨라진다 사용자가 이러한 기능을 이용해 제한시간 안에 일정 양 이상의 우주쓰레기를 제거하면 성공이다</p>
+            </section>
+
+            <!-- 4. 한계점 -->
+            <section class="space-y-2 bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+                <h4 class="text-sm font-bold text-purple-300 border-b border-slate-800 pb-1.5">한계점</h4>
+                <p class="text-slate-200">일단 제거선이 도는 위치를 실제에서는 마음대로 쉽게 조작하기 어렵고 제거선의 속력은 지구뿐만 아니라 다른 여러 행성,항성들의 만유인력까지 고려해야 한다. 또한 제거선의 연료등 부가적인 요인을 고려해야하지만 시뮬레이션에서는 제거했다 실제로는 지역마다 편평도와 밀도가 다르지만 그 차이가 너무 미미해 지구 중력장의 값은 크게 변하지 않지만 시뮬레이션에서는 속력의 변화를 보여주기 위해 중력장의 값의 범위를 크게했다</p>
+            </section>
+        </div>
+
+        <div class="flex justify-end px-6 py-3 border-t border-slate-800 bg-slate-900/95 shrink-0">
+            <button id="btn-close-modal-bottom" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition">
+                닫기
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 탐구 문제 플로팅 창 (드래그 이동 가능, 시뮬레이션 동시 조작 가능) -->
+<div id="quiz-window" class="hidden absolute top-20 right-6 z-40 w-[360px] bg-slate-900/95 border border-slate-700 rounded-xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-md">
+    <!-- 드래그 가능한 제목 표시줄 -->
+    <div id="quiz-header" class="bg-slate-800/90 px-4 py-2.5 border-b border-slate-700 flex items-center justify-between cursor-move select-none">
+        <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h3 class="text-xs font-bold text-slate-100">탐구 문제</h3>
+            <span id="quiz-step-badge" class="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">문제 1 · 기본</span>
+        </div>
+        <button id="btn-close-quiz" class="text-slate-400 hover:text-white transition p-0.5 rounded hover:bg-slate-700" title="닫기">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+
+    <!-- 문제 내용 영역 -->
+    <div id="quiz-body" class="p-4 space-y-3 max-h-[520px] overflow-y-auto custom-scrollbar">
+        <!-- 전제 조건 안내 상자 -->
+        <div id="quiz-premise" class="text-[11px] text-slate-300 bg-slate-800/60 px-3 py-2 rounded-lg border border-slate-700/80 space-y-0.5">
+            <div class="font-bold text-blue-300 text-[10px]">[전제 조건]</div>
+            <div>• 지구 반지름: <span id="quiz-earth-radius"></span></div>
+            <div>• 지구 질량: <span id="quiz-earth-mass"></span></div>
+            <div>• 만유인력 상수: <span id="quiz-grav-const"></span></div>
+        </div>
+
+        <div id="quiz-question" class="text-xs text-slate-100 font-medium leading-relaxed bg-slate-950/60 p-3 rounded-lg border border-slate-800"></div>
+
+        <!-- 보기 선택 영역 -->
+        <div id="quiz-options" class="space-y-1.5"></div>
+
+        <!-- 정답 확인 버튼 -->
+        <div class="pt-1">
+            <button id="btn-check-answer" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-white text-xs font-bold rounded-lg transition shadow-md">
+                정답 확인
+            </button>
+        </div>
+
+        <!-- 정답 및 해설 영역 (정답 확인 전까지 숨김) -->
+        <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs space-y-1.5">
+            <div id="quiz-result-text" class="font-bold"></div>
+            <div id="quiz-answer-text" class="text-slate-200 font-semibold"></div>
+            <div id="quiz-explanation-text" class="text-slate-300 leading-relaxed pt-1 border-t border-slate-700/60"></div>
+        </div>
+    </div>
+
+    <!-- 전체 결과 요약 영역 (세 문제 완료 후 표시) -->
+    <div id="quiz-summary" class="hidden p-5 text-center space-y-4">
+        <div class="text-3xl">📋</div>
+        <div class="space-y-1">
+            <h4 class="text-sm font-bold text-slate-100">탐구 문제 완료</h4>
+            <p id="quiz-score-summary" class="text-xs text-emerald-400 font-bold"></p>
+        </div>
+        <button id="btn-retry-quiz" class="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition">
+            다시 풀기
+        </button>
+    </div>
+
+    <!-- 하단 이전 / 다음 네비게이션 -->
+    <div id="quiz-footer" class="bg-slate-950/80 px-4 py-2.5 border-t border-slate-800 flex items-center justify-between">
+        <button id="btn-prev-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs rounded border border-slate-700 transition">
+            이전
+        </button>
+        <span id="quiz-progress-text" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+        <button id="btn-next-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded border border-slate-700 transition">
+            다음
+        </button>
+    </div>
+</div>
+
+<!-- 알림 및 게임 결과 메시지 모달 -->
+<div id="modal-game-over" class="fixed inset-0 z-50 flex items-center justify-center modal-backdrop hidden">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl w-96 p-6 shadow-2xl space-y-4 text-center">
+        <div id="game-over-icon" class="text-4xl">🎉</div>
+        <h3 id="game-over-title" class="text-lg font-bold text-slate-100">축하합니다! 미션 성공!</h3>
+        <p id="game-over-desc" class="text-xs text-slate-300 leading-relaxed">
+            우주 쓰레기 100점을 달성했습니다!<br>확인을 누르면 게임을 다시 시작합니다.
+        </p>
+        <div class="flex justify-center pt-2">
+            <button id="btn-restart-game" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition shadow-lg shadow-blue-600/30">
+                게임을 다시 시작하기
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 천문 시뮬레이션: 우주 쓰레기 궤도 속도 및 포집 시뮬레이션
+ */
+
+// 1. 상태 변수 정의
+const STATE = {
+    r_ship: 1.0,     // 지구 중심으로부터의 거리 r (R_E 단위)
+    m: 1.0,          // 지구 질량 / 중력장 세기 (M_E 단위)
+    v_surface: 7.91, // 기준 궤도 속력 (km/s)
+    score: 0,        // 우주 쓰레기 제거 점수
+    timeLeft: 120,   // 제한시간 (초 단위: 2분 = 120초)
+    shipAngle: 0     // 제거선의 현재 공전 각도 (라디안)
+};
+
+// 우주 쓰레기 객체들 (여러 개 생성)
+const debrisList = [
+    { r: 1.3, angle: 0, active: true },
+    { r: 2.0, angle: Math.PI * 0.4, active: true },
+    { r: 2.6, angle: Math.PI * 0.9, active: true },
+    { r: 3.2, angle: Math.PI * 1.3, active: true },
+    { r: 3.7, angle: Math.PI * 1.7, active: true }
+];
+
+// 이펙트 효과용 파티클
+const particles = [];
+const floatingTexts = [];
+const shockwaves = [];
+let shipTrail = [];
+let timerInterval = null;
+let simTime = 0;
+
+// DOM 요소 참조
+const sliderR = document.getElementById('slider-r');
+const sliderM = document.getElementById('slider-m');
+const valRText = document.getElementById('val-r-text');
+const valMText = document.getElementById('val-m-text');
+const valSpeed = document.getElementById('val-speed');
+const valRatio = document.getElementById('val-ratio');
+const valPeriod = document.getElementById('val-period');
+const scoreText = document.getElementById('score-text');
+const timerText = document.getElementById('timer-text');
+const checkValCard = document.getElementById('check-val-card');
+const checkBadge = document.getElementById('check-badge');
+const canvas = document.getElementById('sim-canvas');
+const ctx = canvas.getContext('2d');
+
+// 2. KaTeX 수식 렌더링 초기화
+function renderFormulas() {
+    if (typeof katex === 'undefined') return;
+    katex.render("r", document.getElementById('math-r-label'), { throwOnError: false });
+    katex.render("M", document.getElementById('math-m-label'), { throwOnError: false });
+    katex.render("v", document.getElementById('math-v-label'), { throwOnError: false });
+    katex.render("T", document.getElementById('math-t-label'), { throwOnError: false });
+    katex.render("v = \\sqrt{\\frac{GM}{r}}", document.getElementById('math-formula'), { displayMode: true, throwOnError: false });
+    katex.render("\\frac{GMm}{r^2} = \\frac{mv^2}{r}", document.getElementById('info-formula-inline'), { throwOnError: false });
+
+    const rLatex = "6,371\\text{ km}";
+    const mLatex = "5.9722 \\times 10^{24}\\text{ kg}";
+    const gLatex = "6.67384 \\times 10^{-11}\\text{ m}^3\\text{ kg}^{-1}\\text{ s}^{-2}";
+
+    katex.render(rLatex, document.getElementById('sim-earth-radius'), { throwOnError: false });
+    katex.render(mLatex, document.getElementById('sim-earth-mass'), { throwOnError: false });
+    katex.render(gLatex, document.getElementById('sim-grav-const'), { throwOnError: false });
+
+    katex.render(rLatex, document.getElementById('quiz-earth-radius'), { throwOnError: false });
+    katex.render(mLatex, document.getElementById('quiz-earth-mass'), { throwOnError: false });
+    katex.render(gLatex, document.getElementById('quiz-grav-const'), { throwOnError: false });
+}
+
+// 3. Chart.js 실시간 거리-속도 그래프 설정
+let speedChart = null;
+function initChart() {
+    const chartCanvas = document.getElementById('speed-chart');
+    if (!chartCanvas || typeof Chart === 'undefined') return;
+    const chartCtx = chartCanvas.getContext('2d');
+    const rLabels = [];
+    for (let r = 1.0; r <= 3.81; r += 0.2) {
+        rLabels.push(r.toFixed(1));
+    }
+
+    speedChart = new Chart(chartCtx, {
+        type: 'line',
+        data: {
+            labels: rLabels,
+            datasets: [
+                {
+                    label: '궤도 속력 곡선',
+                    data: [],
+                    borderColor: '#38bdf8',
+                    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    fill: true,
+                    tension: 0.35
+                },
+                {
+                    label: '현재 제거선',
+                    data: [],
+                    borderColor: '#34d399',
+                    backgroundColor: '#34d399',
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+                    showLine: false
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    title: { display: true, text: '거리 r (Rₑ)', color: '#94a3b8', font: { size: 10 } },
+                    ticks: { color: '#64748b', font: { size: 9 } },
+                    grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                },
+                y: {
+                    min: 0,
+                    max: 16,
+                    title: { display: true, text: '속력 (km/s)', color: '#94a3b8', font: { size: 10 } },
+                    ticks: { color: '#64748b', font: { size: 9 } },
+                    grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                }
+            }
+        }
+    });
+}
+
+// 4. 물리 수치 및 그래프 업데이트
+function updatePhysics() {
+    STATE.r_ship = parseFloat(sliderR.value);
+    STATE.m = parseFloat(sliderM.value);
+
+    // 기준 속력 보정 (r = 1.0 R_E, M = 1.0 M_E일 때 v = 7.91 * (sqrt(2)/2) ≈ 5.59 km/s)
+    const baseSpeed = STATE.v_surface * (Math.SQRT2 / 2);
+    const ratio = (Math.SQRT2 / 2) * Math.sqrt(STATE.m / STATE.r_ship);
+    const currentSpeed = baseSpeed * Math.sqrt(STATE.m / STATE.r_ship);
+
+    // 공전 주기 T = 2 * pi * r / v (분 단위 환산, R_E = 6371 km)
+    const orbitCircumferenceKm = 2 * Math.PI * (STATE.r_ship * 6371);
+    const periodMinutes = (orbitCircumferenceKm / currentSpeed) / 60;
+
+    valRText.innerHTML = `${STATE.r_ship.toFixed(2)} R<sub>E</sub>`;
+    valMText.innerHTML = `${STATE.m.toFixed(2)} M<sub>E</sub>`;
+    valSpeed.textContent = `${currentSpeed.toFixed(2)} km/s`;
+    valRatio.textContent = `${ratio.toFixed(3)} 배`;
+    valPeriod.textContent = `${periodMinutes.toFixed(1)} min`;
+
+    // 확인용 값 검증 (r = 1.00 R_E, M = 1.00 M_E)
+    const isTargetMatch = Math.abs(STATE.r_ship - 1.0) < 0.01 && Math.abs(STATE.m - 1.0) < 0.01;
+    if (isTargetMatch) {
+        checkValCard.classList.remove('border-slate-800', 'bg-slate-950/90');
+        checkValCard.classList.add('border-amber-500/60', 'bg-amber-950/20');
+        checkBadge.textContent = '일치 (√2/2 배)';
+        checkBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-bold';
+    } else {
+        checkValCard.classList.remove('border-amber-500/60', 'bg-amber-950/20');
+        checkValCard.classList.add('border-slate-800', 'bg-slate-950/90');
+        checkBadge.textContent = '조절 중';
+        checkBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400';
+    }
+
+    // 차트 데이터 갱신
+    if (speedChart) {
+        const curveData = speedChart.data.labels.map(label => {
+            const rVal = parseFloat(label);
+            return +(baseSpeed * Math.sqrt(STATE.m / rVal)).toFixed(2);
+        });
+        speedChart.data.datasets[0].data = curveData;
+        speedChart.data.datasets[1].data = [{ x: STATE.r_ship.toFixed(1), y: +currentSpeed.toFixed(2) }];
+        speedChart.update();
+    }
+}
+
+// 5. 타이머 및 게임 리셋 관리
+function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+}
+
+function showGameOverModal(title, descHtml, icon) {
+    document.getElementById('game-over-title').textContent = title;
+    document.getElementById('game-over-desc').innerHTML = descHtml;
+    document.getElementById('game-over-icon').textContent = icon;
+    document.getElementById('modal-game-over').classList.remove('hidden');
+}
+
+function startTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerText.textContent = formatTime(STATE.timeLeft);
+    timerInterval = setInterval(() => {
+        STATE.timeLeft -= 1;
+        if (STATE.timeLeft < 0) STATE.timeLeft = 0;
+        timerText.textContent = formatTime(STATE.timeLeft);
+
+        if (STATE.timeLeft <= 0) {
+            clearInterval(timerInterval);
+            showGameOverModal(
+                '⏰ 제한시간 종료!',
+                `2분이 경과했습니다. 최종 점수는 <strong>${STATE.score}점</strong>입니다.<br>확인을 누르면 게임을 다시 시작합니다.`,
+                '⏱️'
+            );
+        }
+    }, 1000);
+}
+
+function resetSimulation() {
+    STATE.r_ship = 1.0;
+    STATE.m = 1.0;
+    STATE.score = 0;
+    STATE.timeLeft = 120;
+    STATE.shipAngle = 0;
+
+    sliderR.value = "1.0";
+    sliderM.value = "1.0";
+    scoreText.textContent = "0 / 100";
+    timerText.textContent = "02:00";
+
+    // 쓰레기 위치 무작위 재배치
+    debrisList.forEach((d, i) => {
+        d.r = 1.3 + i * 0.6;
+        d.angle = Math.random() * Math.PI * 2;
+        d.spin = (Math.random() - 0.5) * 4;
+        d.rot = Math.random() * Math.PI * 2;
+        d.type = i % 3;
+        d.active = true;
+    });
+    shipTrail = [];
+    floatingTexts.length = 0;
+    shockwaves.length = 0;
+
+    updatePhysics();
+    startTimer();
+}
+
+// 6. 1280x720 한 화면 맞춤 스케일링 및 캔버스 리사이즈
+function resizeApp() {
+    const appContainer = document.getElementById('app-container');
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const scale = Math.min(scaleX, scaleY);
+    appContainer.style.transform = `scale(${scale})`;
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+        canvas.width = canvas.clientWidth * dpr;
+        canvas.height = canvas.clientHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+}
+
+// 7. 탐구 문제 데이터 및 로직
+const QUIZ_DATA = [
+    {
+        step: "문제 1 · 기본",
+        question: "중력장의 세기가 강해진다면 제거선의 속력이 증가한다(단 제거선의 위치는 일정)",
+        options: ["O", "X"],
+        answerIndex: 0,
+        answerText: "정답: O",
+        explanation: "제거선의 속력은 중력장의 세기에 비례,지구 중심으로부터 제거선이 떨어진 위치에 반비례한다"
+    },
+    {
+        step: "문제 2 · 변화",
+        question: "제거선의 위치를 지구 반지름의 1.25배로 설정했을 때 제거선의 위치속력 값은 얼마인가 다(중력장의 세기(즉 지구 질량은 기본값이다))",
+        options: ["1) 5m/s", "2) 5km/s", "3)20km/s", "4)100km/s"],
+        answerIndex: 1,
+        answerText: "정답: 2) 5km/s",
+        explanation: "제거선의 위치에 따른 속력은 만유인력 상수에 지구질량(중력장의 세기를 결정)을 곱한 것을 제거선이 지구 중심으로부터 떨어진 거리로 나눈 값의 루트배다 따라서 지구 반지름 값, 지구질량, 만유인력 상수는 정해져 있으므로 값을 식에 대입하면 제거선이 지구 중심으로 부터 지구반지름의 1.25배만큼 떨어졌을때의 제거선의 속력은 5km/s라는 것을 알 수 있다."
+    },
+    {
+        step: "문제 3 · 적용",
+        question: "제거선의 위치를 지구반지름의 2배, 중력장 세기를 기존보다 3배 높이면 제거선의 속력은 어떻게 변하는가?(단 속력의 단위는 km/s)",
+        options: ["1)6.8", "2)6.85", "3)6.9", "4)7"],
+        answerIndex: 1,
+        answerText: "정답: 2)6.85",
+        explanation: "문제 2번과 마찬가지로 제거선의 위치에 따른 속력은 만유인력 상수에 지구질량(중력장의 세기를 결정)을 곱한 것을 제거선이 지구 중심으로부터 떨어진 거리로 나눈 값의 루트배라는 것을 이용해 변화된 값을 넣으면 초기속도(아무것도 변화시키지 않은 값)의 루트3/2배가 되어 속력 값이 나올 것이다."
+    }
+];
+
+let currentQuizIdx = 0;
+let userSelections = [null, null, null];
+let userChecked = [false, false, false];
+
+function renderQuiz() {
+    const q = QUIZ_DATA[currentQuizIdx];
+    const isFinishedView = currentQuizIdx >= QUIZ_DATA.length;
+
+    const quizBody = document.getElementById('quiz-body');
+    const quizSummary = document.getElementById('quiz-summary');
+    const quizFooter = document.getElementById('quiz-footer');
+
+    if (isFinishedView) {
+        quizBody.classList.add('hidden');
+        quizFooter.classList.add('hidden');
+        quizSummary.classList.remove('hidden');
+        document.getElementById('quiz-step-badge').textContent = "결과 요약";
+
+        let correctCount = 0;
+        QUIZ_DATA.forEach((item, idx) => {
+            if (userSelections[idx] === item.answerIndex) correctCount++;
+        });
+        document.getElementById('quiz-score-summary').textContent = `총 ${QUIZ_DATA.length}문제 중 ${correctCount}문제를 맞혔습니다!`;
+        return;
+    }
+
+    quizBody.classList.remove('hidden');
+    quizFooter.classList.remove('hidden');
+    quizSummary.classList.add('hidden');
+
+    document.getElementById('quiz-step-badge').textContent = q.step;
+    document.getElementById('quiz-question').textContent = q.question;
+    document.getElementById('quiz-progress-text').textContent = `${currentQuizIdx + 1} / ${QUIZ_DATA.length}`;
+
+    const optionsEl = document.getElementById('quiz-options');
+    optionsEl.innerHTML = '';
+
+    q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        const isSelected = userSelections[currentQuizIdx] === idx;
+        const checked = userChecked[currentQuizIdx];
+
+        let styleClass = "w-full text-left px-3 py-2 rounded-lg border text-xs transition ";
+        if (checked) {
+            if (idx === q.answerIndex) {
+                styleClass += "bg-emerald-950/60 border-emerald-500 text-emerald-200 font-bold";
+            } else if (isSelected) {
+                styleClass += "bg-red-950/60 border-red-500 text-red-200";
+            } else {
+                styleClass += "bg-slate-950/40 border-slate-800 text-slate-400";
+            }
+        } else {
+            styleClass += isSelected
+                ? "bg-blue-600/30 border-blue-400 text-white font-semibold"
+                : "bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800/70";
+        }
+
+        btn.className = styleClass;
+        btn.textContent = optText;
+        btn.disabled = checked;
+        btn.addEventListener('click', () => {
+            userSelections[currentQuizIdx] = idx;
+            renderQuiz();
+        });
+        optionsEl.appendChild(btn);
+    });
+
+    const btnCheck = document.getElementById('btn-check-answer');
+    btnCheck.disabled = userSelections[currentQuizIdx] === null || userChecked[currentQuizIdx];
+
+    const feedbackEl = document.getElementById('quiz-feedback');
+    if (userChecked[currentQuizIdx]) {
+        const isCorrect = userSelections[currentQuizIdx] === q.answerIndex;
+        feedbackEl.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-500/50', 'bg-red-950/40', 'border-red-500/50');
+        if (isCorrect) {
+            feedbackEl.classList.add('bg-emerald-950/40', 'border-emerald-500/50');
+            document.getElementById('quiz-result-text').textContent = "⭕ 정답입니다!";
+            document.getElementById('quiz-result-text').className = "font-bold text-emerald-400";
+        } else {
+            feedbackEl.classList.add('bg-red-950/40', 'border-red-500/50');
+            document.getElementById('quiz-result-text').textContent = "❌ 오답입니다.";
+            document.getElementById('quiz-result-text').className = "font-bold text-red-400";
+        }
+        document.getElementById('quiz-answer-text').textContent = q.answerText;
+        document.getElementById('quiz-explanation-text').textContent = q.explanation;
+    } else {
+        feedbackEl.classList.add('hidden');
+    }
+
+    document.getElementById('btn-prev-quiz').disabled = currentQuizIdx === 0;
+    const allChecked = userChecked.every(Boolean);
+    const btnNext = document.getElementById('btn-next-quiz');
+    if (currentQuizIdx === QUIZ_DATA.length - 1) {
+        btnNext.textContent = allChecked ? "결과 보기" : "다음";
+        btnNext.disabled = !allChecked;
+    } else {
+        btnNext.textContent = "다음";
+        btnNext.disabled = false;
+    }
+}
+
+// 탐구 문제 창 드래그 이동 설정
+function initQuizDrag() {
+    const quizWin = document.getElementById('quiz-window');
+    const quizHeader = document.getElementById('quiz-header');
+    let isDragging = false;
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    quizHeader.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        const appContainer = document.getElementById('app-container');
+        const scale = appContainer.getBoundingClientRect().width / 1280 || 1;
+        startX = e.clientX / scale;
+        startY = e.clientY / scale;
+        origLeft = quizWin.offsetLeft;
+        origTop = quizWin.offsetTop;
+        quizWin.style.right = 'auto';
+        quizWin.style.left = `${origLeft}px`;
+        quizWin.style.top = `${origTop}px`;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const appContainer = document.getElementById('app-container');
+        const scale = appContainer.getBoundingClientRect().width / 1280 || 1;
+        const dx = (e.clientX / scale) - startX;
+        const dy = (e.clientY / scale) - startY;
+        const maxLeft = 1280 - quizWin.offsetWidth;
+        const maxTop = 720 - quizWin.offsetHeight;
+        quizWin.style.left = `${Math.max(0, Math.min(maxLeft, origLeft + dx))}px`;
+        quizWin.style.top = `${Math.max(0, Math.min(maxTop, origTop + dy))}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+}
+
+// 8. 이벤트 리스너 등록
+sliderR.addEventListener('input', updatePhysics);
+sliderM.addEventListener('input', updatePhysics);
+
+document.getElementById('btn-preset-2re').addEventListener('click', () => {
+    sliderR.value = "1.0";
+    sliderM.value = "1.0";
+    updatePhysics();
+});
+
+document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+document.getElementById('btn-restart-game').addEventListener('click', () => {
+    document.getElementById('modal-game-over').classList.add('hidden');
+    resetSimulation();
+});
+
+// 키보드 위/아래 방향키로 제거선 거리 조절
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        sliderR.value = Math.min(3.8, parseFloat(sliderR.value) + 0.05).toFixed(2);
+        updatePhysics();
+    } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        sliderR.value = Math.max(1.0, parseFloat(sliderR.value) - 0.05).toFixed(2);
+        updatePhysics();
+    }
+});
+
+// 설명 모달 열기/닫기
+const modalInfo = document.getElementById('modal-info');
+document.getElementById('btn-info').addEventListener('click', () => modalInfo.classList.remove('hidden'));
+document.getElementById('btn-close-modal').addEventListener('click', () => modalInfo.classList.add('hidden'));
+document.getElementById('btn-close-modal-bottom').addEventListener('click', () => modalInfo.classList.add('hidden'));
+
+// 탐구 문제 버튼 및 내부 컨트롤
+const quizWindow = document.getElementById('quiz-window');
+document.getElementById('btn-quiz').addEventListener('click', () => {
+    quizWindow.classList.toggle('hidden');
+    renderQuiz();
+});
+document.getElementById('btn-close-quiz').addEventListener('click', () => quizWindow.classList.add('hidden'));
+document.getElementById('btn-check-answer').addEventListener('click', () => {
+    if (userSelections[currentQuizIdx] !== null) {
+        userChecked[currentQuizIdx] = true;
+        renderQuiz();
+    }
+});
+document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+    if (currentQuizIdx > 0) {
+        currentQuizIdx--;
+        renderQuiz();
+    }
+});
+document.getElementById('btn-next-quiz').addEventListener('click', () => {
+    if (currentQuizIdx < QUIZ_DATA.length) {
+        currentQuizIdx++;
+        renderQuiz();
+    }
+});
+document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+    currentQuizIdx = 0;
+    userSelections = [null, null, null];
+    userChecked = [false, false, false];
+    renderQuiz();
+});
+
+// 전체화면 버튼 (미지원 환경에서 오류 없이 처리)
+document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+    try {
+        if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+                await document.documentElement.requestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            }
+        }
+    } catch (err) {
+        // 미리보기 iframe 등 전체화면 미지원 환경에서는 무시
+    }
+});
+
+window.addEventListener('resize', resizeApp);
+
+// 9. 메인 애니메이션 루프
+let lastTime = performance.now();
+function animate(currentTime) {
+    const dt = Math.min(0.05, (currentTime - lastTime) / 1000);
+    lastTime = currentTime;
+    simTime += dt;
+
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const centerX = width / 2;
+    const centerY = height / 2;
+    
+    // 제거선의 최대 궤도(3.8 R_E)와 쓰레기(3.7 R_E)가 화면 안에서 여유 있게 잘리지 않도록
+    // 캔버스 최소 반지름 크기(width, height 중 작은 값)를 기준으로 1 R_E 픽셀 스케일을 동적 계산합니다.
+    const maxTrackRE = 4.2; // 4.2 R_E 기준 여유 배치
+    const R_px = Math.min(width, height) / (2 * maxTrackRE);
+
+    // 0. 심우주 성운 및 반짝이는 별빛 배경
+    const bgGrad = ctx.createRadialGradient(centerX, centerY, R_px * 0.5, centerX, centerY, Math.max(width, height) * 0.7);
+    bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.4)');
+    bgGrad.addColorStop(0.6, 'rgba(9, 13, 22, 0.85)');
+    bgGrad.addColorStop(1, 'rgba(2, 6, 23, 1)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    for (let i = 0; i < 55; i++) {
+        const starX = (Math.sin(i * 99 + 1) * 0.5 + 0.5) * width;
+        const starY = (Math.cos(i * 33 + 2) * 0.5 + 0.5) * height;
+        const twinkle = 0.25 + 0.45 * (Math.sin(simTime * (1.5 + (i % 4)) + i) * 0.5 + 0.5);
+        const size = (i % 5 === 0) ? 2.0 : 1.2;
+        ctx.fillStyle = i % 7 === 0 ? `rgba(147, 197, 253, ${twinkle})` : `rgba(255, 255, 255, ${twinkle})`;
+        ctx.beginPath();
+        ctx.arc(starX, starY, size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 거리 기준 눈금선 (2 R_E, 3 R_E, 4 R_E)
+    ctx.save();
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'left';
+    [2, 3, 4].forEach(mult => {
+        const guideR = R_px * mult;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, guideR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.fillText(`${mult}Rₑ`, centerX + 4, centerY - guideR + 11);
+    });
+    ctx.restore();
+
+    // 1. 지구 중력장 후광 및 파동 시각화
+    const gravityGlowRadius = R_px * (1.1 + STATE.m * 0.35);
+    const glowGrad = ctx.createRadialGradient(centerX, centerY, R_px * 0.85, centerX, centerY, gravityGlowRadius * 2.1);
+    glowGrad.addColorStop(0, `rgba(56, 189, 248, ${0.22 + STATE.m * 0.08})`);
+    glowGrad.addColorStop(0.45, `rgba(14, 165, 233, ${0.08 * STATE.m})`);
+    glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, gravityGlowRadius * 2.1, 0, Math.PI * 2);
+    ctx.fillStyle = glowGrad;
+    ctx.fill();
+
+    // 2. 유저 제거선 궤도선 (녹색 발광 점선)
+    const shipOrbitRadiusPx = STATE.r_ship * R_px;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, shipOrbitRadiusPx, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. 입체 지구 렌더링 (대기권 + 해양 + 대륙 + 구름 음영)
+    ctx.save();
+    // 대기권 외곽 림
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, R_px * 1.08, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.18)';
+    ctx.fill();
+
+    // 지구 본체 클리핑
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, R_px, 0, Math.PI * 2);
+    ctx.clip();
+
+    const earthGrad = ctx.createRadialGradient(centerX - R_px * 0.35, centerY - R_px * 0.35, R_px * 0.1, centerX, centerY, R_px);
+    earthGrad.addColorStop(0, '#60a5fa');
+    earthGrad.addColorStop(0.55, '#1d4ed8');
+    earthGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = earthGrad;
+    ctx.fillRect(centerX - R_px, centerY - R_px, R_px * 2, R_px * 2);
+
+    // 대륙 실루엣 (자전 애니메이션)
+    const earthSpin = simTime * 0.15;
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.32)';
+    for (let c = 0; c < 4; c++) {
+        const cx = centerX + Math.cos(earthSpin + c * 1.6) * (R_px * 0.48);
+        const cy = centerY + Math.sin(c * 2.1 - 0.5) * (R_px * 0.42);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, R_px * 0.34, R_px * 0.2, c * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 구름 띠
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(centerX + Math.sin(earthSpin * 1.3) * R_px * 0.2, centerY - R_px * 0.25, R_px * 0.65, R_px * 0.11, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 밤낮 명암 그라데이션
+    const shadowGrad = ctx.createRadialGradient(centerX - R_px * 0.4, centerY - R_px * 0.4, R_px * 0.4, centerX + R_px * 0.2, centerY + R_px * 0.2, R_px * 1.25);
+    shadowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+    shadowGrad.addColorStop(0.6, 'rgba(0, 0, 0, 0)');
+    shadowGrad.addColorStop(1, 'rgba(2, 6, 23, 0.65)');
+    ctx.fillStyle = shadowGrad;
+    ctx.fillRect(centerX - R_px, centerY - R_px, R_px * 2, R_px * 2);
+    ctx.restore();
+
+    // 지구 테두리 하이라이트
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, R_px, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // 4. 유저 제거선의 회전 물리 계산 및 렌더링
+    // 제거선도 v = sqrt(M/r) 물리 수식에 의해 공전 (제거선 위치 r_ship과 중력장 세기 m에 따라 속력 변화)
+    const shipSpeedRatio = Math.sqrt(STATE.m / STATE.r_ship);
+    const shipAngularVelocity = (shipSpeedRatio / STATE.r_ship) * 1.15;
+    STATE.shipAngle += shipAngularVelocity * dt;
+
+    const shipX = centerX + shipOrbitRadiusPx * Math.cos(STATE.shipAngle);
+    const shipY = centerY + shipOrbitRadiusPx * Math.sin(STATE.shipAngle);
+
+    // 제거선 추진 궤적(트레일) 기록 및 렌더링
+    shipTrail.push({ x: shipX, y: shipY });
+    if (shipTrail.length > 18) shipTrail.shift();
+
+    if (shipTrail.length > 2) {
+        for (let t = 1; t < shipTrail.length; t++) {
+            const ratio = t / shipTrail.length;
+            ctx.beginPath();
+            ctx.moveTo(shipTrail[t - 1].x, shipTrail[t - 1].y);
+            ctx.lineTo(shipTrail[t].x, shipTrail[t].y);
+            ctx.strokeStyle = `rgba(52, 211, 153, ${ratio * 0.45})`;
+            ctx.lineWidth = ratio * 3.5;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+        }
+    }
+
+    // 포집 센서 필드 링
+    const pulse = 1 + 0.12 * Math.sin(simTime * 6);
+    ctx.beginPath();
+    ctx.arc(shipX, shipY, 14 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 제거선 우주선 아이콘 (날개 + 동체 + 엔진 불꽃)
+    ctx.save();
+    ctx.translate(shipX, shipY);
+    ctx.rotate(STATE.shipAngle + Math.PI / 2);
+
+    // 엔진 분사 불꽃
+    const flameLen = 7 + Math.sin(simTime * 35) * 3;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(-3, 7);
+    ctx.lineTo(0, 7 + flameLen);
+    ctx.lineTo(3, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // 우주선 본체
+    ctx.fillStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, 8);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-8, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // 조종석 하이라이트
+    ctx.fillStyle = '#ecfdf5';
+    ctx.beginPath();
+    ctx.arc(0, -2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // 제거선 라벨 배지
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillText('제거선', shipX + 14, shipY + 4);
+
+    // 5. 다중 우주 쓰레기들 회전 및 충돌(포집) 계산
+    debrisList.forEach((debris, idx) => {
+        if (!debris.active) return;
+
+        // 우주 쓰레기의 속도는 제거선의 위치(r_ship)에 영향을 받지 않으며,
+        // 오직 중력장의 세기(STATE.m)와 자신의 궤도 반지름(debris.r)에 의해서만 결정됩니다. (v = sqrt(G*M / r_debris))
+        const debrisSpeedRatio = Math.sqrt(STATE.m / debris.r);
+        const angularVelocity = (debrisSpeedRatio / debris.r) * 1.15; // 시각적 각속도 계산 (w = v / r)
+        
+        debris.angle += angularVelocity * dt;
+        debris.rot = (debris.rot || 0) + (debris.spin || 2) * dt;
+
+        const debrisRadiusPx = debris.r * R_px;
+        const debX = centerX + debrisRadiusPx * Math.cos(debris.angle);
+        const debY = centerY + debrisRadiusPx * Math.sin(debris.angle);
+
+        // 궤도선 그리기 (희미하게)
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, debrisRadiusPx, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // 우주 쓰레기 렌더링 (인공위성 파편 / 태양전지판 형태)
+        ctx.save();
+        ctx.translate(debX, debY);
+        ctx.rotate(debris.rot);
+        ctx.shadowColor = '#f87171';
+        ctx.shadowBlur = 8;
+
+        const dType = debris.type !== undefined ? debris.type : (idx % 3);
+        if (dType === 0) {
+            // 소형 위성 파편 (태양전지판 + 본체)
+            ctx.fillStyle = '#fca5a5';
+            ctx.fillRect(-8, -2, 16, 4);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-3.5, -3.5, 7, 7);
+        } else if (dType === 1) {
+            // 다각형 파편
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(0, -6);
+            ctx.lineTo(5.5, -1);
+            ctx.lineTo(3, 5.5);
+            ctx.lineTo(-4.5, 4);
+            ctx.lineTo(-5.5, -2.5);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            // 연료 탱크/로켓 잔해
+            ctx.fillStyle = '#f87171';
+            ctx.beginPath();
+            ctx.roundRect(-5, -3.5, 10, 7, 2);
+            ctx.fill();
+            ctx.fillStyle = '#fecaca';
+            ctx.fillRect(-2, -3.5, 2, 7);
+        }
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // 제거선과 우주 쓰레기 간의 거리를 계산하여 충돌(포집) 체크
+        const dist = Math.hypot(shipX - debX, shipY - debY);
+        if (dist < 15) { // 포집 반경 (15px)
+            debris.active = false;
+            
+            // 1개 수거 시 10점씩 추가
+            STATE.score += 10;
+            scoreText.textContent = `${STATE.score} / 100`;
+
+            // 충격파 링 & +10 플로팅 텍스트 생성
+            shockwaves.push({ x: debX, y: debY, r: 4, maxR: 32, life: 0.45, maxLife: 0.45 });
+            floatingTexts.push({ x: debX, y: debY - 8, text: '+10', life: 0.85, maxLife: 0.85 });
+
+            // 포집 파티클 생성
+            for (let p = 0; p < 16; p++) {
+                particles.push({
+                    x: debX,
+                    y: debY,
+                    vx: (Math.random() - 0.5) * 140,
+                    vy: (Math.random() - 0.5) * 140,
+                    life: 0.5,
+                    maxLife: 0.5,
+                    color: p % 2 === 0 ? '#34d399' : '#fbbf24'
+                });
+            }
+
+            // 100점 도달 체크 및 게임 리셋
+            if (STATE.score >= 100) {
+                if (timerInterval) clearInterval(timerInterval);
+                showGameOverModal('🎉 목표 달성 성공!', '우주 쓰레기 100점을 달성하여 궤도를 깨끗하게 청소했습니다!<br>확인을 누르면 게임을 새로 시작합니다.', '🏆');
+            } else {
+                // 2.5초 후 새로운 궤도에서 다시 생성
+                setTimeout(() => {
+                    debris.r = 1.2 + Math.random() * 2.4;
+                    debris.angle = Math.random() * Math.PI * 2;
+                    debris.active = true;
+                    updatePhysics();
+                }, 2500);
+            }
+        }
+    });
+
+    // 6. 충격파, 파티클, 플로팅 점수 이펙트 렌더링
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        if (sw.life <= 0) {
+            shockwaves.splice(i, 1);
+            continue;
+        }
+        const progress = 1 - (sw.life / sw.maxLife);
+        const curR = sw.r + (sw.maxR - sw.r) * progress;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, curR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(52, 211, 153, ${(1 - progress) * 0.8})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = alpha;
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 26 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+        const alpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.save();
+        ctx.font = 'bold 13px monospace';
+        ctx.fillStyle = `rgba(251, 191, 36, ${alpha})`;
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    requestAnimationFrame(animate);
+}
+
+window.onload = function () {
+    renderFormulas();
+    initChart();
+    initQuizDrag();
+    resizeApp();
+    resetSimulation();
+    lastTime = performance.now();
+    requestAnimationFrame(animate);
+};
+</script>
+</body>
+</html>

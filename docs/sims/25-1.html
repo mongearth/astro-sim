@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>성단 진화 및 주계열 맞추기 시뮬레이터</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- KaTeX CSS & JS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #030712;
+      color: #f3f4f6;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* 1280x720 고정 스케일 래퍼 */
+    #app-container {
+      width: 1280px;
+      height: 720px;
+      background: linear-gradient(135deg, #0b0f19 0%, #05070e 100%);
+      position: relative;
+      transform-origin: center center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas {
+      border-radius: 8px;
+    }
+
+    /* 슬라이더 커스텀 */
+    input[type=range] {
+      accent-color: #3b82f6;
+    }
+
+    /* KaTeX 수식 내 텍스트 색상 조절 */
+    .katex { font-size: 1.05em; color: #e5e7eb; }
+  </style>
+</head>
+<body>
+
+<div id="app-container">
+  
+  <!-- 1. 상단 제목줄 -->
+  <header class="h-14 bg-slate-900/90 border-b border-slate-800 px-4 flex items-center justify-between shrink-0 whitespace-nowrap gap-2">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <h1 class="text-[17px] font-bold text-blue-400 flex items-center gap-1.5 whitespace-nowrap">
+        <span>✨</span> 성단 색등급도 & 주계열 맞추기 시뮬레이터
+      </h1>
+      <span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-full border border-slate-700 whitespace-nowrap shrink-0">
+        행성우주과학
+      </span>
+    </div>
+    
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="toggleQuizModal()" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-2.5 py-1.5 rounded-md border border-indigo-500 transition shadow-sm whitespace-nowrap shrink-0">
+        📝 탐구 문제
+      </button>
+      <button onclick="toggleHelpModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-md border border-slate-700 transition whitespace-nowrap shrink-0">
+        📖 설명
+      </button>
+      <button onclick="resetSimulation()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-md border border-slate-700 transition whitespace-nowrap shrink-0">
+        🔄 초기화
+      </button>
+      <button id="btn-fullscreen" onclick="toggleFullScreen()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium px-3 py-1.5 rounded-md transition shadow-sm whitespace-nowrap shrink-0">
+        ⛶ 전체화면
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. 중앙 메인 본문 (left sidebar, center visual, right hr & distance) -->
+  <div class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+    
+    <!-- 2-1. 왼쪽: 조작판 (3 cols) -->
+    <div class="col-span-3 bg-slate-900/60 border border-slate-800 rounded-lg p-3.5 flex flex-col justify-between">
+      <div class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-blue-300 mb-1.5">1. 성단 프리셋 선택</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="selectPreset('pleiades')" id="btn-pleiades" class="preset-btn px-1.5 py-1.5 text-xs rounded bg-blue-600 font-medium text-white shadow whitespace-nowrap">
+              플레이아데스
+            </button>
+            <button onclick="selectPreset('hyades')" id="btn-hyades" class="preset-btn px-1.5 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300 whitespace-nowrap">
+              히아데스
+            </button>
+            <button onclick="selectPreset('m3')" id="btn-m3" class="preset-btn px-1.5 py-1.5 text-xs rounded bg-slate-800 hover:bg-slate-700 text-slate-300 whitespace-nowrap">
+              M3 구상성단
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80 text-xs space-y-1.5">
+          <div class="flex justify-between items-center">
+            <span class="text-slate-400">성단 분류</span>
+            <span id="info-type" class="font-semibold text-slate-200">산개성단</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-400">실제 나이</span>
+            <span id="info-age" class="font-semibold text-amber-300">약 100백만 년</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-400">실제 거리지수</span>
+            <span id="info-true-modulus" class="font-semibold text-emerald-300">5.6 mag</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-start mb-1.5">
+            <div>
+              <label for="slider-age" class="block text-xs font-semibold text-blue-300">2. 성단 나이</label>
+              <span class="block text-[11px] text-slate-400">(진화 시간)</span>
+            </div>
+            <span id="val-age" class="font-mono text-xs text-amber-300 font-semibold whitespace-nowrap">100백만 년</span>
+          </div>
+          <input id="slider-age" type="range" min="0" max="13000" step="10" value="100" class="w-full cursor-pointer">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>1백만 년</span>
+            <span>65억 년</span>
+            <span>130억 년</span>
+          </div>
+          <div class="flex gap-2 mt-2">
+            <button id="btn-play" onclick="togglePlay()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded transition flex items-center justify-center gap-1 whitespace-nowrap">
+              <span>▶</span> 시간 재생
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-start mb-1.5">
+            <div>
+              <label for="slider-shift" class="block text-xs font-semibold text-blue-300">3. 성단 이동</label>
+              <span class="block text-[11px] text-slate-400">(주계열 맞추기)</span>
+            </div>
+            <span id="val-shift" class="font-mono text-xs text-rose-300 font-semibold whitespace-nowrap">+0.0 mag</span>
+          </div>
+          <input id="slider-shift" type="range" min="-2" max="18" step="0.1" value="0" class="w-full cursor-pointer">
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">
+            성단의 주계열을 빨간색 표준 주계열 기준선(점선)에 일치시키세요.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] text-slate-400 space-y-1">
+        <div class="font-semibold text-slate-300">💡 핵심 원리</div>
+        <p class="leading-relaxed">주계열 전향점이 오른쪽 아래로 내려갈수록 나이가 많은 성단이며, 수직 이동 폭은 거리지수(m - M)에 해당합니다.</p>
+      </div>
+    </div>
+
+    <!-- 2-2. 중앙: 성단 관측 시야 (4 cols) -->
+    <div class="col-span-4 bg-slate-900/60 border border-slate-800 rounded-lg p-3 flex flex-col">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-1.5">
+          <span>🔭</span> 성단 가상 관측 시야
+        </h2>
+        <span class="text-[11px] text-slate-400">별의 색지수 및 크기 변화</span>
+      </div>
+      <div class="flex-1 bg-[#020617] rounded-lg border border-slate-800/80 flex items-center justify-center overflow-hidden">
+        <canvas id="clusterCanvas" width="380" height="540" class="w-full h-full object-contain"></canvas>
+      </div>
+    </div>
+
+    <!-- 2-3. 오른쪽: 색등급도(H-R도) 및 거리 계산 (5 cols) -->
+    <div class="col-span-5 bg-slate-900/60 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-2.5">
+      <div class="flex flex-col flex-1 min-h-0">
+        <div class="flex justify-between items-start gap-2 mb-1.5">
+          <div class="shrink-0">
+            <h2 class="text-sm font-bold text-slate-200 flex items-center gap-1.5 whitespace-nowrap">
+              <span>📊</span> 성단 색등급도
+            </h2>
+            <span class="block text-[11px] text-slate-400 pl-5">(H-R도)</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs shrink-0 pt-0.5">
+            <span id="readout-mv" class="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-amber-300 font-mono whitespace-nowrap">m_V = 0.0</span>
+            <span id="readout-Mv" class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-700/60 text-purple-300 font-mono whitespace-nowrap">M_V = 0.0</span>
+          </div>
+        </div>
+        <div class="flex-1 bg-[#020617] rounded-lg border border-slate-800/80 flex items-center justify-center overflow-hidden">
+          <canvas id="hrCanvas" width="490" height="390" class="w-full h-full object-contain"></canvas>
+        </div>
+      </div>
+
+      <!-- 거리지수 및 성단 거리 계산 패널 -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 shrink-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-blue-300 whitespace-nowrap">📐 거리지수 공식 및 거리 계산</span>
+          <span id="katex-formula" class="text-xs"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="input-modulus" class="text-xs text-slate-300 whitespace-nowrap">거리지수 (m - M):</label>
+          <input id="input-modulus" type="number" step="0.1" value="0.0" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-blue-500">
+          <span class="text-xs text-slate-400 whitespace-nowrap">mag</span>
+          <button onclick="calculateDistance()" class="ml-auto bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 py-1.5 rounded transition shadow-sm whitespace-nowrap shrink-0">
+            계산하기
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800/90 rounded px-3 py-2 min-h-[38px]">
+          <div id="katex-result" class="text-xs text-slate-300">
+            <span class="text-slate-400">빨간색 기준선을 성단에 맞춘 뒤 거리지수를 입력하고 계산을 누르세요.</span>
+          </div>
+          <span id="accuracy-badge" class="hidden"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 탐구 문제 모달 (드래그 가능 플로팅 창) -->
+  <div id="quizModal" class="hidden absolute top-16 right-5 w-[380px] bg-[#0b1121]/95 backdrop-blur-md border border-indigo-500/50 rounded-xl shadow-2xl z-40 overflow-hidden">
+    <div id="quizHeader" class="bg-indigo-950/90 px-4 py-2.5 border-b border-indigo-800/70 flex justify-between items-center cursor-move select-none">
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-bold text-indigo-300">📝 탐구 문제</span>
+        <span id="quiz-badge" class="text-[11px] bg-indigo-800/80 text-indigo-100 px-2 py-0.5 rounded-full">문제 1. 기본</span>
+      </div>
+      <button onclick="toggleQuizModal()" class="text-slate-400 hover:text-white text-sm font-bold px-1 leading-none">✕</button>
+    </div>
+
+    <div class="p-4 space-y-3">
+      <p id="quiz-question" class="text-xs font-medium text-slate-100 leading-relaxed"></p>
+      <div id="quiz-options" class="space-y-1.5"></div>
+      <div id="quiz-feedback" class="hidden"></div>
+
+      <div id="quiz-summary" class="hidden bg-slate-900 border border-indigo-500/40 rounded-lg p-3 text-center space-y-2">
+        <div id="quiz-score-text" class="text-xs font-bold text-indigo-300"></div>
+        <button onclick="resetQuiz()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1 rounded font-semibold transition">
+          다시 풀기
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div class="flex gap-1.5">
+          <button id="btn-quiz-prev" onclick="prevQuiz()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs rounded transition">이전</button>
+          <button id="btn-quiz-next" onclick="nextQuiz()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs rounded transition">다음</button>
+        </div>
+        <button onclick="checkQuizAnswer()" class="px-3.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded transition">
+          정답 확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설명 모달 (1280x720 한 화면 맞춤 내부 패널, 패널 내부 스크롤 지원) -->
+  <div id="helpModal" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-50 p-6">
+    <div class="bg-[#0b1121] border border-slate-700/80 w-[640px] max-h-[600px] rounded-xl shadow-2xl text-slate-200 flex flex-col overflow-hidden">
+      <!-- 패널 상단 헤더 -->
+      <div class="bg-slate-900/95 px-5 py-3.5 border-b border-slate-800 flex justify-between items-center shrink-0">
+        <h3 class="text-base font-bold text-blue-400 flex items-center gap-2">
+          <span>📖</span> 시뮬레이션 설명
+        </h3>
+        <button onclick="toggleHelpModal()" class="text-slate-400 hover:text-white text-base font-bold px-1.5 leading-none transition">✕</button>
+      </div>
+
+      <!-- 패널 본문 (글이 길면 내부에서만 스크롤) -->
+      <div class="p-5 overflow-y-auto space-y-4 text-sm leading-relaxed">
+        <!-- 1. 목적 -->
+        <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-3.5">
+          <h4 class="text-sm font-bold text-blue-300 mb-1.5">목적</h4>
+          <p class="text-slate-200">성단까지의 거리를 추정할 수 있는 방법 중 주계열 맞추기를 활용하여 주어진 성단까지의 거리를 시뮬레이터 실행을 통해 직접 계산해 볼 수 있다. 성단의 색등급도에서 전향점이 오른쪽 아래에 위치할수록 나이가 많은 성단이라는 것을 이해할 수 있다.</p>
+        </div>
+
+        <!-- 2. 원리와 수식 -->
+        <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-3.5">
+          <h4 class="text-sm font-bold text-emerald-300 mb-1.5">원리와 수식</h4>
+          <p class="text-slate-200">수식: <span id="help-katex-formula" class="inline-block px-1"></span>, 원리: 색등급도에 표시된 성단의 주계열 색지수와 겉보기 등급 분포는 표준 주계열의 색지수와 절대 등급 분포를 수직 방향으로 이동한 것과 같다. 슬라이더로 성단을 이동시켜 표준 주계열에 맞췄을 때 두 분포의 수직 방향 등급 차이는 거리지수에 해당하므로, 이 시뮬레이터를 통해 성단까지의 거리를 계산할 수 있다.</p>
+        </div>
+
+        <!-- 3. 사용 방법 -->
+        <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-3.5">
+          <h4 class="text-sm font-bold text-amber-300 mb-1.5">사용 방법</h4>
+          <p class="text-slate-200">먼저 성단 종류 중 보고 싶은 성단 하나를 선택한다. 그리고 성단 이동 슬라이더를 조절하여 성단의 색등급도 그래프를 표준 주계열과 일치하게 맞춰 준다. 이때 거리 계산 버튼을 누르면 두 분포의 수직 방향 등급 차이를 거리지수 공식에 대입하여 성단까지의 거리가 계산된다. 또한 성단 나이 슬라이더를 조정하면 전향점의 위치가 오른쪽 아래로 이동하고 별들의 색과 크기 등이 변하는 모습들을 관찰할 수 있다.</p>
+        </div>
+
+        <!-- 4. 한계점 -->
+        <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-3.5">
+          <h4 class="text-sm font-bold text-rose-300 mb-1.5">한계점</h4>
+          <p class="text-slate-200">주계열 기준선에 정확히 맞추지 않으면 실제 거리와 오차가 발생할 수 있다. 선택할 수 있는 성단이 세 종류로 한정되어 있다는 것이 한계이다.</p>
+        </div>
+      </div>
+
+      <!-- 패널 하단 닫기 버튼 -->
+      <div class="bg-slate-900/95 px-5 py-3 border-t border-slate-800 flex justify-end shrink-0">
+        <button onclick="toggleHelpModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-4 py-1.5 rounded-md font-semibold transition shadow-sm">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ------------------------------------------------------------------
+  // 1. 성단 데이터 및 전역 상태 관리
+  // ------------------------------------------------------------------
+  const presets = {
+    pleiades: {
+      name: '플레이아데스',
+      type: '산개성단',
+      age: 100, // 백만 년 단위 (1억 년)
+      trueModulus: 5.6
+    },
+    hyades: {
+      name: '히아데스',
+      type: '산개성단',
+      age: 625, // 6억 2천5백만 년
+      trueModulus: 3.3
+    },
+    m3: {
+      name: 'M3 구상성단',
+      type: '구상성단',
+      age: 11400, // 114억 년
+      trueModulus: 15.1
+    }
+  };
+
+  let currentState = {
+    presetKey: 'pleiades',
+    age: 100,
+    shift: 0.0,
+    isPlaying: false,
+    scale: 1
+  };
+
+  let stars = [];
+  let clusterCanvas = null;
+  let hrCanvas = null;
+  let ctxCluster = null;
+  let ctxHR = null;
+
+  // ------------------------------------------------------------------
+  // 2. 천문 물리 및 항성 진화 수식 함수
+  // ------------------------------------------------------------------
+  function formatAgeText(ageMyr) {
+    const val = Math.max(1, ageMyr);
+    if (val >= 1000) {
+      return `${(val / 100).toFixed(1)}억 년`;
+    }
+    return `${Math.round(val)}백만 년`;
+  }
+
+  // 나이에 따른 주계열 전향점(Turn-off) 별의 질량 (태양 질량 단위)
+  function getTurnOffMass(ageMyr) {
+    const t = Math.max(1, ageMyr);
+    // t = 10,000 Myr (100억 년)일 때 1.0 M_sun
+    return Math.pow(10000 / t, 0.4);
+  }
+
+  // 질량(M_sun) -> 색지수(B-V) 변환
+  function massToBV(mass) {
+    const logM = Math.log10(Math.max(0.2, mass));
+    // 태양 (mass = 1.0, logM = 0) -> B-V = 0.65
+    // mass = 0.90 (130억 년 전향점) -> B-V ≈ 0.80
+    // mass = 5.0 (1억 년 전향점) -> B-V ≈ -0.08
+    let bv = 0.65 - 1.15 * logM + 0.15 * logM * logM;
+    return Math.max(-0.33, Math.min(1.85, bv));
+  }
+
+  // 표준 주계열성의 색지수(B-V) -> 절대등급(M_V) 곡선
+  function standardMainSequenceMV(bv) {
+    // 태양 (B-V = 0.65) -> M_V ≈ 4.83
+    // B-V = 0.80 -> M_V ≈ 5.6
+    // B-V = 0.0 -> M_V ≈ 1.4
+    return 1.4 + 5.1 * bv + 0.25 * bv * bv;
+  }
+
+  // 색지수(B-V) -> RGB 별 색상 변환
+  function bvToColor(bv) {
+    if (bv < -0.1) return '#93c5fd'; // 청백색 (O, B형)
+    if (bv < 0.2) return '#dbeafe';  // 백청색 (A형)
+    if (bv < 0.5) return '#fef9c3';  // 황백색 (F형)
+    if (bv < 0.8) return '#fde047';  // 황색 (G형)
+    if (bv < 1.2) return '#fb923c';  // 주황색 (K형)
+    return '#f87171';                // 적색 (M형 및 적색거성)
+  }
+
+  // 성단 별 생성 (자연스러운 산개성단 및 구상성단 분포 복원)
+  function generateClusterStars(presetKey) {
+    const list = [];
+    const isGlobular = presetKey === 'm3';
+    const count = isGlobular ? 260 : 85;
+
+    for (let i = 0; i < count; i++) {
+      // 시드 기반 의사 난수 생성 (성단별로 고정된 자연스러운 별 위치 유지)
+      const seed1 = Math.sin(i * 12.9898 + (presetKey === 'pleiades' ? 1 : presetKey === 'hyades' ? 2 : 3)) * 43758.5453;
+      const seed2 = Math.sin(i * 78.233 + (presetKey === 'pleiades' ? 4 : presetKey === 'hyades' ? 5 : 6)) * 24634.6345;
+      const rand1 = seed1 - Math.floor(seed1);
+      const rand2 = seed2 - Math.floor(seed2);
+
+      const u = (i + 0.5) / count;
+      const maxMass = isGlobular ? 1.55 : (presetKey === 'pleiades' ? 5.8 : 3.2);
+      const mass = 0.45 + Math.pow(u, 2.2) * (maxMass - 0.45);
+
+      const angle = rand1 * Math.PI * 2;
+      // 구상성단은 중심부에 둥글게 밀집, 산개성단은 고르게 흩어진 자연스러운 분포
+      const radiusFactor = isGlobular
+        ? Math.pow(rand2, 1.8) * 0.40
+        : Math.sqrt(rand2) * 0.41;
+
+      list.push({
+        id: i,
+        mass: mass,
+        rx: Math.cos(angle) * radiusFactor,
+        ry: Math.sin(angle) * radiusFactor,
+        mvJitter: Math.sin(i * 45.164) * 0.14,
+        bvJitter: Math.cos(i * 91.7) * 0.02
+      });
+    }
+    return list;
+  }
+
+  // 현재 나이 및 이동 폭에 따른 각 별의 진화 상태 계산
+  function getStarCurrentState(star, ageMyr, trueModulus, shift) {
+    const mTo = getTurnOffMass(ageMyr);
+    const ratio = star.mass / mTo;
+
+    let bv = massToBV(star.mass) + star.bvJitter;
+    let absMV = standardMainSequenceMV(bv) + star.mvJitter;
+    let radiusPx = Math.max(1.8, Math.min(4.2, 1.8 + star.mass * 0.45));
+    let stage = 'MS'; // 주계열성
+
+    if (ratio > 1.28) {
+      // 백색왜성 또는 초신성 잔해로 진화 완료 (H-R도에서 어둡거나 소멸)
+      stage = 'REMNANT';
+      bv = -0.15;
+      absMV = 12.5;
+      radiusPx = 1.2;
+    } else if (ratio > 1.08) {
+      // 적색거성 가지 (RGB) 및 수평가지
+      stage = 'RG';
+      const rgProgress = Math.min(1, (ratio - 1.08) / 0.20);
+      bv = Math.max(0.95, massToBV(mTo) + 0.35 + rgProgress * 0.55) + star.bvJitter;
+      absMV = standardMainSequenceMV(massToBV(mTo)) - 1.5 - rgProgress * 2.8 + star.mvJitter;
+      radiusPx = 5.5 + rgProgress * 4.5;
+    } else if (ratio > 0.96) {
+      // 준거성 (전향점 부근에서 오른쪽 위로 꺾이기 시작)
+      stage = 'SGB';
+      const sgbProgress = (ratio - 0.96) / 0.12;
+      bv = massToBV(mTo) + sgbProgress * 0.32 + star.bvJitter;
+      absMV = standardMainSequenceMV(massToBV(mTo)) - sgbProgress * 1.3 + star.mvJitter;
+      radiusPx = 3.6 + sgbProgress * 1.8;
+    }
+
+    // 실제 겉보기 등급(m_V)에서 사용자가 성단을 수직 이동(shift)시킨 H-R도 위치
+    const trueApparentMV = absMV + trueModulus;
+    const plottedYValue = trueApparentMV - shift;
+
+    return {
+      bv,
+      absMV,
+      trueApparentMV,
+      plottedYValue,
+      radiusPx,
+      stage,
+      color: bvToColor(bv)
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // 3. 캔버스 렌더링 함수 (성단 관측 시야 & H-R도)
+  // ------------------------------------------------------------------
+  function drawCluster() {
+    if (!ctxCluster || !clusterCanvas) return;
+    const w = clusterCanvas.width;
+    const h = clusterCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+
+    ctxCluster.clearRect(0, 0, w, h);
+
+    // 망원경 시야 원형 가이드
+    ctxCluster.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctxCluster.lineWidth = 1;
+    ctxCluster.beginPath();
+    ctxCluster.arc(cx, cy, w * 0.43, 0, Math.PI * 2);
+    ctxCluster.stroke();
+
+    const preset = presets[currentState.presetKey];
+
+    // 별 렌더링
+    stars.forEach(star => {
+      const state = getStarCurrentState(star, currentState.age, preset.trueModulus, currentState.shift);
+      if (state.stage === 'REMNANT') return;
+
+      const x = cx + star.rx * (w * 0.85);
+      const y = cy + star.ry * (h * 0.72);
+
+      // 별 외곽 글로우
+      const glowRadius = state.radiusPx * 2.5;
+      const glow = ctxCluster.createRadialGradient(x, y, 0, x, y, glowRadius);
+      glow.addColorStop(0, state.color);
+      glow.addColorStop(0.4, state.color + '66');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctxCluster.fillStyle = glow;
+      ctxCluster.beginPath();
+      ctxCluster.arc(x, y, glowRadius, 0, Math.PI * 2);
+      ctxCluster.fill();
+
+      // 별 중심 코어
+      ctxCluster.fillStyle = '#ffffff';
+      ctxCluster.beginPath();
+      ctxCluster.arc(x, y, Math.max(1.1, state.radiusPx * 0.55), 0, Math.PI * 2);
+      ctxCluster.fill();
+    });
+
+    // 하단 현재 전향점 색지수 요약 오버레이
+    const mTo = getTurnOffMass(currentState.age);
+    const toBV = massToBV(mTo);
+    ctxCluster.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctxCluster.fillRect(10, h - 34, w - 20, 24);
+    ctxCluster.strokeStyle = 'rgba(51, 65, 85, 0.7)';
+    ctxCluster.strokeRect(10, h - 34, w - 20, 24);
+
+    ctxCluster.fillStyle = '#cbd5e1';
+    ctxCluster.font = '11px Pretendard, sans-serif';
+    ctxCluster.textAlign = 'center';
+    ctxCluster.fillText(
+      `전향점 질량: ${mTo.toFixed(2)} M☉   |   전향점 색지수 (B-V): ${toBV.toFixed(2)}`,
+      w / 2,
+      h - 18
+    );
+  }
+
+  function drawHRDiagram() {
+    if (!ctxHR || !hrCanvas) return;
+    const w = hrCanvas.width;
+    const h = hrCanvas.height;
+
+    const padL = 52;
+    const padR = 52;
+    const padT = 26;
+    const padB = 38;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const minBV = -0.4;
+    const maxBV = 2.0;
+    const minMag = -4;
+    const maxMag = 14;
+
+    const mapX = (bv) => padL + ((bv - minBV) / (maxBV - minBV)) * plotW;
+    const mapY = (mag) => padT + ((mag - minMag) / (maxMag - minMag)) * plotH;
+
+    ctxHR.clearRect(0, 0, w, h);
+
+    // 플롯 배경
+    ctxHR.fillStyle = '#030816';
+    ctxHR.fillRect(padL, padT, plotW, plotH);
+
+    // 수직 그리드 (색지수 B-V)
+    ctxHR.font = '10px Pretendard, sans-serif';
+    ctxHR.textAlign = 'center';
+    for (let bv = -0.4; bv <= 2.01; bv += 0.4) {
+      const x = mapX(bv);
+      ctxHR.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctxHR.beginPath();
+      ctxHR.moveTo(x, padT);
+      ctxHR.lineTo(x, padT + plotH);
+      ctxHR.stroke();
+
+      ctxHR.fillStyle = '#94a3b8';
+      ctxHR.fillText(bv.toFixed(1), x, padT + plotH + 14);
+    }
+
+    // X축 제목
+    ctxHR.fillStyle = '#cbd5e1';
+    ctxHR.font = 'bold 11px Pretendard, sans-serif';
+    ctxHR.fillText('색지수 (B - V)', padL + plotW / 2, h - 8);
+
+    // 오른쪽 Y축: 고정된 표준 절대등급 (M_V) 눈금 (1등급 간격)
+    ctxHR.textAlign = 'left';
+    for (let m = minMag; m <= maxMag; m += 1) {
+      const y = mapY(m);
+      ctxHR.strokeStyle = m % 2 === 0 ? 'rgba(148, 163, 184, 0.25)' : 'rgba(51, 65, 85, 0.18)';
+      ctxHR.beginPath();
+      ctxHR.moveTo(padL, y);
+      ctxHR.lineTo(padL + plotW, y);
+      ctxHR.stroke();
+
+      if (m % 2 === 0) {
+        ctxHR.fillStyle = '#c084fc';
+        ctxHR.font = '10px monospace';
+        ctxHR.fillText(m.toString(), padL + plotW + 6, y + 3);
+      }
+    }
+
+    // 오른쪽 축 라벨
+    ctxHR.save();
+    ctxHR.translate(w - 12, padT + plotH / 2);
+    ctxHR.rotate(Math.PI / 2);
+    ctxHR.fillStyle = '#c084fc';
+    ctxHR.font = 'bold 11px Pretendard, sans-serif';
+    ctxHR.textAlign = 'center';
+    ctxHR.fillText('절대등급 (M_V)', 0, 0);
+    ctxHR.restore();
+
+    // 왼쪽 Y축: 성단 이동(shift)과 함께 움직이는 겉보기등급 (m_V) 눈금
+    ctxHR.textAlign = 'right';
+    const minApparent = Math.floor(minMag + currentState.shift);
+    const maxApparent = Math.ceil(maxMag + currentState.shift);
+    for (let appM = minApparent; appM <= maxApparent; appM += 1) {
+      const plotM = appM - currentState.shift;
+      if (plotM < minMag || plotM > maxMag) continue;
+      const y = mapY(plotM);
+
+      ctxHR.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctxHR.beginPath();
+      ctxHR.moveTo(padL - 4, y);
+      ctxHR.lineTo(padL, y);
+      ctxHR.stroke();
+
+      if (appM % 2 === 0) {
+        ctxHR.fillStyle = '#fbbf24';
+        ctxHR.font = '10px monospace';
+        ctxHR.fillText(appM.toString(), padL - 7, y + 3);
+      }
+    }
+
+    // 왼쪽 축 라벨
+    ctxHR.save();
+    ctxHR.translate(14, padT + plotH / 2);
+    ctxHR.rotate(-Math.PI / 2);
+    ctxHR.fillStyle = '#fbbf24';
+    ctxHR.font = 'bold 11px Pretendard, sans-serif';
+    ctxHR.textAlign = 'center';
+    ctxHR.fillText('겉보기등급 (m_V)', 0, 0);
+    ctxHR.restore();
+
+    // 플롯 영역 클리핑 시작
+    ctxHR.save();
+    ctxHR.beginPath();
+    ctxHR.rect(padL, padT, plotW, plotH);
+    ctxHR.clip();
+
+    // 표준 주계열 기준선 (빨간색 점선)
+    ctxHR.strokeStyle = '#f43f5e';
+    ctxHR.lineWidth = 2.2;
+    ctxHR.setLineDash([6, 4]);
+    ctxHR.beginPath();
+    let started = false;
+    for (let bv = -0.3; bv <= 1.8; bv += 0.05) {
+      const mv = standardMainSequenceMV(bv);
+      const x = mapX(bv);
+      const y = mapY(mv);
+      if (!started) {
+        ctxHR.moveTo(x, y);
+        started = true;
+      } else {
+        ctxHR.lineTo(x, y);
+      }
+    }
+    ctxHR.stroke();
+    ctxHR.setLineDash([]);
+
+    // 성단 별 데이터 플롯
+    const preset = presets[currentState.presetKey];
+    stars.forEach(star => {
+      const state = getStarCurrentState(star, currentState.age, preset.trueModulus, currentState.shift);
+      if (state.stage === 'REMNANT') return;
+
+      const x = mapX(state.bv);
+      const y = mapY(state.plottedYValue);
+
+      ctxHR.fillStyle = state.color;
+      ctxHR.beginPath();
+      ctxHR.arc(x, y, state.stage === 'RG' ? 3.5 : 2.6, 0, Math.PI * 2);
+      ctxHR.fill();
+    });
+
+    // 전향점(Turn-off Point) 위치 강조 표시
+    const mTo = getTurnOffMass(currentState.age);
+    const toBV = massToBV(mTo);
+    const toAbsMV = standardMainSequenceMV(toBV);
+    const toApparentMV = toAbsMV + preset.trueModulus;
+    const toPlottedY = toApparentMV - currentState.shift;
+
+    const toX = mapX(toBV);
+    const toY = mapY(toPlottedY);
+
+    ctxHR.strokeStyle = '#38bdf8';
+    ctxHR.lineWidth = 1.6;
+    ctxHR.beginPath();
+    ctxHR.arc(toX, toY, 7, 0, Math.PI * 2);
+    ctxHR.stroke();
+
+    ctxHR.fillStyle = '#38bdf8';
+    ctxHR.font = 'bold 10px Pretendard, sans-serif';
+    ctxHR.textAlign = 'left';
+    ctxHR.fillText('전향점', toX + 10, toY + 3);
+
+    ctxHR.restore();
+
+    // 플롯 테두리
+    ctxHR.strokeStyle = '#334155';
+    ctxHR.lineWidth = 1;
+    ctxHR.strokeRect(padL, padT, plotW, plotH);
+
+    // 우측 상단 전향점 등급 배지 업데이트
+    const elMv = document.getElementById('readout-mv');
+    const elAbsMv = document.getElementById('readout-Mv');
+    if (elMv) elMv.innerText = `m_V = ${toApparentMV.toFixed(1)}`;
+    if (elAbsMv) elAbsMv.innerText = `M_V = ${toPlottedY.toFixed(1)}`;
+  }
+
+  // ------------------------------------------------------------------
+  // 4. UI 인터랙션 및 거리 계산 로직
+  // ------------------------------------------------------------------
+  function updateKaTeX() {
+    const formulaEl = document.getElementById('katex-formula');
+    const helpFormulaEl = document.getElementById('help-katex-formula');
+    if (window.katex) {
+      if (formulaEl) {
+        katex.render('m - M = -5 + 5\\log d', formulaEl, { throwOnError: false });
+      }
+      if (helpFormulaEl) {
+        katex.render('m - M = -5 + 5\\log d', helpFormulaEl, { throwOnError: false });
+      }
+    }
+  }
+
+  function selectPreset(key) {
+    currentState.presetKey = key;
+    const p = presets[key];
+    currentState.age = p.age;
+    currentState.shift = 0.0;
+    currentState.isPlaying = false;
+
+    // 버튼 스타일 업데이트
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.classList.remove('bg-blue-600', 'font-medium', 'text-white', 'shadow');
+      btn.classList.add('bg-slate-800', 'text-slate-300');
+    });
+    const activeBtn = document.getElementById(`btn-${key}`);
+    if (activeBtn) {
+      activeBtn.classList.remove('bg-slate-800', 'text-slate-300');
+      activeBtn.classList.add('bg-blue-600', 'font-medium', 'text-white', 'shadow');
+    }
+
+    document.getElementById('info-type').innerText = p.type;
+    document.getElementById('info-age').innerText = `약 ${formatAgeText(p.age)}`;
+    document.getElementById('info-true-modulus').innerText = `${p.trueModulus.toFixed(1)} mag`;
+
+    document.getElementById('slider-age').value = p.age;
+    document.getElementById('slider-shift').value = 0.0;
+    document.getElementById('val-age').innerText = formatAgeText(p.age);
+    document.getElementById('val-shift').innerText = `+0.0 mag`;
+    document.getElementById('input-modulus').value = '0.0';
+
+    const playBtn = document.getElementById('btn-play');
+    if (playBtn) playBtn.innerHTML = '<span>▶</span> 시간 재생';
+
+    // 결과 영역 초기화
+    document.getElementById('katex-result').innerHTML =
+      '<span class="text-slate-400">빨간색 기준선을 성단에 맞춘 뒤 거리지수를 입력하고 계산을 누르세요.</span>';
+    const badge = document.getElementById('accuracy-badge');
+    badge.className = 'hidden';
+
+    stars = generateClusterStars(key);
+  }
+
+  function togglePlay() {
+    currentState.isPlaying = !currentState.isPlaying;
+    const playBtn = document.getElementById('btn-play');
+    if (playBtn) {
+      playBtn.innerHTML = currentState.isPlaying
+        ? '<span>⏸</span> 일시 정지'
+        : '<span>▶</span> 시간 재생';
+    }
+  }
+
+  function resetSimulation() {
+    selectPreset(currentState.presetKey);
+  }
+
+  function calculateDistance() {
+    const inputVal = parseFloat(document.getElementById('input-modulus').value);
+    const resultEl = document.getElementById('katex-result');
+    const badgeEl = document.getElementById('accuracy-badge');
+
+    if (isNaN(inputVal)) {
+      resultEl.innerHTML = '<span class="text-rose-400">올바른 거리지수 수치를 입력하세요.</span>';
+      badgeEl.className = 'hidden';
+      return;
+    }
+
+    // d = 10^((m - M + 5) / 5) [pc]
+    const distPc = Math.pow(10, (inputVal + 5) / 5);
+    const distLy = distPc * 3.26156;
+
+    const trueMod = presets[currentState.presetKey].trueModulus;
+    const trueDistPc = Math.pow(10, (trueMod + 5) / 5);
+
+    // 거리지수 오차 기반 직관적 정확도 계산
+    const diff = Math.abs(inputVal - trueMod);
+    const accuracy = Math.max(0, Math.min(100, 100 - diff * 18));
+
+    const pcText = distPc >= 1000 ? Math.round(distPc).toLocaleString() : distPc.toFixed(1);
+    const lyText = distLy >= 1000 ? Math.round(distLy).toLocaleString() : distLy.toFixed(1);
+
+    resultEl.innerHTML = `
+      <span class="text-emerald-300 font-semibold">거리 d ≈ ${pcText} pc</span>
+      <span class="text-slate-400 ml-1.5">(약 ${lyText} 광년)</span>
+    `;
+
+    badgeEl.className = accuracy >= 90
+      ? 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-950 border border-emerald-600 text-emerald-300 whitespace-nowrap'
+      : 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-950 border border-amber-600 text-amber-300 whitespace-nowrap';
+    badgeEl.innerText = `정확도 ${accuracy.toFixed(0)}%`;
+  }
+
+  function toggleHelpModal() {
+    const modal = document.getElementById('helpModal');
+    if (modal) modal.classList.toggle('hidden');
+  }
+
+  let isPseudoFullscreen = false;
+
+  function updateFullscreenUI(active) {
+    const btn = document.getElementById('btn-fullscreen');
+    const container = document.getElementById('app-container');
+    if (btn) {
+      btn.innerHTML = active ? '🗗 전체화면 종료' : '⛶ 전체화면';
+    }
+    if (container) {
+      container.style.borderRadius = active ? '0px' : '12px';
+    }
+    handleResize();
+  }
+
+  function toggleFullScreen() {
+    const docEl = document.documentElement;
+    const isNativeFull = !!(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+    );
+
+    if (!isNativeFull && !isPseudoFullscreen) {
+      const req =
+        docEl.requestFullscreen ||
+        docEl.webkitRequestFullscreen ||
+        docEl.mozRequestFullScreen ||
+        docEl.msRequestFullscreen;
+
+      if (req) {
+        try {
+          const promise = req.call(docEl);
+          if (promise && typeof promise.catch === 'function') {
+            promise
+              .then(() => {
+                updateFullscreenUI(true);
+              })
+              .catch(() => {
+                // iframe 환경 등에서 브라우저 전체화면이 차단된 경우 화면 최대화 모드로 전환
+                isPseudoFullscreen = true;
+                updateFullscreenUI(true);
+              });
+            return;
+          }
+        } catch (e) {
+          // 폴백 처리
+        }
+      }
+      isPseudoFullscreen = true;
+      updateFullscreenUI(true);
+    } else {
+      const exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.mozCancelFullScreen ||
+        document.msExitFullscreen;
+
+      if (isNativeFull && exit) {
+        try {
+          exit.call(document);
+        } catch (e) {}
+      }
+      isPseudoFullscreen = false;
+      updateFullscreenUI(false);
+    }
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    const isNativeFull = !!document.fullscreenElement;
+    if (!isNativeFull) isPseudoFullscreen = false;
+    updateFullscreenUI(isNativeFull || isPseudoFullscreen);
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    const isNativeFull = !!document.webkitFullscreenElement;
+    if (!isNativeFull) isPseudoFullscreen = false;
+    updateFullscreenUI(isNativeFull || isPseudoFullscreen);
+  });
+
+  // ------------------------------------------------------------------
+  // 5. 탐구 문제 로직 및 플로팅 창 드래그 기능
+  // ------------------------------------------------------------------
+  const quizData = [
+    {
+      badge: '문제 1. 기본',
+      question: '전향점의 위치가 오른쪽 아래로 내려갈수록 성단의 나이가 어리다.',
+      options: ['O', 'X'],
+      answer: 1, // X
+      explanation: '전향점의 위치가 오른쪽 아래로 내려갈수록 이미 주계열성을 떠난 별이 많다는 것이기 때문에 나이가 많다.'
+    },
+    {
+      badge: '문제 2. 변화',
+      question: '성단의 나이가 많아질수록 성단에서 나타나는 변화로 옳은 것은?',
+      options: [
+        '1. 푸른색으로 변한다.',
+        '2. 붉은색으로 변한다.',
+        '3. 별들의 크기가 작아진다.'
+      ],
+      answer: 1, // 2번
+      explanation: '주계열성이 적색거성으로 진화하면서 별의 크기가 크게 팽창하고 표면 온도가 낮아지며 붉은색을 띠게 된다.'
+    },
+    {
+      badge: '문제 3. 적용',
+      question: '히아데스 성단의 나이가 130억 년일 때, 히아데스 성단의 전향점에 위치한 별들의 색지수와 같은 색지수를 가지는 표준 주계열성의 절대 등급은?',
+      options: [
+        '1. 약 5.2등급',
+        '2. 약 2.0등급',
+        '3. 약 -1.0등급',
+        '4. 약 9.5등급',
+        '5. 약 0.0등급'
+      ],
+      answer: 0, // 1번
+      explanation: '히아데스 성단의 나이를 조작하여 130억 년으로 증가시켰을 때 전향점에 위치한 별들의 색지수는 약 0.8이고, 이때 표준 주계열의 절대 등급은 약 5.2등급이다.'
+    }
+  ];
+
+  let quizState = {
+    currentIndex: 0,
+    selected: [null, null, null],
+    checked: [false, false, false]
+  };
+
+  function toggleQuizModal() {
+    const modal = document.getElementById('quizModal');
+    if (modal) {
+      modal.classList.toggle('hidden');
+      if (!modal.classList.contains('hidden')) {
+        renderQuiz();
+      }
+    }
+  }
+
+  function renderQuiz() {
+    const idx = quizState.currentIndex;
+    const item = quizData[idx];
+
+    document.getElementById('quiz-badge').innerText = item.badge;
+    document.getElementById('quiz-question').innerText = item.question;
+
+    const optionsEl = document.getElementById('quiz-options');
+    optionsEl.innerHTML = '';
+
+    item.options.forEach((optText, optIdx) => {
+      const isSelected = quizState.selected[idx] === optIdx;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `w-full text-left px-3 py-2 rounded-lg text-xs border transition ${
+        isSelected
+          ? 'bg-indigo-600/40 border-indigo-400 text-white font-semibold'
+          : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:bg-slate-800'
+      }`;
+      btn.innerText = optText;
+      btn.onclick = () => {
+        if (quizState.checked[idx]) return;
+        quizState.selected[idx] = optIdx;
+        renderQuiz();
+      };
+      optionsEl.appendChild(btn);
+    });
+
+    const feedbackEl = document.getElementById('quiz-feedback');
+    if (quizState.checked[idx]) {
+      const isCorrect = quizState.selected[idx] === item.answer;
+      feedbackEl.className = isCorrect
+        ? 'p-2.5 rounded-lg bg-emerald-950/80 border border-emerald-600/60 text-xs text-emerald-200 leading-relaxed'
+        : 'p-2.5 rounded-lg bg-rose-950/80 border border-rose-600/60 text-xs text-rose-200 leading-relaxed';
+      feedbackEl.innerHTML = `
+        <div class="font-bold mb-1">${isCorrect ? '⭕ 정답입니다!' : '❌ 오답입니다.'}</div>
+        <div>${item.explanation}</div>
+      `;
+    } else {
+      feedbackEl.className = 'hidden';
+      feedbackEl.innerHTML = '';
+    }
+
+    // 세 문제 모두 확인 완료 시 결과 요약 표시
+    const allChecked = quizState.checked.every(Boolean);
+    const summaryEl = document.getElementById('quiz-summary');
+    if (allChecked) {
+      const score = quizData.reduce((acc, q, i) => acc + (quizState.selected[i] === q.answer ? 1 : 0), 0);
+      document.getElementById('quiz-score-text').innerText = `총 ${quizData.length}문제 중 ${score}문제를 맞혔습니다!`;
+      summaryEl.classList.remove('hidden');
+    } else {
+      summaryEl.classList.add('hidden');
+    }
+
+    document.getElementById('btn-quiz-prev').disabled = idx === 0;
+    document.getElementById('btn-quiz-next').disabled = idx === quizData.length - 1;
+  }
+
+  function checkQuizAnswer() {
+    const idx = quizState.currentIndex;
+    if (quizState.selected[idx] === null) {
+      const feedbackEl = document.getElementById('quiz-feedback');
+      feedbackEl.className = 'p-2 rounded-lg bg-amber-950/80 border border-amber-600/60 text-xs text-amber-200';
+      feedbackEl.innerText = '먼저 보기를 선택해 주세요.';
+      return;
+    }
+    quizState.checked[idx] = true;
+    renderQuiz();
+  }
+
+  function prevQuiz() {
+    if (quizState.currentIndex > 0) {
+      quizState.currentIndex--;
+      renderQuiz();
+    }
+  }
+
+  function nextQuiz() {
+    if (quizState.currentIndex < quizData.length - 1) {
+      quizState.currentIndex++;
+      renderQuiz();
+    }
+  }
+
+  function resetQuiz() {
+    quizState = {
+      currentIndex: 0,
+      selected: [null, null, null],
+      checked: [false, false, false]
+    };
+    renderQuiz();
+  }
+
+  function initQuizDrag() {
+    const modal = document.getElementById('quizModal');
+    const header = document.getElementById('quizHeader');
+    if (!modal || !header) return;
+
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let origLeft = 0;
+    let origTop = 0;
+
+    header.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      origLeft = modal.offsetLeft;
+      origTop = modal.offsetTop;
+      modal.style.right = 'auto';
+      modal.style.left = `${origLeft}px`;
+      modal.style.top = `${origTop}px`;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const scale = currentState.scale || 1;
+      const dx = (e.clientX - startX) / scale;
+      const dy = (e.clientY - startY) / scale;
+      modal.style.left = `${Math.max(0, Math.min(900, origLeft + dx))}px`;
+      modal.style.top = `${Math.max(0, Math.min(500, origTop + dy))}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 6. 화면 스케일링 및 메인 루프
+  // ------------------------------------------------------------------
+  function handleResize() {
+    const container = document.getElementById('app-container');
+    if (!container) return;
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const scale = Math.min(scaleX, scaleY);
+    currentState.scale = scale;
+    container.style.transform = `scale(${scale})`;
+  }
+
+  function animate() {
+    if (currentState.isPlaying) {
+      currentState.age += 40;
+      if (currentState.age > 13000) {
+        currentState.age = 0;
+      }
+      document.getElementById('slider-age').value = currentState.age;
+      document.getElementById('val-age').innerText = formatAgeText(currentState.age);
+    }
+
+    drawCluster();
+    drawHRDiagram();
+    requestAnimationFrame(animate);
+  }
+
+  window.addEventListener('resize', handleResize);
+
+  window.onload = function () {
+    handleResize();
+
+    clusterCanvas = document.getElementById('clusterCanvas');
+    hrCanvas = document.getElementById('hrCanvas');
+    if (clusterCanvas) ctxCluster = clusterCanvas.getContext('2d');
+    if (hrCanvas) ctxHR = hrCanvas.getContext('2d');
+
+    document.getElementById('slider-age').addEventListener('input', (e) => {
+      currentState.age = parseFloat(e.target.value);
+      document.getElementById('val-age').innerText = formatAgeText(currentState.age);
+    });
+
+    document.getElementById('slider-shift').addEventListener('input', (e) => {
+      currentState.shift = parseFloat(e.target.value);
+      const sign = currentState.shift >= 0 ? '+' : '';
+      document.getElementById('val-shift').innerText = `${sign}${currentState.shift.toFixed(1)} mag`;
+      document.getElementById('input-modulus').value = currentState.shift.toFixed(1);
+    });
+
+    updateKaTeX();
+    selectPreset('pleiades');
+    initQuizDrag();
+    animate();
+  };
+</script>
+</body>
+</html>

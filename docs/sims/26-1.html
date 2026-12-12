@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행성우주과학 — 항성의 진화와 H-R도 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #03050a;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            transform-origin: center center;
+            flex-shrink: 0;
+            background-color: #04070e;
+            border-color: #17223b;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #11192e;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #6366f1;
+            border: 2px solid #e0e7ff;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(99, 102, 241, 0.75);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.16);
+        }
+        #ageSlider::-webkit-slider-thumb {
+            background: #06b6d4;
+            border-color: #cffafe;
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.75);
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+        .katex { font-size: 0.92em; }
+        /* Custom scrollbar for Explanation Modal */
+        #guideScrollBody::-webkit-scrollbar {
+            width: 6px;
+        }
+        #guideScrollBody::-webkit-scrollbar-track {
+            background: #050811;
+            border-radius: 999px;
+        }
+        #guideScrollBody::-webkit-scrollbar-thumb {
+            background: #17223b;
+            border-radius: 999px;
+        }
+        #guideScrollBody::-webkit-scrollbar-thumb:hover {
+            background: #26365c;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container" class="border rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+
+    <!-- Top Header Bar -->
+    <header class="h-12 py-2 bg-[#070b14] border-b border-[#17223b] px-5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 tracking-wide">
+                행성우주과학
+            </span>
+            <div class="flex items-baseline gap-2.5">
+                <h1 class="text-base font-bold text-white tracking-tight">항성의 진화와 H-R도 시뮬레이터</h1>
+                <span class="text-xs text-slate-400">질량별 진화 경로, 불안정대, 등시선 및 물리량 탐구</span>
+            </div>
+        </div>
+
+        <!-- Right Header Buttons: 탐구 문제, 설명, 전체화면 -->
+        <div class="flex items-center gap-2">
+            <button id="btnInquiry" onclick="toggleInquiryModal()" class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+                탐구 문제
+            </button>
+            <button id="btnGuide" onclick="toggleGuideModal()" class="px-3.5 py-1.5 text-xs font-semibold bg-[#0d1424] hover:bg-[#152038] text-slate-200 border border-[#17223b] rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                설명
+            </button>
+            <button id="btnFullscreen" onclick="toggleFullscreen()" class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/30 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+                전체화면
+            </button>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden bg-[#03050a]">
+
+        <!-- Left Column -->
+        <section class="col-span-4 bg-[#070b14] border border-[#17223b] rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
+            <div class="space-y-2">
+                <div class="flex items-center justify-between border-b border-[#17223b] pb-1">
+                    <h2 class="text-xs font-bold text-slate-200 tracking-wider flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        조작 변인 및 진화 제어
+                    </h2>
+                    <span id="massRegimeTag" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#0d1424] text-indigo-300 border border-[#17223b]">
+                        중·저질량 별
+                    </span>
+                </div>
+
+                <!-- Mass Control -->
+                <div class="bg-[#050811] border border-[#17223b] rounded-xl p-2 space-y-1">
+                    <div class="flex items-center justify-between">
+                        <label for="massSlider" class="text-xs font-semibold text-slate-200">
+                            초기 질량 (<span class="math-inline">$M$</span>)
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="massInput" min="0.10" max="60.00" step="0.01" value="1.00"
+                                class="w-16 bg-[#0d1424] border border-[#17223b] rounded px-1.5 py-0.5 text-right text-xs font-bold text-indigo-300 font-mono focus:border-indigo-500 focus:outline-none">
+                            <span class="text-xs font-semibold text-slate-400 math-inline">$M_\odot$</span>
+                        </div>
+                    </div>
+                    <input type="range" id="massSlider" min="0" max="1000" step="1" value="237" class="w-full cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400 font-mono px-0.5">
+                        <span>0.1</span>
+                        <span>1.0</span>
+                        <span>2.0</span>
+                        <span>15</span>
+                        <span>60 <span class="math-inline">$M_\odot$</span></span>
+                    </div>
+                </div>
+
+                <!-- Age & Non-Linear Evolutionary Timeline Slider (60% MS, 30% Post-MS, 10% Remnant) -->
+                <div class="bg-[#050811] border border-[#17223b] rounded-xl p-2 space-y-1">
+                    <div class="flex items-center justify-between">
+                        <label for="ageSlider" class="text-xs font-semibold text-slate-200">
+                            진화 나이 (<span class="math-inline">$t$</span>)
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="ageInput" min="0" max="20000" step="0.1" value="4600"
+                                class="w-20 bg-[#0d1424] border border-[#17223b] rounded px-1.5 py-0.5 text-right text-xs font-bold text-cyan-300 font-mono focus:border-cyan-500 focus:outline-none">
+                            <span class="text-[11px] font-semibold text-slate-400">백만 년</span>
+                        </div>
+                    </div>
+
+                    <input type="range" id="ageSlider" min="0" max="10000" step="1" value="2760" class="w-full cursor-pointer">
+
+                    <!-- Color-coded Segmented Timeline Bar (60% MS | 30% Post-MS | 10% Remnant) -->
+                    <div class="space-y-0.5 pt-0.5">
+                        <div id="timelineSegmentsBar" class="w-full h-2 rounded-md overflow-hidden flex border border-[#17223b]"></div>
+                        <div class="flex justify-between text-[9.5px] text-slate-400 font-medium">
+                            <span class="text-emerald-400">주계열 (60%)</span>
+                            <span class="text-amber-400">후기 진화 (30%)</span>
+                            <span class="text-purple-400">잔해 (10%)</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-0.5">
+                        <span id="ageBillionText" class="text-[11px] text-cyan-300/95 font-mono font-medium">(= 46.00억 년)</span>
+                        <div class="flex items-center gap-1">
+                            <button onclick="adjustAge(-10)" class="px-1.5 py-0.5 text-[10px] font-mono bg-[#0d1424] hover:bg-[#16223d] text-slate-200 rounded border border-[#17223b] transition cursor-pointer">-10</button>
+                            <button onclick="adjustAge(-1)" class="px-1.5 py-0.5 text-[10px] font-mono bg-[#0d1424] hover:bg-[#16223d] text-slate-200 rounded border border-[#17223b] transition cursor-pointer">-1</button>
+                            <button onclick="adjustAge(1)" class="px-1.5 py-0.5 text-[10px] font-mono bg-[#0d1424] hover:bg-[#16223d] text-slate-200 rounded border border-[#17223b] transition cursor-pointer">+1</button>
+                            <button onclick="adjustAge(10)" class="px-1.5 py-0.5 text-[10px] font-mono bg-[#0d1424] hover:bg-[#16223d] text-slate-200 rounded border border-[#17223b] transition cursor-pointer">+10</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Playback & Isochrone Controls -->
+                <div class="grid grid-cols-12 gap-1.5">
+                    <button id="btnPlayPause" onclick="togglePlayback()" class="col-span-8 py-1.5 px-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+                        <span id="playIcon">▶</span>
+                        <span id="playLabel">진화 재생</span>
+                    </button>
+                    <button onclick="resetToZeroAge()" class="col-span-4 py-1.5 px-2 bg-[#0d1424] hover:bg-[#16223d] text-slate-200 text-xs font-semibold rounded-lg border border-[#17223b] transition cursor-pointer">
+                        처음으로
+                    </button>
+                </div>
+
+                <!-- 10 Representative Star Presets (2 rows x 5 columns grid) -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-slate-400">대표 항성 프리셋 (10종)</span>
+                        <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="isochroneToggle" onchange="drawHRCanvas()" class="rounded border-[#17223b] bg-[#0d1424] text-indigo-500 focus:ring-0 cursor-pointer">
+                            <span>등시선 표시</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1">
+                        <!-- Row 1 -->
+                        <button onclick="applyPreset(0.12, 4850)" title="프록시마 센타우리: 0.12 M☉, 48.5억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-rose-950/60 border border-[#17223b] hover:border-rose-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-rose-300 leading-tight truncate">프록시마</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">0.12M☉</div>
+                        </button>
+                        <button onclick="applyPreset(0.82, 600)" title="에리다누스자리 엡실론: 0.82 M☉, 6억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-orange-950/60 border border-[#17223b] hover:border-orange-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-orange-200 leading-tight truncate">ε 에리다니</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">0.82M☉</div>
+                        </button>
+                        <button onclick="applyPreset(1.00, 4600)" title="태양 (Sun): 1.00 M☉, 46억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-amber-950/60 border border-[#17223b] hover:border-amber-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-amber-200 leading-tight truncate">태양</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">1.00M☉</div>
+                        </button>
+                        <button onclick="applyPreset(1.10, 4850)" title="센타우루스자리 알파 A: 1.10 M☉, 48.5억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-yellow-950/60 border border-[#17223b] hover:border-yellow-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-yellow-200 leading-tight truncate">α 센타우리A</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">1.10M☉</div>
+                        </button>
+                        <button onclick="applyPreset(1.50, 1870)" title="프로키온 A: 1.50 M☉, 18.7억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-lime-950/60 border border-[#17223b] hover:border-lime-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-lime-200 leading-tight truncate">프로키온 A</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">1.50M☉</div>
+                        </button>
+                        <!-- Row 2 -->
+                        <button onclick="applyPreset(2.06, 240)" title="시리우스 A: 2.06 M☉, 2.4억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-sky-950/60 border border-[#17223b] hover:border-sky-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-sky-200 leading-tight truncate">시리우스 A</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">2.06M☉</div>
+                        </button>
+                        <button onclick="applyPreset(2.14, 455)" title="베가 (직녀성): 2.14 M☉, 4.55억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-cyan-950/60 border border-[#17223b] hover:border-cyan-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-cyan-200 leading-tight truncate">베가</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">2.14M☉</div>
+                        </button>
+                        <button onclick="applyPreset(5.00, 152)" title="알비레오 A: 5.00 M☉, 1.52억 년" class="px-1 py-1.5 bg-[#050811] hover:bg-orange-950/60 border border-[#17223b] hover:border-orange-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-orange-300 leading-tight truncate">알비레오 A</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">5.00M☉</div>
+                        </button>
+                        <button onclick="applyPreset(7.20, 12.5)" title="스피카 B: 7.20 M☉, 1250만 년" class="px-1 py-1.5 bg-[#050811] hover:bg-blue-950/60 border border-[#17223b] hover:border-blue-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-blue-300 leading-tight truncate">스피카 B</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">7.20M☉</div>
+                        </button>
+                        <button onclick="applyPreset(16.50, 10)" title="베텔게우스: 16.50 M☉, 1000만 년" class="px-1 py-1.5 bg-[#050811] hover:bg-red-950/60 border border-[#17223b] hover:border-red-500/60 rounded-lg text-center transition cursor-pointer">
+                            <div class="text-[10px] font-bold text-red-300 leading-tight truncate">베텔게우스</div>
+                            <div class="text-[8.5px] font-mono text-slate-400 mt-0.5">16.5M☉</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-[#0a101d] border border-[#17223b] rounded-lg px-2.5 py-1.5 text-[10.5px] text-indigo-200/90 leading-snug">
+                <span class="font-bold text-indigo-300">H-R도 직접 선택:</span> 오른쪽 H-R도 위 임의의 지점을 클릭하면 정확히 그 위치의 온도·광도·반지름과 가장 가까운 질량·나이를 산출합니다.
+            </div>
+        </section>
+
+        <!-- Center Column: Star Visual Box & Live Substituted KaTeX Formulas -->
+        <section class="col-span-3 bg-[#070b14] border border-[#17223b] rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
+            <div class="flex items-center justify-between border-b border-[#17223b] pb-1">
+                <h2 class="text-xs font-bold text-slate-200 tracking-wider flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    항성 시각화
+                </h2>
+                <div class="flex items-center gap-1">
+                    <span id="cepheidBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/60 animate-pulse">
+                        세페이드
+                    </span>
+                    <span id="stageBadge" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/70">
+                        주계열성
+                    </span>
+                </div>
+            </div>
+
+            <!-- Star Canvas -->
+            <div class="relative flex-1 my-1.5 bg-[#03050a] rounded-xl border border-[#17223b] flex items-center justify-center overflow-hidden">
+                <canvas id="starCanvas" class="w-full h-full"></canvas>
+
+                <div class="absolute top-1.5 left-2 text-[10px] text-slate-300 font-mono bg-[#0a101d]/90 px-1.5 py-0.5 rounded border border-[#17223b]">
+                    <span id="visualRadiusLabel" class="text-cyan-300 font-bold">1.00</span> <span class="math-inline">$R_\odot$</span>
+                </div>
+
+                <div class="absolute top-1.5 right-2 text-[10px] text-slate-300 font-mono bg-[#0a101d]/90 px-1.5 py-0.5 rounded border border-[#17223b]">
+                    <span id="visualProgressLabel" class="text-indigo-300 font-bold">27.6%</span>
+                </div>
+
+                <div id="cepheidPeriodOverlay" class="hidden absolute bottom-1.5 left-2 text-[9.5px] text-amber-200 font-mono bg-amber-950/90 px-1.5 py-0.5 rounded border border-amber-500/50">
+                    주기 <span class="math-inline">$P$</span>: <span id="cepheidPeriodVal" class="font-bold text-amber-300">5.4일</span>
+                </div>
+
+                <div class="absolute bottom-1.5 right-2 text-[10px] text-slate-300 font-mono bg-[#0a101d]/90 px-1.5 py-0.5 rounded border border-[#17223b]">
+                    <span id="visualTempLabel" class="text-amber-300 font-bold">5,772 K</span> · <span id="visualSpecLabel" class="font-bold">G2V</span>
+                </div>
+            </div>
+
+            <!-- Live Substituted Physics Formula Cards -->
+            <div class="space-y-1.5 shrink-0">
+                <!-- Mass-Luminosity + Live Substitution -->
+                <div class="bg-[#050811] border border-[#17223b] rounded-xl p-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-bold text-slate-300">구간별 질량-광도 관계</span>
+                        <span id="activeExponentBadge" class="text-[9.5px] font-mono font-bold px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-300 border border-indigo-700/60">
+                            a = 4.0
+                        </span>
+                    </div>
+                    <div class="bg-[#0d1424] rounded-lg py-1 px-1 text-center text-slate-100 text-[9.5px] overflow-hidden">
+                        <span class="katex-block" data-expr="L_{\text{ZAMS}}=\begin{cases}0.238M^{2.3}&(M<0.43)\\1.00M^{4.0}&(0.43\le M<2)\\1.414M^{3.5}&(2\le M<55)\\31609M^{1.0}&(M\ge 55)\end{cases}"></span>
+                    </div>
+                    <div id="liveLumFormula" class="mt-1 text-[9.5px] font-mono text-cyan-300 text-right truncate">
+                        L_ZAMS = 1.00×(1.00)^4.0 = 1.00 L☉
+                    </div>
+                </div>
+
+                <!-- Stefan-Boltzmann + Main Sequence Lifetime Live Substitution -->
+                <div class="bg-[#050811] border border-[#17223b] rounded-xl p-2 space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold text-slate-300">슈테판-볼츠만 & 주계열 수명</span>
+                    </div>
+                    <div class="bg-[#0d1424] rounded-lg py-1 px-1 text-center text-slate-100 text-[9.5px]">
+                        <span class="katex-block" data-expr="R=\sqrt{L}\left(\frac{5772}{T}\right)^2,\;\tau_{\text{MS}}=10000\frac{M}{L_{\text{ZAMS}}}"></span>
+                    </div>
+                    <div class="text-[9.5px] font-mono pt-0.5 space-y-0.5">
+                        <div id="liveRadFormula" class="text-amber-300 truncate">R = √1.00×(5772/5772)² = 1.00 R☉</div>
+                        <div id="liveLifeFormula" class="text-emerald-300 truncate">τ_MS = 10,000 Myr</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Column: Telemetry Cards & Interactive 2D H-R Diagram -->
+        <section class="col-span-5 bg-[#070b14] border border-[#17223b] rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
+            <div class="flex items-center justify-between border-b border-[#17223b] pb-1">
+                <h2 class="text-xs font-bold text-slate-200 tracking-wider flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    산출 물리량 및 H-R도
+                </h2>
+                <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                    <span id="customPointBadge" class="hidden px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-600/60 font-semibold">임의 지점 고정</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span>진행 경로</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-dashed border-slate-400 inline-block"></span>예정 경로</span>
+                </div>
+            </div>
+
+            <!-- 6 Readout Cards -->
+            <div class="grid grid-cols-3 gap-1.5 my-1.5 shrink-0">
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">표면온도 (<span class="math-inline">$T_{\text{eff}}$</span>)</span>
+                    <span id="readoutTemp" class="text-sm font-bold text-amber-300 font-mono">5,772 K</span>
+                </div>
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">분광형 (광도계급)</span>
+                    <span id="readoutSpectral" class="text-sm font-bold text-amber-200 font-mono">G형 (G2V)</span>
+                </div>
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">광도 (<span class="math-inline">$L$</span>)</span>
+                    <span class="text-sm font-bold text-cyan-300 font-mono"><span id="readoutLum">1.00</span> <span class="math-inline">$L_\odot$</span></span>
+                </div>
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">반지름 (<span class="math-inline">$R$</span>)</span>
+                    <span class="text-sm font-bold text-cyan-300 font-mono"><span id="readoutRadius">1.00</span> <span class="math-inline">$R_\odot$</span></span>
+                </div>
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">절대등급 (<span class="math-inline">$M_V$</span>)</span>
+                    <span id="readoutMag" class="text-sm font-bold text-purple-300 font-mono">+4.83 mag</span>
+                </div>
+                <div class="bg-[#050811] border border-[#17223b] rounded-lg px-2.5 py-1.5">
+                    <span class="text-[10px] text-slate-400 block">주계열 수명 (<span class="math-inline">$\tau_{\text{MS}}$</span>)</span>
+                    <span id="readoutLifespan" class="text-xs font-bold text-emerald-300 font-mono leading-tight block mt-0.5">10,000 백만 년</span>
+                </div>
+            </div>
+
+            <!-- Interactive 2D H-R Diagram Canvas -->
+            <div class="relative flex-1 bg-[#03050a] rounded-xl border border-[#17223b] overflow-hidden">
+                <canvas id="hrCanvas" class="w-full h-full cursor-crosshair"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <!-- Floating Draggable "탐구 문제" Window -->
+    <div id="inquiryWindow" class="hidden absolute z-40 w-[355px] bg-[#070b14]/95 backdrop-blur-md border border-[#17223b] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden" style="left: 440px; top: 68px;">
+        <div id="inquiryDragHandle" class="bg-[#0d1424] border-b border-[#17223b] px-3.5 py-2 flex items-center justify-between cursor-move">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="text-xs font-bold text-white tracking-wide">탐구 문제</span>
+                <span class="text-[10px] text-slate-400">(드래그 이동)</span>
+            </div>
+            <button onclick="closeInquiryModal()" class="px-2 py-0.5 text-xs font-semibold text-slate-300 hover:text-white bg-[#152038] hover:bg-rose-600/80 rounded transition cursor-pointer">
+                닫기
+            </button>
+        </div>
+
+        <div class="p-3.5 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="qNumberLabel" class="font-bold text-indigo-300 text-xs">문제 1 / 3</span>
+                    <span id="qStageBadge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-950 text-sky-300 border border-sky-700/70">기본</span>
+                </div>
+                <span id="qStatusTag" class="text-[11px] text-slate-400 font-medium">풀이 중</span>
+            </div>
+
+            <div id="qText" class="bg-[#050811] border border-[#17223b] rounded-lg p-3 text-slate-100 font-medium leading-relaxed text-[12.5px]"></div>
+
+            <div id="qOptions" class="space-y-1.5"></div>
+
+            <div>
+                <button id="btnCheckAnswer" onclick="checkCurrentAnswer()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-[#0d1424] disabled:text-slate-500 text-white font-bold rounded-lg transition cursor-pointer">
+                    정답 확인
+                </button>
+            </div>
+
+            <div id="qFeedbackBox" class="hidden rounded-lg p-2.5 border space-y-1 leading-relaxed">
+                <div id="qResultHeader" class="font-bold text-xs"></div>
+                <div id="qExplanationText" class="text-slate-200 text-[11.5px]"></div>
+            </div>
+
+            <div id="qCompletionBox" class="hidden bg-emerald-950/60 border border-emerald-700/70 rounded-lg p-2.5 space-y-2 text-center">
+                <div id="qScoreText" class="font-bold text-emerald-300 text-xs"></div>
+                <button onclick="resetQuiz()" class="px-3.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+                    다시 풀기
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-[#17223b]">
+                <button id="btnPrevQ" onclick="navigateQuestion(-1)" class="px-3 py-1 bg-[#0d1424] hover:bg-[#16223d] disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-semibold rounded-lg border border-[#17223b] transition cursor-pointer">
+                    이전
+                </button>
+                <div class="flex items-center gap-1.5" id="qDots"></div>
+                <button id="btnNextQ" onclick="navigateQuestion(1)" class="px-3 py-1 bg-[#0d1424] hover:bg-[#16223d] disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-semibold rounded-lg border border-[#17223b] transition cursor-pointer">
+                    다음
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guide Modal ("설명") -->
+    <div id="guideModal" onclick="if(event.target === this) toggleGuideModal()" class="hidden absolute inset-0 bg-[#03050a]/85 backdrop-blur-sm z-50 flex items-center justify-center p-5">
+        <div class="bg-[#070b14] border border-[#17223b] rounded-2xl w-[660px] max-h-[640px] shadow-[0_24px_60px_rgba(0,0,0,0.92)] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="bg-[#0a101d] border-b border-[#17223b] px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 class="text-base font-bold text-white flex items-center gap-2.5 tracking-tight">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+                    시뮬레이션 설명
+                </h3>
+                <button onclick="toggleGuideModal()" class="px-3 py-1 text-xs font-semibold text-slate-200 hover:text-white bg-[#0d1424] hover:bg-[#16223d] border border-[#17223b] rounded-lg transition cursor-pointer">
+                    닫기
+                </button>
+            </div>
+
+            <!-- Scrollable Content Body -->
+            <div id="guideScrollBody" class="p-5 overflow-y-auto space-y-4 text-[14.5px] text-slate-200 leading-[1.7] select-text">
+                <!-- 1. 목적 -->
+                <section class="bg-[#0a101d] border border-[#17223b] rounded-xl p-4 space-y-1.5">
+                    <h4 class="text-[15px] font-bold text-indigo-300 flex items-center gap-2">
+                        <span class="w-1.5 h-4 rounded-full bg-indigo-400 inline-block"></span>
+                        목적
+                    </h4>
+                    <p class="text-slate-200">
+                        항성의 질량, 나이를 H-R도와 연관시키고, 이를 통해 항성의 진화 모습을 알 수 있도록 한다. 이를 통하여 다양한 조건을 변화시켜봄으로써, 산개성단과 구상성단에 있는 별들의 진화 과정을 알 수 있다.
+                    </p>
+                </section>
+
+                <!-- 2. 원리와 수식 -->
+                <section class="bg-[#0a101d] border border-[#17223b] rounded-xl p-4 space-y-2">
+                    <h4 class="text-[15px] font-bold text-cyan-300 flex items-center gap-2">
+                        <span class="w-1.5 h-4 rounded-full bg-cyan-400 inline-block"></span>
+                        원리와 수식
+                    </h4>
+                    <div class="text-slate-200 space-y-2">
+                        <p>
+                            구간별 질량-광도 관계($L=k \cdot M^a$: $L$은 태양광도, $k$는 $M$에 따라 변하는 상수, $M$는 태양질량, $a$는 $M$에 따라 변하는 상수), 슈테판-볼츠만 법칙을 변형한 식: $R=\sqrt{L}\times(5772/T)^2$, $R$은 태양반지름, $L$은 태양광도, $T$는 온도($\text{K}$)이다.
+                        </p>
+                        <div class="bg-[#050811] border border-[#17223b] rounded-lg py-2 px-3 text-center text-cyan-200">
+                            $$\tau_{\text{MS}} = 10000 \times (M / L_{\text{ZAMS}})\text{ Myr}$$
+                        </div>
+                        <p>
+                            타우MS는 백만년, $M$은 태양질량, $L_{\text{ZAMS}}$는 영년주계열광도<br>
+                            보그트-러셀 정리라 불리는 초기질량 결정 원리를 사용하였다.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- 3. 사용 방법 -->
+                <section class="bg-[#0a101d] border border-[#17223b] rounded-xl p-4 space-y-1.5">
+                    <h4 class="text-[15px] font-bold text-emerald-300 flex items-center gap-2">
+                        <span class="w-1.5 h-4 rounded-full bg-emerald-400 inline-block"></span>
+                        사용 방법
+                    </h4>
+                    <p class="text-slate-200">
+                        초기질량과 항성나이를 입력하거나, 프리셋을 정하면 H-R도 상에 얼마나 진화되었는지가 뜨고, 이로 유도되는 다양한 항성에 대한 물리량이 나온다. 진화 재생을 누르면 적당한 속도로 진화가 되고, 이에 따라 항성의 모양 등이 변화한다. H-R도 상의 점을 클릭하면, 해당 점에 대한 항성의 정보를 입력하여 나이와 질량, 그리고 다양한 물리량을 산출한다.
+                    </p>
+                </section>
+
+                <!-- 4. 한계점 -->
+                <section class="bg-[#0a101d] border border-[#17223b] rounded-xl p-4 space-y-1.5">
+                    <h4 class="text-[15px] font-bold text-amber-300 flex items-center gap-2">
+                        <span class="w-1.5 h-4 rounded-full bg-amber-400 inline-block"></span>
+                        한계점
+                    </h4>
+                    <p class="text-slate-200">
+                        기본적으로 일차변인은 나이와 질량 뿐이다. 나머지 조건은 고려하지 않고 단순화 하였다. 그래서 알비레오A 같은 쌍성계의 예외적인 경우가 잘 드러맞지 않는다. 또, 항성에서 방출하는 물질(태양풍, CME 등)으로 인한 질량 손실이 실제로 있는데 없다고 단순화해서, 별의 질량이 항상 일정한 오차가 존재한다.  초기 화학조성 등은 고려하지 않았다. 스피카 같은 쌍성계는 질량이동이 일어날 수 있다고 하는데, 이 또한 고려하지 않았다.
+                    </p>
+                </section>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-[#0a101d] border-t border-[#17223b] px-5 py-3 flex justify-end shrink-0">
+                <button onclick="toggleGuideModal()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/* =========================================================================
+   1. RESPONSIVE 1280x720 VIEWPORT SCALING & FULLSCREEN
+   ========================================================================= */
+let currentAppScale = 1.0;
+
+function updateViewportScale() {
+    const container = document.getElementById('app-container');
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    currentAppScale = Math.min(scaleX, scaleY) * 0.985;
+    container.style.transform = `scale(${currentAppScale})`;
+}
+
+function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+}
+
+window.addEventListener('resize', () => {
+    updateViewportScale();
+    rebuildTrackCache();
+    drawStarCanvas();
+    drawHRCanvas();
+});
+
+/* =========================================================================
+   2. CONTINUOUS ASTROPHYSICS ENGINE & CACHED EVOLUTIONARY TRACKS
+   ========================================================================= */
+const T_SUN = 5772;
+const MV_SUN = 4.83;
+
+const simState = {
+    mass: 1.00,
+    progressU: 0.276, // 0..1 along non-linear timeline (0.60 = TAMS, 0.90 = Remnant start)
+    ageMyr: 4600,
+    temp: T_SUN,
+    luminosity: 1.00,
+    radius: 1.00,
+    absMag: MV_SUN,
+    spectralType: 'G형',
+    spectralSubtype: 'G2V',
+    stage: '주계열성',
+    lifespanMyr: 10000,
+    totalSpanMyr: 13800,
+    activeExponent: 4.0,
+    inInstabilityStrip: false,
+    cepheidPeriodDays: null,
+    customHRPoint: null // { T, L } when user directly clicks a point on H-R diagram
+};
+
+// Cached track for current mass (recomputed ONLY when mass changes to prevent playback jitter)
+let cachedTrack = {
+    mass: null,
+    regimeName: '',
+    segments: [], // { name, uStart, uEnd, color, ageStart, ageEnd }
+    samples: []   // Dense array of { u, ageMyr, temp, lum, radius, absMag, stage, hrX, hrY }
+};
+
+let isPlaying = false;
+let lastFrameTime = null;
+let animFrameId = null;
+
+// Piecewise Power-Logarithmic Mass Slider: 0..500 -> 0.10..2.00 M_sun; 500..1000 -> 2.00..60.00 M_sun
+function sliderToMass(val) {
+    const v = Math.max(0, Math.min(1000, Number(val)));
+    if (v <= 500) {
+        return 0.10 + (v / 500) * 1.90;
+    } else {
+        const t = (v - 500) / 500;
+        return 2.00 + Math.pow(t, 2.3) * 58.00;
+    }
+}
+
+function massToSlider(m) {
+    const clamped = Math.max(0.10, Math.min(60.00, Number(m)));
+    if (clamped <= 2.00) {
+        return Math.round(((clamped - 0.10) / 1.90) * 500);
+    } else {
+        const t = Math.pow((clamped - 2.00) / 58.00, 1 / 2.3);
+        return Math.round(500 + t * 500);
+    }
+}
+
+// Exact Continuous Piecewise Mass-Luminosity Relation
+function getZAMSLuminosityAndExp(m) {
+    if (m < 0.43) {
+        return { lum: 0.238 * Math.pow(m, 2.3), exp: 2.3 };
+    } else if (m < 2.0) {
+        return { lum: 1.00 * Math.pow(m, 4.0), exp: 4.0 };
+    } else if (m < 55.0) {
+        return { lum: 1.414 * Math.pow(m, 3.5), exp: 3.5 };
+    } else {
+        return { lum: 31609 * Math.pow(m, 1.0), exp: 1.0 };
+    }
+}
+
+// Calibrated ZAMS radius relation so that:
+// - M = 1.00 M_sun, age = 4600 Myr -> T = 5772 K, L = 1.00 L_sun, R = 1.00 R_sun
+// - M = 11.43 M_sun, age = 12.5 Myr -> T ≈ 25166 K, R ≈ 7.50 R_sun, L ≈ 20350 L_sun
+function getZAMSRadius(m) {
+    if (m <= 1.0) {
+        return Math.pow(m, 0.78);
+    } else if (m <= 2.5) {
+        return Math.pow(m, 0.54);
+    } else {
+        // Smooth transition toward massive B/O ZAMS radii
+        const r25 = Math.pow(2.5, 0.54);
+        return r25 * Math.pow(m / 2.5, 0.562);
+    }
+}
+
+// Main Sequence Lifetime tau_MS = 10000 * (M / L_ZAMS) Myr (no artificial 3 Myr clamp)
+function getMSLifespanMyr(m, lumZAMS) {
+    return 10000 * (m / lumZAMS);
+}
+
+function lerp(a, b, t) {
+    const c = Math.max(0, Math.min(1, t));
+    return a + (b - a) * c;
+}
+
+function logLerp(a, b, t) {
+    const c = Math.max(0, Math.min(1, t));
+    return Math.exp(Math.log(Math.max(1e-8, a)) * (1 - c) + Math.log(Math.max(1e-8, b)) * c);
+}
+
+function smoothstep(e0, e1, x) {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+}
+
+function classifySpectral(temp, stage) {
+    let main = 'M', sub = 5;
+    if (temp >= 30000) {
+        main = 'O'; sub = Math.max(2, Math.min(9, Math.round(9 - ((temp - 30000) / 25000) * 7)));
+    } else if (temp >= 10000) {
+        main = 'B'; sub = Math.max(0, Math.min(9, Math.round(9 - ((temp - 10000) / 20000) * 9)));
+    } else if (temp >= 7500) {
+        main = 'A'; sub = Math.max(0, Math.min(9, Math.round(9 - ((temp - 7500) / 2500) * 9)));
+    } else if (temp >= 6000) {
+        main = 'F'; sub = Math.max(0, Math.min(9, Math.round(9 - ((temp - 6000) / 1500) * 9)));
+    } else if (temp >= 5200) {
+        main = 'G'; sub = Math.max(0, Math.min(9, Math.round(9 - ((temp - 5200) / 800) * 9)));
+    } else if (temp >= 3700) {
+        main = 'K'; sub = Math.max(0, Math.min(9, Math.round(9 - ((temp - 3700) / 1500) * 9)));
+    } else {
+        main = 'M'; sub = Math.max(0, Math.min(9, Math.round(9 - (Math.max(0, temp - 2400) / 1300) * 9)));
+    }
+
+    if (stage.includes('헬륨 백색왜성')) return { main: 'D형 (He WD)', code: `DB${sub}` };
+    if (stage.includes('C/O 백색왜성')) return { main: 'D형 (C/O WD)', code: `DA${sub}` };
+    if (stage.includes('O-Ne-Mg 백색왜성')) return { main: 'D형 (O-Ne-Mg WD)', code: `DO${sub}` };
+    if (stage.includes('중성자별')) return { main: '중성자별', code: 'PSR' };
+    if (stage.includes('블랙홀')) return { main: '블랙홀', code: 'BH' };
+    if (stage.includes('초신성 폭발')) return { main: '초신성', code: 'SN' };
+    if (stage.includes('행성상성운')) return { main: '행성상성운', code: 'PN' };
+
+    let lumClass = 'V';
+    if (stage.includes('준거성')) lumClass = 'IV';
+    else if (stage.includes('적색거성') || stage.includes('점근거성') || stage.includes('수평가지')) lumClass = 'III';
+    else if (stage.includes('초거성')) lumClass = 'Ia';
+    else if (stage.includes('울프-레이에')) lumClass = 'WN';
+
+    return { main: `${main}형`, code: `${main}${sub}${lumClass}` };
+}
+
+// Build Mass-Regime Segment Definitions (60% MS, 30% Post-MS equally divided, 10% Remnant)
+function buildRegimeDefinition(mass, tauMS) {
+    let regimeName = '';
+    let postStages = [];
+    let remnantStage = { name: '', color: '#a855f7', durMyr: 0 };
+
+    if (mass < 0.5) {
+        regimeName = '극저질량 (<0.5 M☉)';
+        postStages = [
+            { name: '준거성 전환', color: '#f59e0b', durMyr: tauMS * 0.12 }
+        ];
+        remnantStage = { name: '헬륨 백색왜성 (He WD)', color: '#c084fc', durMyr: Math.max(3000, tauMS * 0.25) };
+    } else if (mass < 8.0) {
+        regimeName = '중·저질량 (0.5~8 M☉)';
+        const postTotal = tauMS * 0.32;
+        postStages = [
+            { name: '준거성', color: '#eab308', durMyr: postTotal * 0.22 },
+            { name: '적색거성 (RGB)', color: '#f97316', durMyr: postTotal * 0.30 },
+            { name: '수평가지 (HB)', color: '#fb7185', durMyr: postTotal * 0.26 },
+            { name: '점근거성가지 (AGB)', color: '#ef4444', durMyr: postTotal * 0.16 },
+            { name: '행성상성운 (PN)', color: '#14b8a6', durMyr: postTotal * 0.06 }
+        ];
+        remnantStage = { name: 'C/O 백색왜성', color: '#a855f7', durMyr: Math.max(3500, tauMS * 0.45) };
+    } else if (mass < 10.5) {
+        regimeName = '초점근거성 (8~10.5 M☉)';
+        const postTotal = tauMS * 0.14;
+        postStages = [
+            { name: '청색초거성', color: '#38bdf8', durMyr: postTotal * 0.24 },
+            { name: '황색초거성', color: '#facc15', durMyr: postTotal * 0.20 },
+            { name: '적색초거성', color: '#f97316', durMyr: postTotal * 0.44 },
+            { name: '초신성 폭발', color: '#f43f5e', durMyr: postTotal * 0.12 }
+        ];
+        remnantStage = { name: 'O-Ne-Mg 백색왜성', color: '#818cf8', durMyr: tauMS * 0.35 };
+    } else if (mass < 20.0) {
+        regimeName = '대질량 (10.5~20 M☉)';
+        const postTotal = tauMS * 0.14;
+        postStages = [
+            { name: '청색초거성', color: '#38bdf8', durMyr: postTotal * 0.24 },
+            { name: '황색초거성', color: '#facc15', durMyr: postTotal * 0.20 },
+            { name: '적색초거성', color: '#f97316', durMyr: postTotal * 0.44 },
+            { name: '초신성 폭발', color: '#f43f5e', durMyr: postTotal * 0.12 }
+        ];
+        remnantStage = { name: '중성자별', color: '#22d3ee', durMyr: tauMS * 0.35 };
+    } else {
+        regimeName = '초대질량 (≥20 M☉)';
+        const postTotal = tauMS * 0.14;
+        postStages = [
+            { name: '청색초거성', color: '#38bdf8', durMyr: postTotal * 0.22 },
+            { name: '황색초거성', color: '#facc15', durMyr: postTotal * 0.18 },
+            { name: '적색초거성 / 울프-레이에', color: '#fb923c', durMyr: postTotal * 0.48 },
+            { name: '초신성 폭발', color: '#f43f5e', durMyr: postTotal * 0.12 }
+        ];
+        remnantStage = { name: '블랙홀', color: '#94a3b8', durMyr: tauMS * 0.35 };
+    }
+
+    const segments = [];
+    // 1. Main Sequence: u in [0.00, 0.60]
+    segments.push({
+        name: '주계열성',
+        uStart: 0.00,
+        uEnd: 0.60,
+        color: '#10b981',
+        ageStart: 0,
+        ageEnd: tauMS
+    });
+
+    // 2. Post-MS stages: u in [0.60, 0.90] divided equally in slider width
+    const postUWidth = 0.30 / postStages.length;
+    let curAge = tauMS;
+    postStages.forEach((st, idx) => {
+        const u0 = 0.60 + idx * postUWidth;
+        const u1 = (idx === postStages.length - 1) ? 0.90 : (u0 + postUWidth);
+        segments.push({
+            name: st.name,
+            uStart: u0,
+            uEnd: u1,
+            color: st.color,
+            ageStart: curAge,
+            ageEnd: curAge + st.durMyr
+        });
+        curAge += st.durMyr;
+    });
+
+    // 3. Final Remnant: u in [0.90, 1.00]
+    segments.push({
+        name: remnantStage.name,
+        uStart: 0.90,
+        uEnd: 1.00,
+        color: remnantStage.color,
+        ageStart: curAge,
+        ageEnd: curAge + remnantStage.durMyr
+    });
+
+    return {
+        regimeName,
+        segments,
+        totalSpanMyr: curAge + remnantStage.durMyr
+    };
+}
+
+// Convert progress u (0..1) <-> physical age (Myr) using segments
+function uToAgeMyr(u, segments) {
+    const cu = Math.max(0, Math.min(1, u));
+    for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        if (cu <= s.uEnd || i === segments.length - 1) {
+            const localP = (cu - s.uStart) / Math.max(1e-9, s.uEnd - s.uStart);
+            return s.ageStart + localP * (s.ageEnd - s.ageStart);
+        }
+    }
+    return segments[segments.length - 1].ageEnd;
+}
+
+function ageMyrToU(ageMyr, segments) {
+    const maxAge = segments[segments.length - 1].ageEnd;
+    const ca = Math.max(0, Math.min(maxAge, ageMyr));
+    for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        if (ca <= s.ageEnd || i === segments.length - 1) {
+            const localP = (ca - s.ageStart) / Math.max(1e-9, s.ageEnd - s.ageStart);
+            return s.uStart + localP * (s.uEnd - s.uStart);
+        }
+    }
+    return 1.0;
+}
+
+// Evaluate physical (T, L, R, M_v, stage) at progress u for a given mass
+function evaluateStarAtU(mass, u, regimeDef) {
+    const cu = Math.max(0, Math.min(1, u));
+    const { lum: lumZAMS } = getZAMSLuminosityAndExp(mass);
+    const radZAMS = getZAMSRadius(mass);
+    const wHigh = smoothstep(1.3, 2.5, mass);
+
+    // End of Main Sequence (TAMS) physical values
+    const fL_low_end = 1.0 + 0.42 * (1.0 - 0.46);
+    const fR_low_end = 1.0 + 0.24 * (1.0 - 0.46);
+    const fL_high_end = 1.0 + 3.25 * Math.pow(1.0, 1.35);
+    const fR_high_end = 1.0 + 1.56 * Math.pow(1.0, 1.45);
+
+    const L_TAMS = lumZAMS * lerp(fL_low_end, fL_high_end, wHigh);
+    const R_TAMS = radZAMS * lerp(fR_low_end, fR_high_end, wHigh);
+    const T_TAMS = T_SUN * Math.pow(L_TAMS / (R_TAMS * R_TAMS), 0.25);
+
+    // Find active segment
+    let segIdx = 0;
+    for (let i = 0; i < regimeDef.segments.length; i++) {
+        if (cu <= regimeDef.segments[i].uEnd || i === regimeDef.segments.length - 1) {
+            segIdx = i;
+            break;
+        }
+    }
+    const seg = regimeDef.segments[segIdx];
+    const p = Math.max(0, Math.min(1, (cu - seg.uStart) / Math.max(1e-9, seg.uEnd - seg.uStart)));
+    const ageMyr = seg.ageStart + p * (seg.ageEnd - seg.ageStart);
+
+    let lum = lumZAMS;
+    let radius = radZAMS;
+    let temp = T_SUN;
+    const stage = seg.name;
+
+    if (cu <= 0.60) {
+        // Main Sequence (tau = cu / 0.60 in 0..1)
+        const tau = cu / 0.60;
+        const fL_low = 1.0 + 0.42 * (tau - 0.46);
+        const fR_low = 1.0 + 0.24 * (tau - 0.46);
+        const fL_high = 1.0 + 3.25 * Math.pow(tau, 1.35);
+        const fR_high = 1.0 + 1.56 * Math.pow(tau, 1.45);
+
+        lum = lumZAMS * lerp(fL_low, fL_high, wHigh);
+        radius = radZAMS * lerp(fR_low, fR_high, wHigh);
+        temp = T_SUN * Math.pow(lum / (radius * radius), 0.25);
+
+    } else if (mass < 0.5) {
+        // Regime 1: M < 0.5 M_sun
+        if (stage === '준거성 전환') {
+            lum = logLerp(L_TAMS, L_TAMS * 2.4, p);
+            temp = lerp(T_TAMS, 4400, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else {
+            // He White Dwarf
+            const wdMass = Math.max(0.22, mass * 0.85);
+            radius = 0.0135 * Math.pow(0.6 / wdMass, 1 / 3);
+            temp = logLerp(26000, 4800, p);
+            lum = (radius * radius) * Math.pow(temp / T_SUN, 4);
+        }
+
+    } else if (mass < 8.0) {
+        // Regime 2: 0.5 <= M < 8.0 M_sun
+        const L_SGB_end = L_TAMS * 1.25;
+        const T_SGB_end = Math.min(T_TAMS * 0.88, 4950);
+        const L_RGB_tip = Math.max(L_TAMS * 5.8, 920 * Math.pow(mass, 0.65));
+        const T_RGB_tip = Math.max(3200, 3700 - 110 * Math.log10(Math.max(0.5, mass)));
+        const L_HB = Math.max(45, 48 * Math.pow(mass, 0.48));
+        const T_HB = mass < 1.5 ? lerp(4950, 6100, (mass - 0.5) / 1.0) : lerp(5300, 8600, (mass - 1.5) / 6.5);
+        const L_AGB_tip = L_RGB_tip * 2.6;
+        const T_AGB_tip = Math.max(2900, T_RGB_tip - 280);
+
+        if (stage === '준거성') {
+            lum = logLerp(L_TAMS, L_SGB_end, p);
+            temp = lerp(T_TAMS, T_SGB_end, Math.pow(p, 0.85));
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '적색거성 (RGB)') {
+            lum = logLerp(L_SGB_end, L_RGB_tip, Math.pow(p, 1.15));
+            temp = lerp(T_SGB_end, T_RGB_tip, Math.pow(p, 0.72));
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '수평가지 (HB)') {
+            const arch = Math.sin(p * Math.PI);
+            lum = L_HB * (1.0 + 0.16 * arch);
+            temp = T_HB + 650 * arch;
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '점근거성가지 (AGB)') {
+            lum = logLerp(L_HB, L_AGB_tip, Math.pow(p, 1.1));
+            temp = lerp(T_HB, T_AGB_tip, Math.pow(p, 0.68));
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '행성상성운 (PN)') {
+            lum = logLerp(L_AGB_tip, L_AGB_tip * 0.22, p);
+            temp = logLerp(T_AGB_tip, 55000, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else {
+            // C/O White Dwarf Cooling Track
+            const wdMass = Math.min(1.25, 0.50 + 0.095 * mass);
+            radius = 0.0124 * Math.pow(0.6 / wdMass, 1 / 3);
+            temp = logLerp(36000, 4600, Math.pow(p, 0.72));
+            lum = (radius * radius) * Math.pow(temp / T_SUN, 4);
+        }
+
+    } else {
+        // Regimes 3, 4, 5: M >= 8.0 M_sun
+        const L_SG = L_TAMS * 2.15;
+        const T_BSG_end = Math.min(T_TAMS * 0.64, 11200);
+
+        if (stage === '청색초거성') {
+            lum = logLerp(L_TAMS, L_SG, p);
+            temp = logLerp(T_TAMS, T_BSG_end, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '황색초거성') {
+            lum = L_SG * (1.0 + 0.08 * p);
+            temp = logLerp(T_BSG_end, 5200, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '적색초거성') {
+            lum = L_SG * (1.08 + 0.22 * p);
+            temp = lerp(5200, 3500, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '적색초거성 / 울프-레이에') {
+            if (p < 0.5) {
+                const subP = p / 0.5;
+                lum = L_SG * (1.08 + 0.20 * subP);
+                temp = lerp(5200, 3550, subP);
+            } else {
+                const subP = (p - 0.5) / 0.5;
+                lum = L_SG * 1.28;
+                temp = logLerp(3550, 38000, subP);
+            }
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === '초신성 폭발') {
+            const peakLum = Math.max(L_SG * 35, 2.5e8);
+            lum = p < 0.3 ? logLerp(L_SG * 1.3, peakLum, p / 0.3) : logLerp(peakLum, 150, (p - 0.3) / 0.7);
+            temp = lerp(28000, 12000, p);
+            radius = Math.sqrt(lum) * Math.pow(T_SUN / temp, 2);
+        } else if (stage === 'O-Ne-Mg 백색왜성') {
+            radius = 0.0072;
+            temp = logLerp(42000, 7500, Math.pow(p, 0.75));
+            lum = (radius * radius) * Math.pow(temp / T_SUN, 4);
+        } else if (stage === '중성자별') {
+            radius = 1.6e-5;
+            temp = logLerp(45000, 12000, Math.pow(p, 0.7));
+            lum = (radius * radius) * Math.pow(temp / T_SUN, 4);
+        } else {
+            // Black Hole
+            radius = 4.24e-6 * mass;
+            temp = 2600;
+            lum = 1e-5;
+        }
+    }
+
+    const absMag = MV_SUN - 2.5 * Math.log10(Math.max(1e-7, lum));
+    return {
+        u: cu,
+        ageMyr,
+        temp: Math.round(temp),
+        luminosity: lum,
+        radius,
+        absMag,
+        stage
+    };
+}
+
+// Classify evolutionary region directly from an arbitrary clicked (T, L) on the H-R diagram
+function classifyStageFromHRPoint(temp, lum, matchedStage) {
+    // White dwarf lower-left region
+    if (lum < 0.15 && temp > 4500) {
+        if (temp > 25000) return 'O-Ne-Mg 백색왜성';
+        if (lum < 0.003 && temp > 10000) return 'C/O 백색왜성';
+        return 'C/O 백색왜성';
+    }
+    // Supergiant upper region
+    if (lum >= 8000) {
+        if (temp >= 10000) return '청색초거성';
+        if (temp >= 5000) return '황색초거성';
+        return '적색초거성';
+    }
+    // Red Giant / AGB upper-right region
+    if (lum >= 12 && temp < 5200) {
+        return lum > 600 ? '점근거성가지 (AGB)' : '적색거성 (RGB)';
+    }
+    // Horizontal branch
+    if (lum >= 30 && lum <= 150 && temp >= 5200 && temp <= 9000) {
+        return '수평가지 (HB)';
+    }
+    // Subgiant bridge
+    if (lum >= 1.5 && lum < 25 && temp >= 4800 && temp <= 6600 && matchedStage === '준거성') {
+        return '준거성';
+    }
+    return matchedStage || '주계열성';
+}
+
+// Check if (temp, luminosity) lies inside the Cepheid Instability Strip & compute pulsation period
+function evaluateInstabilityStrip(temp, lum, stage) {
+    if (lum < 80 || lum > 150000) return { inside: false, periodDays: null };
+    if (stage.includes('백색왜성') || stage.includes('중성자별') || stage.includes('블랙홀') || stage.includes('행성상성운')) {
+        return { inside: false, periodDays: null };
+    }
+    const logL = Math.log10(lum);
+    const centerT = 6450 - 330 * (logL - 2.0);
+    const halfWidthT = 560;
+    if (Math.abs(temp - centerT) <= halfWidthT) {
+        const logP = (logL - 2.48) / 1.12;
+        const periodDays = Math.max(0.5, Math.pow(10, logP));
+        return { inside: true, periodDays };
+    }
+    return { inside: false, periodDays: null };
+}
+
+/* =========================================================================
+   3. H-R DIAGRAM COORDINATE TRANSFORMS & TRACK CACHE BUILDER
+   ========================================================================= */
+const hrCanvas = document.getElementById('hrCanvas');
+const hrCtx = hrCanvas.getContext('2d');
+const hrMargin = { top: 26, right: 44, bottom: 34, left: 46 };
+const HR_MIN_LOG_T = Math.log10(2500);
+const HR_MAX_LOG_T = Math.log10(45000);
+const HR_MIN_LOG_L = -5.0;
+const HR_MAX_LOG_L = 6.5;
+
+function getHrLogicalSize() {
+    const rect = hrCanvas.getBoundingClientRect();
+    const w = hrCanvas.clientWidth || (rect.width / currentAppScale) || 480;
+    const h = hrCanvas.clientHeight || (rect.height / currentAppScale) || 460;
+    return { w, h };
+}
+
+function tempToHrX(temp, w) {
+    const clampedT = Math.max(2500, Math.min(45000, temp));
+    const norm = (HR_MAX_LOG_T - Math.log10(clampedT)) / (HR_MAX_LOG_T - HR_MIN_LOG_T);
+    return hrMargin.left + norm * (w - hrMargin.left - hrMargin.right);
+}
+
+function hrXToTemp(x, w) {
+    const plotW = w - hrMargin.left - hrMargin.right;
+    const norm = Math.max(0, Math.min(1, (x - hrMargin.left) / plotW));
+    const logT = HR_MAX_LOG_T - norm * (HR_MAX_LOG_T - HR_MIN_LOG_T);
+    return Math.pow(10, logT);
+}
+
+function lumToHrY(lum, h) {
+    const logL = Math.max(HR_MIN_LOG_L, Math.min(HR_MAX_LOG_L, Math.log10(Math.max(1e-6, lum))));
+    const norm = (HR_MAX_LOG_L - logL) / (HR_MAX_LOG_L - HR_MIN_LOG_L);
+    return hrMargin.top + norm * (h - hrMargin.top - hrMargin.bottom);
+}
+
+function hrYToLum(y, h) {
+    const plotH = h - hrMargin.top - hrMargin.bottom;
+    const norm = Math.max(0, Math.min(1, (y - hrMargin.top) / plotH));
+    const logL = HR_MAX_LOG_L - norm * (HR_MAX_LOG_L - HR_MIN_LOG_L);
+    return Math.pow(10, logL);
+}
+
+// Rebuild cachedTrack ONLY when mass changes (or viewport resizes)
+function rebuildTrackCache() {
+    const m = simState.mass;
+    const { lum: lumZAMS } = getZAMSLuminosityAndExp(m);
+    const tauMS = getMSLifespanMyr(m, lumZAMS);
+    const regimeDef = buildRegimeDefinition(m, tauMS);
+    const { w, h } = getHrLogicalSize();
+
+    const samples = [];
+    const totalSamples = 240;
+    for (let i = 0; i <= totalSamples; i++) {
+        const u = i / totalSamples;
+        const st = evaluateStarAtU(m, u, regimeDef);
+        samples.push({
+            ...st,
+            hrX: tempToHrX(st.temp, w),
+            hrY: lumToHrY(st.luminosity, h)
+        });
+    }
+
+    cachedTrack = {
+        mass: m,
+        regimeName: regimeDef.regimeName,
+        segments: regimeDef.segments,
+        totalSpanMyr: regimeDef.totalSpanMyr,
+        tauMS,
+        samples
+    };
+
+    renderTimelineSegmentsBar();
+}
+
+function renderTimelineSegmentsBar() {
+    const bar = document.getElementById('timelineSegmentsBar');
+    if (!bar || !cachedTrack.segments.length) return;
+    bar.innerHTML = '';
+    cachedTrack.segments.forEach(seg => {
+        const widthPct = (seg.uEnd - seg.uStart) * 100;
+        const div = document.createElement('div');
+        div.style.width = `${widthPct}%`;
+        div.style.backgroundColor = seg.color;
+        div.title = `${seg.name}`;
+        div.className = 'h-full opacity-85 border-r border-slate-950/60 last:border-r-0';
+        bar.appendChild(div);
+    });
+}
+
+/* =========================================================================
+   4. STATE SYNCHRONIZATION, PRESETS & JITTER-FREE PLAYBACK
+   ========================================================================= */
+const massSlider = document.getElementById('massSlider');
+const massInput = document.getElementById('massInput');
+const ageSlider = document.getElementById('ageSlider');
+const ageInput = document.getElementById('ageInput');
+
+function formatLuminosity(lum) {
+    if (lum >= 1000) return Math.round(lum).toLocaleString();
+    if (lum >= 10) return lum.toFixed(1);
+    if (lum >= 0.01) return lum.toFixed(2);
+    return lum.toExponential(2);
+}
+
+function formatRadius(rad) {
+    if (rad >= 100) return Math.round(rad).toLocaleString();
+    if (rad >= 10) return rad.toFixed(1);
+    if (rad >= 0.005) return rad.toFixed(3).replace(/0$/, '');
+    return rad.toExponential(2);
+}
+
+function formatLifespan(myr) {
+    if (myr >= 100) return `${Math.round(myr).toLocaleString()} 백만 년`;
+    if (myr >= 10) return `${myr.toFixed(1)} 백만 년`;
+    return `${myr.toFixed(2)} 백만 년`;
+}
+
+function syncUI(source = 'init') {
+    // Clear customHRPoint whenever user manipulates sliders, inputs, playback, or presets
+    if (source !== 'hrClick') {
+        simState.customHRPoint = null;
+    }
+
+    let m = simState.mass;
+    let massChanged = false;
+
+    if (source === 'massSlider') {
+        m = Number(sliderToMass(massSlider.value).toFixed(2));
+        massInput.value = m.toFixed(2);
+        massChanged = true;
+    } else if (source === 'massInput') {
+        m = Math.max(0.10, Math.min(60.00, parseFloat(massInput.value) || 1.00));
+        massInput.value = m.toFixed(2);
+        massSlider.value = massToSlider(m);
+        massChanged = true;
+    } else if (source === 'preset' || source === 'hrClick') {
+        massChanged = true;
+    }
+
+    if (massChanged || cachedTrack.mass !== m) {
+        simState.mass = m;
+        rebuildTrackCache();
+    }
+
+    // Update age input max bound from cachedTrack
+    const maxAge = cachedTrack.totalSpanMyr;
+    ageInput.max = maxAge.toFixed(2);
+    ageInput.step = maxAge <= 50 ? 0.05 : (maxAge <= 500 ? 0.5 : 1);
+
+    if (source === 'ageSlider') {
+        simState.progressU = parseFloat(ageSlider.value) / 10000;
+        simState.ageMyr = uToAgeMyr(simState.progressU, cachedTrack.segments);
+        ageInput.value = simState.ageMyr < 100 ? simState.ageMyr.toFixed(2) : Math.round(simState.ageMyr);
+    } else if (source === 'ageInput') {
+        const clampedAge = Math.max(0, Math.min(maxAge, parseFloat(ageInput.value) || 0));
+        simState.ageMyr = clampedAge;
+        simState.progressU = ageMyrToU(clampedAge, cachedTrack.segments);
+        ageSlider.value = Math.round(simState.progressU * 10000);
+    } else if (source === 'playback') {
+        simState.ageMyr = uToAgeMyr(simState.progressU, cachedTrack.segments);
+        ageSlider.value = Math.round(simState.progressU * 10000);
+        ageInput.value = simState.ageMyr < 100 ? simState.ageMyr.toFixed(2) : Math.round(simState.ageMyr);
+    } else if (source === 'preset' || source === 'init' || source === 'hrClick') {
+        simState.progressU = ageMyrToU(simState.ageMyr, cachedTrack.segments);
+        ageSlider.value = Math.round(simState.progressU * 10000);
+        ageInput.value = simState.ageMyr < 100 ? simState.ageMyr.toFixed(2) : Math.round(simState.ageMyr);
+    } else {
+        simState.ageMyr = uToAgeMyr(simState.progressU, cachedTrack.segments);
+        ageSlider.value = Math.round(simState.progressU * 10000);
+        ageInput.value = simState.ageMyr < 100 ? simState.ageMyr.toFixed(2) : Math.round(simState.ageMyr);
+    }
+
+    const regimeDef = { segments: cachedTrack.segments };
+    const evaluated = evaluateStarAtU(simState.mass, simState.progressU, regimeDef);
+    const { lum: lumZAMS, exp } = getZAMSLuminosityAndExp(simState.mass);
+
+    // If user clicked an exact point on the H-R diagram, honor that exact (T, L) and derive R, M_v, spectral class!
+    let finalTemp = evaluated.temp;
+    let finalLum = evaluated.luminosity;
+    let finalRadius = evaluated.radius;
+    let finalAbsMag = evaluated.absMag;
+    let finalStage = evaluated.stage;
+
+    const customPointBadge = document.getElementById('customPointBadge');
+    if (simState.customHRPoint) {
+        finalTemp = Math.round(simState.customHRPoint.T);
+        finalLum = simState.customHRPoint.L;
+        finalRadius = Math.sqrt(finalLum) * Math.pow(T_SUN / finalTemp, 2);
+        finalAbsMag = MV_SUN - 2.5 * Math.log10(Math.max(1e-7, finalLum));
+        finalStage = classifyStageFromHRPoint(finalTemp, finalLum, evaluated.stage);
+        customPointBadge.classList.remove('hidden');
+    } else {
+        customPointBadge.classList.add('hidden');
+    }
+
+    const spec = classifySpectral(finalTemp, finalStage);
+    const ceph = evaluateInstabilityStrip(finalTemp, finalLum, finalStage);
+
+    Object.assign(simState, {
+        temp: finalTemp,
+        luminosity: finalLum,
+        radius: finalRadius,
+        absMag: finalAbsMag,
+        stage: finalStage,
+        lifespanMyr: cachedTrack.tauMS,
+        totalSpanMyr: cachedTrack.totalSpanMyr,
+        spectralType: spec.main,
+        spectralSubtype: spec.code,
+        activeExponent: exp,
+        inInstabilityStrip: ceph.inside,
+        cepheidPeriodDays: ceph.periodDays
+    });
+
+    // Update UI Readouts
+    document.getElementById('massRegimeTag').textContent = cachedTrack.regimeName;
+    document.getElementById('ageBillionText').textContent = `(= ${(simState.ageMyr / 100).toFixed(2)}억 년)`;
+
+    // Stage badge
+    const stageBadge = document.getElementById('stageBadge');
+    stageBadge.textContent = simState.stage;
+    if (simState.stage === '주계열성') {
+        stageBadge.className = 'px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/70';
+    } else if (simState.stage.includes('거성') || simState.stage.includes('수평가지')) {
+        stageBadge.className = 'px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-rose-950 text-rose-300 border border-rose-700/70';
+    } else if (simState.stage.includes('초거성') || simState.stage.includes('울프')) {
+        stageBadge.className = 'px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-950 text-amber-300 border border-amber-700/70';
+    } else {
+        stageBadge.className = 'px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-purple-950 text-purple-300 border border-purple-700/70';
+    }
+
+    // Cepheid badge & period overlay
+    const cepheidBadge = document.getElementById('cepheidBadge');
+    const cepheidOverlay = document.getElementById('cepheidPeriodOverlay');
+    if (simState.inInstabilityStrip) {
+        cepheidBadge.classList.remove('hidden');
+        cepheidOverlay.classList.remove('hidden');
+        document.getElementById('cepheidPeriodVal').textContent = `${simState.cepheidPeriodDays.toFixed(1)}일`;
+    } else {
+        cepheidBadge.classList.add('hidden');
+        cepheidOverlay.classList.add('hidden');
+    }
+
+    document.getElementById('visualRadiusLabel').textContent = formatRadius(simState.radius);
+    document.getElementById('visualProgressLabel').textContent = `${(simState.progressU * 100).toFixed(1)}%`;
+    document.getElementById('visualTempLabel').textContent = `${simState.temp.toLocaleString()} K`;
+    document.getElementById('visualSpecLabel').textContent = simState.spectralSubtype;
+
+    // Live Substituted Formulas
+    const coeff = simState.mass < 0.43 ? '0.238' : (simState.mass < 2.0 ? '1.00' : (simState.mass < 55.0 ? '1.414' : '31609'));
+    document.getElementById('activeExponentBadge').textContent = `a = ${exp}`;
+    document.getElementById('liveLumFormula').textContent =
+        `L_ZAMS = ${coeff}×(${simState.mass.toFixed(2)})^${exp} = ${formatLuminosity(lumZAMS)} L☉`;
+    document.getElementById('liveRadFormula').textContent =
+        `R = √${formatLuminosity(simState.luminosity)}×(5772/${simState.temp})² = ${formatRadius(simState.radius)} R☉`;
+    document.getElementById('liveLifeFormula').textContent =
+        `τ_MS = ${formatLifespan(simState.lifespanMyr)}`;
+
+    // 6 Telemetry Cards
+    document.getElementById('readoutTemp').textContent = `${simState.temp.toLocaleString()} K`;
+    document.getElementById('readoutSpectral').textContent = `${simState.spectralType} (${simState.spectralSubtype})`;
+    document.getElementById('readoutLum').textContent = formatLuminosity(simState.luminosity);
+    document.getElementById('readoutRadius').textContent = formatRadius(simState.radius);
+    document.getElementById('readoutMag').textContent = `${simState.absMag >= 0 ? '+' : ''}${simState.absMag.toFixed(2)} mag`;
+    document.getElementById('readoutLifespan').textContent = formatLifespan(simState.lifespanMyr);
+
+    drawStarCanvas();
+    drawHRCanvas();
+}
+
+massSlider.addEventListener('input', () => { stopPlayback(); syncUI('massSlider'); });
+massInput.addEventListener('change', () => { stopPlayback(); syncUI('massInput'); });
+ageSlider.addEventListener('input', () => { stopPlayback(); syncUI('ageSlider'); });
+ageInput.addEventListener('change', () => { stopPlayback(); syncUI('ageInput'); });
+
+function adjustAge(deltaMyr) {
+    stopPlayback();
+    const maxA = cachedTrack.totalSpanMyr;
+    const nextAge = Math.max(0, Math.min(maxA, simState.ageMyr + deltaMyr));
+    ageInput.value = nextAge;
+    syncUI('ageInput');
+}
+
+function applyPreset(m, ageMyr) {
+    stopPlayback();
+    simState.customHRPoint = null;
+    simState.mass = m;
+    massSlider.value = massToSlider(m);
+    massInput.value = m.toFixed(2);
+    rebuildTrackCache();
+
+    const maxA = cachedTrack.totalSpanMyr;
+    simState.ageMyr = Math.max(0, Math.min(maxA, ageMyr));
+    syncUI('preset');
+}
+
+function resetToZeroAge() {
+    stopPlayback();
+    simState.customHRPoint = null;
+    simState.progressU = 0;
+    simState.ageMyr = 0;
+    syncUI('init');
+}
+
+// Smooth Jitter-Free Playback via requestAnimationFrame
+function togglePlayback() {
+    if (isPlaying) {
+        stopPlayback();
+    } else {
+        simState.customHRPoint = null;
+        if (simState.progressU >= 0.999) {
+            simState.progressU = 0;
+        }
+        isPlaying = true;
+        document.getElementById('playIcon').textContent = '⏸';
+        document.getElementById('playLabel').textContent = '일시정지';
+        lastFrameTime = performance.now();
+        animFrameId = requestAnimationFrame(playbackLoop);
+    }
+}
+
+function stopPlayback() {
+    isPlaying = false;
+    if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+    }
+    document.getElementById('playIcon').textContent = '▶';
+    document.getElementById('playLabel').textContent = '진화 재생';
+}
+
+function playbackLoop(now) {
+    if (!isPlaying) return;
+    const dt = (now - lastFrameTime) / 1000;
+    lastFrameTime = now;
+
+    const speed = 1 / 14.0;
+    simState.progressU += dt * speed;
+
+    if (simState.progressU >= 1.0) {
+        simState.progressU = 1.0;
+        syncUI('playback');
+        stopPlayback();
+        return;
+    }
+
+    syncUI('playback');
+    animFrameId = requestAnimationFrame(playbackLoop);
+}
+
+/* =========================================================================
+   5. STAR VISUALIZATION CANVAS
+   ========================================================================= */
+const starCanvas = document.getElementById('starCanvas');
+const starCtx = starCanvas.getContext('2d');
+
+function kelvinToRGB(kelvin) {
+    const temp = Math.max(2400, Math.min(45000, kelvin)) / 100;
+    let r, g, b;
+    if (temp <= 66) {
+        r = 255;
+        g = 99.4708025861 * Math.log(temp) - 161.1195681661;
+    } else {
+        r = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+        g = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+    }
+    if (temp >= 66) b = 255;
+    else if (temp <= 19) b = 0;
+    else b = 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+
+    return {
+        r: Math.round(Math.max(0, Math.min(255, r))),
+        g: Math.round(Math.max(0, Math.min(255, g))),
+        b: Math.round(Math.max(0, Math.min(255, b)))
+    };
+}
+
+function drawStarCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = starCanvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const w = starCanvas.clientWidth || (rect.width / currentAppScale);
+    const h = starCanvas.clientHeight || (rect.height / currentAppScale);
+    starCanvas.width = Math.round(w * dpr);
+    starCanvas.height = Math.round(h * dpr);
+    starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = w / 2;
+    const cy = h / 2;
+    starCtx.clearRect(0, 0, w, h);
+
+    // Background stars
+    starCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    [[0.12, 0.22, 1.1], [0.85, 0.18, 1.3], [0.22, 0.80, 1.0], [0.78, 0.76, 1.2], [0.15, 0.55, 0.9], [0.88, 0.48, 1.0]].forEach(([sx, sy, sr]) => {
+        starCtx.beginPath();
+        starCtx.arc(w * sx, h * sy, sr, 0, Math.PI * 2);
+        starCtx.fill();
+    });
+
+    // Solar reference ring (1.00 R_sun = 24px)
+    const solarRefPx = 24;
+    starCtx.save();
+    starCtx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    starCtx.setLineDash([4, 4]);
+    starCtx.lineWidth = 1;
+    starCtx.beginPath();
+    starCtx.arc(cx, cy, solarRefPx, 0, Math.PI * 2);
+    starCtx.stroke();
+    starCtx.restore();
+
+    if (simState.stage.includes('블랙홀')) {
+        const bhR = 16;
+        const disk = starCtx.createRadialGradient(cx, cy, bhR, cx, cy, bhR * 3.4);
+        disk.addColorStop(0, 'rgba(251, 146, 60, 0.95)');
+        disk.addColorStop(0.4, 'rgba(245, 158, 11, 0.42)');
+        disk.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        starCtx.fillStyle = disk;
+        starCtx.beginPath();
+        starCtx.ellipse(cx, cy, bhR * 3.4, bhR * 1.15, -0.25, 0, Math.PI * 2);
+        starCtx.fill();
+
+        starCtx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        starCtx.lineWidth = 2;
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, bhR + 1.5, 0, Math.PI * 2);
+        starCtx.stroke();
+
+        starCtx.fillStyle = '#000';
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, bhR, 0, Math.PI * 2);
+        starCtx.fill();
+        return;
+    }
+
+    if (simState.stage.includes('중성자별')) {
+        const snr = starCtx.createRadialGradient(cx, cy, 10, cx, cy, 68);
+        snr.addColorStop(0, 'rgba(125, 211, 252, 0.25)');
+        snr.addColorStop(0.68, 'rgba(244, 63, 94, 0.22)');
+        snr.addColorStop(0.86, 'rgba(56, 189, 248, 0.35)');
+        snr.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        starCtx.fillStyle = snr;
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, 68, 0, Math.PI * 2);
+        starCtx.fill();
+
+        starCtx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+        starCtx.lineWidth = 2;
+        starCtx.beginPath();
+        starCtx.moveTo(cx - 46, cy - 28);
+        starCtx.lineTo(cx + 46, cy + 28);
+        starCtx.stroke();
+
+        starCtx.fillStyle = '#e0f2fe';
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, 5, 0, Math.PI * 2);
+        starCtx.fill();
+        return;
+    }
+
+    if (simState.stage.includes('초신성 폭발')) {
+        const flash = starCtx.createRadialGradient(cx, cy, 5, cx, cy, 80);
+        flash.addColorStop(0, '#ffffff');
+        flash.addColorStop(0.35, 'rgba(125, 211, 252, 0.85)');
+        flash.addColorStop(0.7, 'rgba(244, 63, 94, 0.45)');
+        flash.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        starCtx.fillStyle = flash;
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, 80, 0, Math.PI * 2);
+        starCtx.fill();
+        return;
+    }
+
+    if (simState.stage.includes('행성상성운')) {
+        const pn = starCtx.createRadialGradient(cx, cy, 12, cx, cy, 68);
+        pn.addColorStop(0, 'rgba(56, 189, 248, 0.15)');
+        pn.addColorStop(0.55, 'rgba(45, 212, 191, 0.45)');
+        pn.addColorStop(0.82, 'rgba(244, 114, 182, 0.35)');
+        pn.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        starCtx.fillStyle = pn;
+        starCtx.beginPath();
+        starCtx.arc(cx, cy, 68, 0, Math.PI * 2);
+        starCtx.fill();
+    }
+
+    let visualRadius;
+    if (simState.radius <= 1.0) {
+        visualRadius = Math.max(5.5, solarRefPx * Math.pow(simState.radius, 0.38));
+    } else {
+        visualRadius = Math.min(Math.min(w, h) * 0.38, solarRefPx + 24 * Math.log10(simState.radius));
+    }
+
+    const { r, g, b } = kelvinToRGB(simState.temp);
+    const glow = starCtx.createRadialGradient(cx, cy, visualRadius * 0.4, cx, cy, visualRadius * 2.2);
+    glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.72)`);
+    glow.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.20)`);
+    glow.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    starCtx.fillStyle = glow;
+    starCtx.beginPath();
+    starCtx.arc(cx, cy, visualRadius * 2.2, 0, Math.PI * 2);
+    starCtx.fill();
+
+    const sphere = starCtx.createRadialGradient(
+        cx - visualRadius * 0.22, cy - visualRadius * 0.22, visualRadius * 0.05,
+        cx, cy, visualRadius
+    );
+    sphere.addColorStop(0, '#ffffff');
+    sphere.addColorStop(0.55, `rgb(${r}, ${g}, ${b})`);
+    sphere.addColorStop(1, `rgb(${Math.floor(r * 0.55)}, ${Math.floor(g * 0.55)}, ${Math.floor(b * 0.55)})`);
+    starCtx.fillStyle = sphere;
+    starCtx.beginPath();
+    starCtx.arc(cx, cy, visualRadius, 0, Math.PI * 2);
+    starCtx.fill();
+}
+
+/* =========================================================================
+   6. INTERACTIVE 2D H-R DIAGRAM (EXACT CLICK PINNING, INSTABILITY STRIP, ISOCHRONES)
+   ========================================================================= */
+function drawHRCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const { w, h } = getHrLogicalSize();
+    if (w <= 0 || h <= 0) return;
+
+    hrCanvas.width = Math.round(w * dpr);
+    hrCanvas.height = Math.round(h * dpr);
+    hrCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const plotW = w - hrMargin.left - hrMargin.right;
+    const plotH = h - hrMargin.top - hrMargin.bottom;
+    hrCtx.clearRect(0, 0, w, h);
+
+    // Temperature background gradient
+    const bgGrad = hrCtx.createLinearGradient(hrMargin.left, 0, w - hrMargin.right, 0);
+    bgGrad.addColorStop(0.0, 'rgba(96, 165, 250, 0.10)');
+    bgGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.06)');
+    bgGrad.addColorStop(1.0, 'rgba(248, 113, 113, 0.10)');
+    hrCtx.fillStyle = bgGrad;
+    hrCtx.fillRect(hrMargin.left, hrMargin.top, plotW, plotH);
+
+    // Cepheid Instability Strip Shaded Band
+    hrCtx.save();
+    hrCtx.beginPath();
+    const stripL = [80, 150000];
+    const xTopL = tempToHrX(6450 - 330 * (Math.log10(stripL[1]) - 2.0) + 560, w);
+    const xTopR = tempToHrX(6450 - 330 * (Math.log10(stripL[1]) - 2.0) - 560, w);
+    const xBotR = tempToHrX(6450 - 330 * (Math.log10(stripL[0]) - 2.0) - 560, w);
+    const xBotL = tempToHrX(6450 - 330 * (Math.log10(stripL[0]) - 2.0) + 560, w);
+    const yTop = lumToHrY(stripL[1], h);
+    const yBot = lumToHrY(stripL[0], h);
+
+    hrCtx.moveTo(xTopL, yTop);
+    hrCtx.lineTo(xTopR, yTop);
+    hrCtx.lineTo(xBotR, yBot);
+    hrCtx.lineTo(xBotL, yBot);
+    hrCtx.closePath();
+    hrCtx.fillStyle = 'rgba(251, 191, 36, 0.13)';
+    hrCtx.fill();
+    hrCtx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+    hrCtx.setLineDash([2, 2]);
+    hrCtx.stroke();
+    hrCtx.restore();
+
+    hrCtx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+    hrCtx.font = '9.5px Noto Sans KR, sans-serif';
+    hrCtx.textAlign = 'center';
+    hrCtx.fillText('불안정대', (xTopL + xTopR) / 2, yTop - 4);
+
+    // Plot Border
+    hrCtx.strokeStyle = '#334155';
+    hrCtx.lineWidth = 1;
+    hrCtx.strokeRect(hrMargin.left, hrMargin.top, plotW, plotH);
+
+    // Spectral Vertical Grid
+    const spectralTicks = [
+        { label: 'O', temp: 36000 },
+        { label: 'B', temp: 20000 },
+        { label: 'A', temp: 9000 },
+        { label: 'F', temp: 6800 },
+        { label: 'G', temp: 5772 },
+        { label: 'K', temp: 4400 },
+        { label: 'M', temp: 3100 }
+    ];
+    hrCtx.font = '10px Inter, sans-serif';
+    hrCtx.textAlign = 'center';
+    spectralTicks.forEach(t => {
+        const x = tempToHrX(t.temp, w);
+        hrCtx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+        hrCtx.beginPath();
+        hrCtx.moveTo(x, hrMargin.top);
+        hrCtx.lineTo(x, h - hrMargin.bottom);
+        hrCtx.stroke();
+
+        hrCtx.fillStyle = '#cbd5e1';
+        hrCtx.fillText(t.label, x, hrMargin.top - 8);
+        hrCtx.fillStyle = '#64748b';
+        hrCtx.fillText(`${(t.temp / 1000).toFixed(t.temp === 5772 ? 1 : 0)}k`, x, h - hrMargin.bottom + 13);
+    });
+
+    // Luminosity (Left) & Absolute Magnitude (Right) Horizontal Grid
+    const lumTicks = [1e6, 1e4, 1e2, 1, 1e-2, 1e-4];
+    lumTicks.forEach(lVal => {
+        const y = lumToHrY(lVal, h);
+        hrCtx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+        hrCtx.beginPath();
+        hrCtx.moveTo(hrMargin.left, y);
+        hrCtx.lineTo(w - hrMargin.right, y);
+        hrCtx.stroke();
+
+        const exp = Math.round(Math.log10(lVal));
+        hrCtx.fillStyle = '#94a3b8';
+        hrCtx.textAlign = 'right';
+        hrCtx.fillText(exp === 0 ? '1' : `10^${exp}`, hrMargin.left - 5, y + 3);
+
+        const mv = MV_SUN - 2.5 * exp;
+        hrCtx.textAlign = 'left';
+        hrCtx.fillStyle = '#64748b';
+        hrCtx.fillText(`${mv > 0 ? '+' + mv.toFixed(0) : mv.toFixed(0)}`, w - hrMargin.right + 5, y + 3);
+    });
+
+    // Axis Labels
+    hrCtx.fillStyle = '#94a3b8';
+    hrCtx.font = '10px Noto Sans KR, sans-serif';
+    hrCtx.textAlign = 'center';
+    hrCtx.fillText('분광형 / 표면온도 (K)', hrMargin.left + plotW / 2, h - 5);
+
+    hrCtx.save();
+    hrCtx.translate(12, hrMargin.top + plotH / 2);
+    hrCtx.rotate(-Math.PI / 2);
+    hrCtx.fillText('상대 광도 (L/L☉)', 0, 0);
+    hrCtx.restore();
+
+    hrCtx.save();
+    hrCtx.translate(w - 10, hrMargin.top + plotH / 2);
+    hrCtx.rotate(Math.PI / 2);
+    hrCtx.fillText('절대등급 (Mv)', 0, 0);
+    hrCtx.restore();
+
+    // ZAMS Reference Band
+    hrCtx.save();
+    hrCtx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    hrCtx.lineWidth = 12;
+    hrCtx.lineCap = 'round';
+    hrCtx.beginPath();
+    for (let i = 0; i <= 50; i++) {
+        const m = 0.1 * Math.pow(600, i / 50);
+        const { lum } = getZAMSLuminosityAndExp(m);
+        const def = buildRegimeDefinition(m, getMSLifespanMyr(m, lum));
+        const st = evaluateStarAtU(m, 0, def);
+        const x = tempToHrX(st.temp, w);
+        const y = lumToHrY(st.luminosity, h);
+        if (i === 0) hrCtx.moveTo(x, y);
+        else hrCtx.lineTo(x, y);
+    }
+    hrCtx.stroke();
+    hrCtx.restore();
+
+    // Region Labels
+    hrCtx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+    hrCtx.font = '10px Noto Sans KR, sans-serif';
+    hrCtx.textAlign = 'left';
+    hrCtx.fillText('주계열성', tempToHrX(12000, w), lumToHrY(4, h));
+    hrCtx.fillText('적색거성', tempToHrX(4400, w), lumToHrY(250, h));
+    hrCtx.fillText('초거성', tempToHrX(9500, w), lumToHrY(80000, h));
+    hrCtx.fillText('백색왜성', tempToHrX(19000, w), lumToHrY(1e-3, h));
+
+    // Optional Isochrone Scatter Dots (Stars of identical age = simState.ageMyr across masses)
+    if (document.getElementById('isochroneToggle').checked) {
+        hrCtx.save();
+        for (let i = 0; i <= 55; i++) {
+            const isoM = 0.10 * Math.pow(600, i / 55);
+            const { lum } = getZAMSLuminosityAndExp(isoM);
+            const tauMS = getMSLifespanMyr(isoM, lum);
+            const def = buildRegimeDefinition(isoM, tauMS);
+            if (simState.ageMyr <= def.totalSpanMyr) {
+                const uIso = ageMyrToU(simState.ageMyr, def.segments);
+                const stIso = evaluateStarAtU(isoM, uIso, def);
+                const ix = tempToHrX(stIso.temp, w);
+                const iy = lumToHrY(stIso.luminosity, h);
+                hrCtx.fillStyle = 'rgba(244, 114, 182, 0.85)';
+                hrCtx.beginPath();
+                hrCtx.arc(ix, iy, 2.6, 0, Math.PI * 2);
+                hrCtx.fill();
+            }
+        }
+        hrCtx.restore();
+    }
+
+    // Cached Evolutionary Track (Split at current progressU)
+    const samples = cachedTrack.samples;
+    if (samples.length > 1) {
+        const curIdx = Math.min(samples.length - 1, Math.floor(simState.progressU * (samples.length - 1)));
+        const trackCurX = samples[curIdx].hrX;
+        const trackCurY = samples[curIdx].hrY;
+
+        // 1. Remaining path (faint dashed)
+        hrCtx.save();
+        hrCtx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+        hrCtx.setLineDash([3, 3]);
+        hrCtx.lineWidth = 1.5;
+        hrCtx.beginPath();
+        hrCtx.moveTo(trackCurX, trackCurY);
+        for (let i = curIdx + 1; i < samples.length; i++) {
+            hrCtx.lineTo(samples[i].hrX, samples[i].hrY);
+        }
+        hrCtx.stroke();
+        hrCtx.restore();
+
+        // 2. Traversed path (solid thick cyan/sky line)
+        hrCtx.save();
+        hrCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        hrCtx.lineWidth = 2.2;
+        hrCtx.beginPath();
+        hrCtx.moveTo(samples[0].hrX, samples[0].hrY);
+        for (let i = 1; i <= curIdx; i++) {
+            hrCtx.lineTo(samples[i].hrX, samples[i].hrY);
+        }
+        hrCtx.stroke();
+        hrCtx.restore();
+
+        // Stage vertex markers along track
+        cachedTrack.segments.forEach(seg => {
+            const vIdx = Math.min(samples.length - 1, Math.round(seg.uStart * (samples.length - 1)));
+            const pt = samples[vIdx];
+            hrCtx.fillStyle = seg.color;
+            hrCtx.beginPath();
+            hrCtx.arc(pt.hrX, pt.hrY, 2.4, 0, Math.PI * 2);
+            hrCtx.fill();
+        });
+
+        // If customHRPoint is active, draw a subtle dashed connector from nearest track point to exact clicked star
+        if (simState.customHRPoint) {
+            const exactX = tempToHrX(simState.temp, w);
+            const exactY = lumToHrY(simState.luminosity, h);
+            hrCtx.save();
+            hrCtx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+            hrCtx.setLineDash([2, 2]);
+            hrCtx.lineWidth = 1.2;
+            hrCtx.beginPath();
+            hrCtx.moveTo(trackCurX, trackCurY);
+            hrCtx.lineTo(exactX, exactY);
+            hrCtx.stroke();
+            hrCtx.restore();
+        }
+    }
+
+    // Sun Reference Marker
+    const sunX = tempToHrX(T_SUN, w);
+    const sunY = lumToHrY(1.0, h);
+    hrCtx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+    hrCtx.lineWidth = 1;
+    hrCtx.beginPath();
+    hrCtx.arc(sunX, sunY, 4, 0, Math.PI * 2);
+    hrCtx.stroke();
+
+    // Current Star Marker (exact customHRPoint if clicked, or evolutionary track point)
+    const starX = tempToHrX(simState.temp, w);
+    const starY = lumToHrY(simState.luminosity, h);
+    const { r, g, b } = kelvinToRGB(simState.temp);
+
+    // Crosshair indicator when customHRPoint is pinned
+    if (simState.customHRPoint) {
+        hrCtx.save();
+        hrCtx.strokeStyle = 'rgba(34, 211, 238, 0.7)';
+        hrCtx.lineWidth = 1.2;
+        hrCtx.beginPath();
+        hrCtx.moveTo(starX - 13, starY);
+        hrCtx.lineTo(starX + 13, starY);
+        hrCtx.moveTo(starX, starY - 13);
+        hrCtx.lineTo(starX, starY + 13);
+        hrCtx.stroke();
+        hrCtx.restore();
+    }
+
+    hrCtx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.35)`;
+    hrCtx.beginPath();
+    hrCtx.arc(starX, starY, 11, 0, Math.PI * 2);
+    hrCtx.fill();
+
+    hrCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    hrCtx.strokeStyle = '#ffffff';
+    hrCtx.lineWidth = 2;
+    hrCtx.beginPath();
+    hrCtx.arc(starX, starY, 5.5, 0, Math.PI * 2);
+    hrCtx.fill();
+    hrCtx.stroke();
+}
+
+// Exact 2D H-R Diagram Click Mapping:
+// 1) Converts mouse position accurately to (T_clicked, L_clicked)
+// 2) Finds nearest physical (M, age) via coarse-to-fine 2D search to update Mass & Age sliders
+// 3) Pins customHRPoint = { T: T_clicked, L: L_clicked } so the marker & all physical outputs match the EXACT clicked point!
+hrCanvas.addEventListener('click', (e) => {
+    stopPlayback();
+    const rect = hrCanvas.getBoundingClientRect();
+    const { w, h } = getHrLogicalSize();
+
+    const clickX = (e.clientX - rect.left) * (w / rect.width);
+    const clickY = (e.clientY - rect.top) * (h / rect.height);
+
+    if (
+        clickX < hrMargin.left ||
+        clickX > w - hrMargin.right ||
+        clickY < hrMargin.top ||
+        clickY > h - hrMargin.bottom
+    ) {
+        return;
+    }
+
+    const clickedTemp = hrXToTemp(clickX, w);
+    const clickedLum = hrYToLum(clickY, h);
+
+    // Coarse-to-fine search for best matching evolutionary (M, u)
+    let bestDist = Infinity;
+    let bestMass = 1.00;
+    let bestU = 0.276;
+
+    // Coarse pass
+    for (let i = 0; i <= 80; i++) {
+        const m = 0.10 * Math.pow(600, i / 80);
+        const { lum } = getZAMSLuminosityAndExp(m);
+        const tauMS = getMSLifespanMyr(m, lum);
+        const def = buildRegimeDefinition(m, tauMS);
+
+        for (let j = 0; j <= 80; j++) {
+            const u = j / 80;
+            const st = evaluateStarAtU(m, u, def);
+            const sx = tempToHrX(st.temp, w);
+            const sy = lumToHrY(st.luminosity, h);
+            const dx = sx - clickX;
+            const dy = sy - clickY;
+            const dist = dx * dx + dy * dy;
+
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestMass = m;
+                bestU = u;
+            }
+        }
+    }
+
+    // Fine refinement pass around (bestMass, bestU)
+    const mLow = Math.max(0.10, bestMass * 0.85);
+    const mHigh = Math.min(60.00, bestMass * 1.15);
+    const uLow = Math.max(0.0, bestU - 0.03);
+    const uHigh = Math.min(1.0, bestU + 0.03);
+
+    for (let i = 0; i <= 30; i++) {
+        const m = mLow + (mHigh - mLow) * (i / 30);
+        const { lum } = getZAMSLuminosityAndExp(m);
+        const tauMS = getMSLifespanMyr(m, lum);
+        const def = buildRegimeDefinition(m, tauMS);
+
+        for (let j = 0; j <= 30; j++) {
+            const u = uLow + (uHigh - uLow) * (j / 30);
+            const st = evaluateStarAtU(m, u, def);
+            const sx = tempToHrX(st.temp, w);
+            const sy = lumToHrY(st.luminosity, h);
+            const dx = sx - clickX;
+            const dy = sy - clickY;
+            const dist = dx * dx + dy * dy;
+
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestMass = m;
+                bestU = u;
+            }
+        }
+    }
+
+    simState.mass = Number(bestMass.toFixed(2));
+    massSlider.value = massToSlider(simState.mass);
+    massInput.value = simState.mass.toFixed(2);
+    rebuildTrackCache();
+
+    simState.progressU = bestU;
+    simState.ageMyr = uToAgeMyr(bestU, cachedTrack.segments);
+    simState.customHRPoint = { T: clickedTemp, L: clickedLum };
+    syncUI('hrClick');
+});
+
+/* =========================================================================
+   7. DRAGGABLE FLOATING "탐구 문제" WINDOW (VERBATIM TEXT + KATEX)
+   ========================================================================= */
+const inquiryQuestions = [
+    {
+        stage: "기본",
+        question: "태양 질량과 태양의 나이를 넣었을 때, 분광형은 F이다.",
+        options: ["O", "X"],
+        answer: "X",
+        explanation: "분광형이 G이기 때문이다."
+    },
+    {
+        stage: "변화",
+        question: "질량을 1.1태양질량으로 하면 광도는 얼마나 밝아지는가?",
+        options: ["1.1배", "1.21배", "1.33배", "1.46배", "1.62배"],
+        answer: "1.46배",
+        explanation: "$1.1^4$는 약 1.46이다."
+    },
+    {
+        stage: "적용",
+        question: "스피카 A는 태양 질량의 11.43배, 그리고 나이는 1250만년, 반지름은 태양 반지름의 약 7.5배이다. 이 때, 스피카의 표면 온도는 약 얼마일까?",
+        options: ["22250K", "23250K", "24250K", "25250K", "26250K"],
+        answer: "25250K",
+        explanation: "질량 광도 관계를 통해서 광도를 구하고, 슈테판-볼츠만 법칙을 이용해서 구하거나, 질량과 나이 슬라이드를 조작해서 구할 수 있다."
+    }
+];
+
+const quizState = {
+    currentIndex: 0,
+    selectedOptions: [null, null, null],
+    checked: [false, false, false]
+};
+
+const inquiryWindow = document.getElementById('inquiryWindow');
+const inquiryDragHandle = document.getElementById('inquiryDragHandle');
+
+function toggleInquiryModal() {
+    inquiryWindow.classList.toggle('hidden');
+    if (!inquiryWindow.classList.contains('hidden')) {
+        renderInquiryQuestion();
+    }
+}
+
+function closeInquiryModal() {
+    inquiryWindow.classList.add('hidden');
+}
+
+function toggleGuideModal() {
+    const modal = document.getElementById('guideModal');
+    modal.classList.toggle('hidden');
+    if (!modal.classList.contains('hidden')) {
+        const scrollBody = document.getElementById('guideScrollBody');
+        if (scrollBody) scrollBody.scrollTop = 0;
+        if (window.renderMathInElement) {
+            renderMathInElement(modal, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '$', right: '$', display: false }
+                ],
+                throwOnError: false
+            });
+        }
+    }
+}
+
+function renderInquiryQuestion() {
+    const idx = quizState.currentIndex;
+    const q = inquiryQuestions[idx];
+    const selected = quizState.selectedOptions[idx];
+    const isChecked = quizState.checked[idx];
+
+    document.getElementById('qNumberLabel').textContent = `문제 ${idx + 1} / 3`;
+    const stageBadge = document.getElementById('qStageBadge');
+    stageBadge.textContent = q.stage;
+    if (q.stage === '기본') {
+        stageBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-sky-950 text-sky-300 border border-sky-700/70';
+    } else if (q.stage === '변화') {
+        stageBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-amber-950 text-amber-300 border border-amber-700/70';
+    } else {
+        stageBadge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-purple-950 text-purple-300 border border-purple-700/70';
+    }
+
+    const statusTag = document.getElementById('qStatusTag');
+    if (isChecked) {
+        const isCorrect = selected === q.answer;
+        statusTag.textContent = isCorrect ? '정답 완료' : '오답 확인';
+        statusTag.className = isCorrect ? 'text-[11px] text-emerald-400 font-bold' : 'text-[11px] text-rose-400 font-bold';
+    } else {
+        statusTag.textContent = '풀이 중';
+        statusTag.className = 'text-[11px] text-slate-400 font-medium';
+    }
+
+    document.getElementById('qText').textContent = q.question;
+
+    const optionsContainer = document.getElementById('qOptions');
+    optionsContainer.innerHTML = '';
+
+    q.options.forEach((opt, optIdx) => {
+        const btn = document.createElement('button');
+        const isSelected = selected === opt;
+        let styleClass = 'w-full text-left px-3 py-1.5 rounded-lg border text-xs font-medium transition flex items-center justify-between ';
+
+        if (isChecked) {
+            if (opt === q.answer) {
+                styleClass += 'bg-emerald-950/70 border-emerald-500 text-emerald-200 font-bold';
+            } else if (isSelected && opt !== q.answer) {
+                styleClass += 'bg-rose-950/70 border-rose-500 text-rose-200';
+            } else {
+                styleClass += 'bg-[#050811] border-[#17223b] text-slate-400 opacity-70';
+            }
+            btn.disabled = true;
+        } else {
+            styleClass += 'cursor-pointer ';
+            if (isSelected) {
+                styleClass += 'bg-indigo-600/30 border-indigo-400 text-white font-semibold';
+            } else {
+                styleClass += 'bg-[#050811] hover:bg-[#0d1424] border-[#17223b] text-slate-200';
+            }
+        }
+
+        btn.className = styleClass;
+        btn.innerHTML = `<span>${q.options.length === 2 ? opt : `${optIdx + 1}. ${opt}`}</span>`;
+        if (!isChecked) {
+            btn.onclick = () => selectOption(opt);
+        }
+        optionsContainer.appendChild(btn);
+    });
+
+    document.getElementById('btnCheckAnswer').disabled = isChecked || selected === null;
+
+    const feedbackBox = document.getElementById('qFeedbackBox');
+    const resultHeader = document.getElementById('qResultHeader');
+    const explanationText = document.getElementById('qExplanationText');
+
+    if (isChecked) {
+        feedbackBox.classList.remove('hidden');
+        const isCorrect = selected === q.answer;
+        if (isCorrect) {
+            feedbackBox.className = 'rounded-lg p-2.5 border border-emerald-600/70 bg-emerald-950/50 space-y-1 leading-relaxed';
+            resultHeader.textContent = '정답입니다!';
+            resultHeader.className = 'font-bold text-xs text-emerald-300';
+        } else {
+            feedbackBox.className = 'rounded-lg p-2.5 border border-rose-600/70 bg-rose-950/50 space-y-1 leading-relaxed';
+            resultHeader.textContent = `오답입니다. (정답: ${q.answer})`;
+            resultHeader.className = 'font-bold text-xs text-rose-300';
+        }
+        explanationText.textContent = q.explanation;
+        if (window.renderMathInElement) {
+            renderMathInElement(explanationText, {
+                delimiters: [{ left: '$', right: '$', display: false }],
+                throwOnError: false
+            });
+        }
+    } else {
+        feedbackBox.classList.add('hidden');
+    }
+
+    const allChecked = quizState.checked.every(Boolean);
+    const completionBox = document.getElementById('qCompletionBox');
+    if (allChecked) {
+        const correctCount = inquiryQuestions.reduce((acc, item, i) => acc + (quizState.selectedOptions[i] === item.answer ? 1 : 0), 0);
+        document.getElementById('qScoreText').textContent = `3문항 중 ${correctCount}문항 정답!`;
+        completionBox.classList.remove('hidden');
+    } else {
+        completionBox.classList.add('hidden');
+    }
+
+    document.getElementById('btnPrevQ').disabled = idx === 0;
+    document.getElementById('btnNextQ').disabled = idx === inquiryQuestions.length - 1;
+
+    const dotsContainer = document.getElementById('qDots');
+    dotsContainer.innerHTML = '';
+    inquiryQuestions.forEach((_, i) => {
+        const dot = document.createElement('span');
+        dot.className = i === idx
+            ? 'w-2.5 h-2.5 rounded-full bg-indigo-400'
+            : (quizState.checked[i] ? 'w-2 h-2 rounded-full bg-emerald-500/80' : 'w-2 h-2 rounded-full bg-slate-700');
+        dotsContainer.appendChild(dot);
+    });
+}
+
+function selectOption(opt) {
+    if (quizState.checked[quizState.currentIndex]) return;
+    quizState.selectedOptions[quizState.currentIndex] = opt;
+    renderInquiryQuestion();
+}
+
+function checkCurrentAnswer() {
+    const idx = quizState.currentIndex;
+    if (quizState.selectedOptions[idx] === null) return;
+    quizState.checked[idx] = true;
+    renderInquiryQuestion();
+}
+
+function navigateQuestion(delta) {
+    const next = quizState.currentIndex + delta;
+    if (next >= 0 && next < inquiryQuestions.length) {
+        quizState.currentIndex = next;
+        renderInquiryQuestion();
+    }
+}
+
+function resetQuiz() {
+    quizState.currentIndex = 0;
+    quizState.selectedOptions = [null, null, null];
+    quizState.checked = [false, false, false];
+    renderInquiryQuestion();
+}
+
+// Drag Logic Accounting for CSS Transform Scale
+let isDraggingInquiry = false;
+let dragStartMouseX = 0;
+let dragStartMouseY = 0;
+let dragStartLeft = 0;
+let dragStartTop = 0;
+
+inquiryDragHandle.addEventListener('mousedown', (e) => {
+    if (e.target.tagName === 'BUTTON') return;
+    isDraggingInquiry = true;
+    dragStartMouseX = e.clientX;
+    dragStartMouseY = e.clientY;
+    dragStartLeft = parseFloat(inquiryWindow.style.left) || 440;
+    dragStartTop = parseFloat(inquiryWindow.style.top) || 68;
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isDraggingInquiry) return;
+    const dx = (e.clientX - dragStartMouseX) / currentAppScale;
+    const dy = (e.clientY - dragStartMouseY) / currentAppScale;
+    const maxLeft = 1280 - inquiryWindow.offsetWidth - 8;
+    const maxTop = 720 - inquiryWindow.offsetHeight - 8;
+    const nextLeft = Math.max(8, Math.min(maxLeft, dragStartLeft + dx));
+    const nextTop = Math.max(54, Math.min(maxTop, dragStartTop + dy));
+    inquiryWindow.style.left = `${nextLeft}px`;
+    inquiryWindow.style.top = `${nextTop}px`;
+});
+
+window.addEventListener('mouseup', () => {
+    isDraggingInquiry = false;
+});
+
+/* =========================================================================
+   8. INITIALIZATION & KATEX RENDERING
+   ========================================================================= */
+function renderAllKaTeX() {
+    if (window.katex) {
+        document.querySelectorAll('.katex-block').forEach(el => {
+            const expr = el.getAttribute('data-expr');
+            if (expr) {
+                katex.render(expr, el, { displayMode: false, throwOnError: false });
+            }
+        });
+    }
+    if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+            delimiters: [
+                { left: '$$', right: '$$', display: true },
+                { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+        });
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    updateViewportScale();
+    renderAllKaTeX();
+    applyPreset(1.00, 4600);
+});
+</script>
+</body>
+</html>

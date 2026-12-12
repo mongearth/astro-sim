@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>별의 공간 운동과 도플러 효과</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 1280x720 Fixed Ratio Container */
+        #stage-container {
+            width: 1280px;
+            height: 720px;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform-origin: center center;
+            background-color: #0f172a;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hud-card {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+
+        .btn-theme {
+            background: linear-gradient(135deg, #1e293b, #334155);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.2s ease;
+        }
+        .btn-theme:hover {
+            background: linear-gradient(135deg, #334155, #475569);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        .btn-theme:active {
+            transform: scale(0.97);
+        }
+        .btn-active {
+            background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Scalable Outer Wrapper -->
+    <div id="stage-container" class="p-4 gap-3">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center bg-slate-900/90 px-4 py-2.5 rounded-lg border border-slate-800 shrink-0">
+            <div class="flex items-center gap-3">
+                <span class="text-xs font-semibold px-2.5 py-1 bg-cyan-950 text-cyan-400 border border-cyan-800/80 rounded-md">행성우주과학</span>
+                <h1 class="text-lg font-bold text-slate-100">별의 공간 운동과 도플러 효과</h1>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button id="btn-quiz" class="btn-theme px-3 py-1.5 text-xs font-medium rounded-md text-amber-300 border-amber-800/70 flex items-center gap-1.5">
+                    <span>📝</span> 탐구 문제
+                </button>
+                <button id="btn-info" class="btn-theme px-3 py-1.5 text-xs font-medium rounded-md text-slate-200 flex items-center gap-1.5">
+                    <span>💡</span> 설명
+                </button>
+                <button id="btn-reset-all" class="btn-theme px-3 py-1.5 text-xs font-medium rounded-md text-slate-200 flex items-center gap-1.5">
+                    <span>🔄</span> 전체 초기화
+                </button>
+                <button id="btn-fullscreen" class="btn-theme px-3 py-1.5 text-xs font-medium rounded-md text-slate-200 flex items-center gap-1.5">
+                    <span>🖥️</span> <span id="fullscreen-text">전체화면</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Layout (3 Columns) -->
+        <main class="grid grid-cols-12 gap-3 flex-1 min-h-0">
+            
+            <!-- Left Control Panel (3 cols) -->
+            <section class="col-span-3 hud-card p-3.5 flex flex-col justify-between overflow-y-auto">
+                <div class="space-y-4">
+                    <h2 class="text-sm font-bold text-cyan-400 border-b border-slate-700/80 pb-1.5 flex items-center justify-between">
+                        <span>조작 패널</span>
+                        <span class="text-[11px] font-normal text-slate-400">속도 및 방향 설정</span>
+                    </h2>
+
+                    <!-- Radial Velocity (vr) Slider -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <label for="vr-slider" class="text-emerald-400 font-semibold">시선 속도 ($v_r$)</label>
+                            <span id="vr-val-text" class="font-mono text-emerald-300">0 km/s</span>
+                        </div>
+                        <input type="range" id="vr-slider" min="-30" max="30" value="0" step="0.5" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-400 px-0.5">
+                            <span>-30 (접근)</span>
+                            <span>0 (정지)</span>
+                            <span>+30 (후퇴)</span>
+                        </div>
+                    </div>
+
+                    <!-- Tangential Velocity (vt) Slider -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <label for="vt-slider" class="text-amber-400 font-semibold">접선 속도 ($v_t$)</label>
+                            <span id="vt-val-text" class="font-mono text-amber-300">0 km/s</span>
+                        </div>
+                        <input type="range" id="vt-slider" min="0" max="30" value="0" step="0.5" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-400 px-0.5">
+                            <span>0 km/s</span>
+                            <span>15 km/s</span>
+                            <span>30 km/s</span>
+                        </div>
+                    </div>
+
+                    <!-- Tangential Direction (Perpendicular angles) -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs text-slate-300 font-semibold block">접선 방향 (시선 속도에 수직)</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-angle-90" class="btn-theme btn-active py-1.5 text-xs font-semibold rounded text-slate-200">
+                                +90° (오른쪽)
+                            </button>
+                            <button id="btn-angle-270" class="btn-theme py-1.5 text-xs font-semibold rounded text-slate-200">
+                                -90° (왼쪽)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Emission Wavelength Slider -->
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <label for="wave-slider" class="text-purple-400 font-semibold">고유 방출 파장 ($\lambda_0$)</label>
+                            <span id="wave-val-text" class="font-mono text-purple-300">600 nm</span>
+                        </div>
+                        <input type="range" id="wave-slider" min="400" max="700" value="600" step="5" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-400 px-0.5">
+                            <span>400 nm (보라)</span>
+                            <span>600 nm (주황)</span>
+                            <span>700 nm (빨강)</span>
+                        </div>
+                    </div>
+
+                    <!-- Motion Controls Section -->
+                    <div class="pt-2 border-t border-slate-700/60 space-y-2">
+                        <span class="text-xs text-slate-300 font-semibold block">별 이동 및 카메라 제어</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-toggle-move" class="btn-theme py-2 text-xs font-bold rounded text-cyan-300 border-cyan-800 flex items-center justify-center gap-1">
+                                <span id="icon-move">▶</span> <span id="text-move">운동 시작</span>
+                            </button>
+                            <button id="btn-reset-pos" class="btn-theme py-2 text-xs font-bold rounded text-slate-300 flex items-center justify-center gap-1">
+                                <span>🎯</span> 위치 초기화
+                            </button>
+                        </div>
+                        
+                        <!-- Camera Follow & Zoom Controls -->
+                        <div class="space-y-1.5 pt-1">
+                            <div class="flex items-center justify-between text-xs">
+                                <label for="zoom-slider" class="text-sky-300 font-semibold">화면 줌 (Zoom)</label>
+                                <span id="zoom-val-text" class="font-mono text-sky-200">1.00x</span>
+                            </div>
+                            <input type="range" id="zoom-slider" min="0.05" max="2.5" value="1.0" step="0.01" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                            <div class="flex justify-between items-center text-[10px] text-slate-400">
+                                <span>0.05x (넓게)</span>
+                                <label class="flex items-center gap-1 cursor-pointer text-cyan-300">
+                                    <input type="checkbox" id="chk-auto-cam" checked class="accent-cyan-400 rounded">
+                                    <span>별 자동 추적</span>
+                                </label>
+                                <span>2.5x (확대)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Test Preset Buttons -->
+                <div class="pt-3 border-t border-slate-700/80 space-y-2">
+                    <span class="text-xs font-bold text-slate-300 block">확인용 검증값 (프리셋)</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-preset-zero" class="btn-theme p-2 text-left rounded">
+                            <div class="text-[11px] font-bold text-slate-200">정지 상태</div>
+                            <div class="text-[9px] text-slate-400">$v_r = 0, v_t = 0$</div>
+                        </button>
+                        <button id="btn-preset-6-8" class="btn-theme p-2 text-left rounded">
+                            <div class="text-[11px] font-bold text-cyan-300">6 &amp; 8 km/s</div>
+                            <div class="text-[9px] text-slate-400">$v_t=6, v_r=8 \rightarrow v_s=10$</div>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Center Graphic Simulation Canvas (6 cols) -->
+            <section class="col-span-6 hud-card relative flex flex-col overflow-hidden">
+                <div class="absolute top-3 left-3 z-10 flex items-center gap-2 bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700 text-xs">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="font-bold text-slate-200">우주 공간 시뮬레이션 캔버스</span>
+                    <span class="text-[10px] text-slate-400 font-normal ms-1">(휠: 줌, 드래그: 시점 이동)</span>
+                </div>
+
+                <!-- Vector Legend Overlay -->
+                <div class="absolute bottom-3 left-3 z-10 bg-slate-900/85 p-2 rounded border border-slate-800 text-[10px] space-y-1">
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> <span class="text-slate-300">시선 속도 ($v_r$)</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span> <span class="text-slate-300">접선 속도 ($v_t$)</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> <span class="text-slate-300">공간 속도 ($v_s$)</span></div>
+                </div>
+
+                <canvas id="space-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+            </section>
+
+            <!-- Right Numerical & Spectrum Display Panel (3 cols) -->
+            <section class="col-span-3 hud-card p-3.5 flex flex-col justify-between overflow-y-auto">
+                <div class="space-y-4">
+                    <h2 class="text-sm font-bold text-cyan-400 border-b border-slate-700/80 pb-1.5">수치 및 파장 측정결과</h2>
+
+                    <!-- Space Velocity Display Box -->
+                    <div class="bg-slate-900/90 border border-cyan-800/60 p-3 rounded-lg text-center space-y-1">
+                        <div class="text-xs text-slate-400">계산된 공간 속도 ($v_s$)</div>
+                        <div id="vs-display" class="text-2xl font-black text-cyan-300 font-mono tracking-tight">0.0 km/s</div>
+                        <div class="text-[10px] text-slate-500 font-mono" id="formula-vs-render">
+                            $$v_s = \sqrt{v_r^2 + v_t^2}$$
+                        </div>
+                    </div>
+
+                    <!-- Redshift/Blueshift Status Box -->
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-lg space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-300">파장 변화량 ($\Delta \lambda$)</span>
+                            <span id="dlambda-display" class="font-mono font-bold text-slate-100">0.000 nm</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-300">관측 파장 ($\lambda_{obs}$)</span>
+                            <span id="obs-lambda-display" class="font-mono font-bold text-slate-100">600.000 nm</span>
+                        </div>
+                        <div id="shift-badge" class="mt-1 text-center py-1 rounded text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                            편이 없음 (정지 상태)
+                        </div>
+                    </div>
+
+                    <!-- Spectrum Visual Canvas -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs text-slate-300">
+                            <span>스펙트럼 편이 시각화</span>
+                            <span class="text-[10px] text-slate-400">정지(위) vs 관측(아래)</span>
+                        </div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800 space-y-1.5">
+                            <canvas id="spectrum-canvas" class="w-full h-24 rounded block"></canvas>
+                            <div class="flex justify-between text-[9px] text-slate-400 font-mono">
+                                <span>380 nm</span>
+                                <span>고유 파장: <span id="spec-base-text">600</span> nm</span>
+                                <span>750 nm</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Formula Note -->
+                <div class="pt-2 border-t border-slate-700/80 text-[10px] text-slate-400 leading-tight">
+                    <p class="font-semibold text-slate-300 mb-0.5">※ 적용된 물리 수식 주석:</p>
+                    <p>• $v_s = \sqrt{v_r^2 + v_t^2}$ (공간 속도)</p>
+                    <p>• $\Delta \lambda = \lambda_0 \times \frac{v_r}{c}$ ($c \approx 3 \times 10^5\text{ km/s}$)</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Floating Draggable Inquiry Quiz Panel -->
+        <div id="quiz-panel" class="hidden absolute top-16 right-6 w-[360px] bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+            <!-- Draggable Title Bar -->
+            <div id="quiz-drag-handle" class="bg-slate-800/95 px-3.5 py-2.5 border-b border-slate-700 flex justify-between items-center cursor-move">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400 text-sm">📝</span>
+                    <span id="quiz-header-title" class="text-xs font-bold text-slate-100">탐구 문제</span>
+                </div>
+                <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-700 transition">닫기 ✕</button>
+            </div>
+
+            <!-- Quiz Body -->
+            <div id="quiz-body" class="p-3.5 space-y-3 text-xs text-slate-200 max-h-[540px] overflow-y-auto">
+                <!-- Question Stage & Number Badge -->
+                <div class="flex justify-between items-center">
+                    <span id="quiz-badge" class="px-2 py-0.5 bg-amber-950/90 text-amber-300 border border-amber-700/70 rounded text-[11px] font-bold">문제 1 · 기본</span>
+                    <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+                </div>
+
+                <!-- Question Text -->
+                <div id="quiz-question" class="text-slate-100 font-medium leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800"></div>
+
+                <!-- Options Container -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- Feedback & Explanation Box (Hidden before check) -->
+                <div id="quiz-feedback" class="hidden p-2.5 rounded-lg border space-y-1.5 text-[11px] leading-relaxed">
+                    <div id="quiz-result-status" class="font-bold"></div>
+                    <div id="quiz-answer-text" class="font-semibold text-slate-200"></div>
+                    <div id="quiz-explanation" class="text-slate-300 pt-1 border-t border-slate-700/60"></div>
+                </div>
+
+                <!-- Summary Box when all 3 are solved -->
+                <div id="quiz-summary" class="hidden bg-cyan-950/60 border border-cyan-700/70 p-3 rounded-lg text-center space-y-2">
+                    <div id="quiz-score-text" class="text-sm font-bold text-cyan-300"></div>
+                    <button id="btn-quiz-retry" class="w-full py-1.5 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded text-xs transition">다시 풀기</button>
+                </div>
+            </div>
+
+            <!-- Quiz Footer Controls -->
+            <div class="bg-slate-900/90 px-3.5 py-2.5 border-t border-slate-800 flex justify-between items-center gap-2">
+                <button id="btn-quiz-prev" class="btn-theme px-2.5 py-1.5 rounded text-xs font-semibold text-slate-300 disabled:opacity-40 disabled:pointer-events-none">이전</button>
+                <button id="btn-quiz-check" class="flex-1 py-1.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold rounded text-xs transition disabled:opacity-40 disabled:pointer-events-none">정답 확인</button>
+                <button id="btn-quiz-next" class="btn-theme px-2.5 py-1.5 rounded text-xs font-semibold text-slate-300 disabled:opacity-40 disabled:pointer-events-none">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Modal Box -->
+    <div id="info-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-xl w-full mx-4 max-h-[85%] flex flex-col shadow-2xl">
+            <h3 class="text-base font-bold text-cyan-400 border-b border-slate-700 pb-2.5 flex justify-between items-center shrink-0">
+                <span>설명</span>
+                <button id="btn-close-modal" class="text-slate-400 hover:text-white text-sm px-2 py-0.5 rounded hover:bg-slate-800 transition">닫기 ✕</button>
+            </h3>
+            <div class="text-sm text-slate-200 space-y-4 leading-relaxed overflow-y-auto pr-1 py-3 flex-1 min-h-0">
+                <section class="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+                    <h4 class="text-sm font-bold text-cyan-300">목적</h4>
+                    <p class="text-slate-200">관측 대상 별의 시선 속도와 접선 속도에 따른 공간 운동에 대한 이해 및 이에 따른 도플러 효과 이해</p>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+                    <h4 class="text-sm font-bold text-cyan-300">원리와 수식</h4>
+                    <div class="text-slate-200 space-y-1.5">
+                        <p>$\text{공간 운동}[\text{km/s}] = \sqrt{\text{접선 속도}^2 + \text{시선 속도}^2}$</p>
+                        <p>$\text{접선 속도, 시선 속도}[\text{km/s}]$</p>
+                        <p>$\text{파장 변화량}[\text{nm}] = \dfrac{\text{고유 파장}[\text{nm}] \times \text{시선 속도}[\text{km/s}]}{\text{광속}[\text{km/s}]}$</p>
+                    </div>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+                    <h4 class="text-sm font-bold text-cyan-300">사용 방법</h4>
+                    <div class="text-slate-200 space-y-2">
+                        <p>내가 원하는 시선 속도나 접선 속도를 정하고 내가 관측하고 싶은 고유 파장을 정한다.</p>
+                        <p>운동 시작 버튼을 눌러 별의 운동이 어떤지 확인한다.</p>
+                        <p>이어서 보고 싶은데 별의 운동을 바꾸고 싶을 때는 다시 시선 속도나 접선 속도, 고유 파장을 정한다.</p>
+                        <p>원래 상태를 원한다면 위치 초기화 버튼이나 전체 초기화 버튼을 누른다.</p>
+                        <p>시뮬레이션의 탐구 문제를 풀고 싶다면 우상단의 탐구 문제 버튼을 누른다.</p>
+                    </div>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800 rounded-lg p-3.5 space-y-1.5">
+                    <h4 class="text-sm font-bold text-cyan-300">한계점</h4>
+                    <div class="text-slate-200 space-y-2">
+                        <p>다른 별에 의한 영향 등은 고려하지 못하였다.</p>
+                        <p>관측 대상 별과 관측자 사이 서로 영향을 주지 않는다.</p>
+                        <p>시선 속도와 접선 속도 설정은 초기 상태에서의 방향으로 밖에 설정할 수 없다.<br>(관측 대상 별의 위치가 바뀌면 자연스럽게 시선 방향이 변한다. 하지만 이에 따른 시선 속도 방향은 변하지 않고 초기 상태의 방향을 따른다.)</p>
+                    </div>
+                </section>
+            </div>
+            <div class="pt-2.5 border-t border-slate-800 flex justify-end shrink-0">
+                <button id="btn-modal-ok" class="btn-theme px-4 py-1.5 rounded text-xs font-bold text-cyan-300">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Stage Scaling (1280x720 Fit to Window)
+        const stageContainer = document.getElementById('stage-container');
+        let currentStageScale = 1;
+        let isPseudoFullscreen = false;
+
+        function resizeStage() {
+            const pad = (isPseudoFullscreen || document.fullscreenElement) ? 0 : 16;
+            const availW = Math.max(320, window.innerWidth - pad);
+            const availH = Math.max(180, window.innerHeight - pad);
+            const scaleX = availW / 1280;
+            const scaleY = availH / 720;
+            currentStageScale = Math.min(scaleX, scaleY);
+            stageContainer.style.transform = `translate(-50%, -50%) scale(${currentStageScale})`;
+            if (isPseudoFullscreen || document.fullscreenElement) {
+                stageContainer.style.borderRadius = '0px';
+                stageContainer.style.boxShadow = 'none';
+            } else {
+                stageContainer.style.borderRadius = '12px';
+                stageContainer.style.boxShadow = '0 0 50px rgba(0, 0, 0, 0.8)';
+            }
+        }
+        window.addEventListener('resize', resizeStage);
+        resizeStage();
+
+        // Physics & Simulation State
+        const C_LIGHT = 300000; // km/s
+        const OBS_INIT_X = 0;
+        const OBS_INIT_Y = 150;
+        const STAR_INIT_X = 0;
+        const STAR_INIT_Y = -100;
+
+        let state = {
+            vr: 0,
+            vt: 0,
+            angle: 90,
+            lambda0: 600,
+            isMoving: false,
+            starX: STAR_INIT_X,
+            starY: STAR_INIT_Y,
+            obsX: OBS_INIT_X,
+            obsY: OBS_INIT_Y,
+            trail: [],
+            camX: 0,
+            camY: 25,
+            zoom: 1.0,
+            autoCam: true,
+            wavePhase: 0
+        };
+
+        // Infinite Starfield Background Data
+        const bgStars = [];
+        for (let i = 0; i < 6500; i++) {
+            const colors = ["#ffffff", "#e0f2fe", "#bae6fd", "#fef08a", "#fed7aa", "#ddd6fe", "#f8fafc"];
+            const isBright = Math.random() < 0.1;
+            const spread = i < 1500 ? 3000 : 28000;
+            bgStars.push({
+                x: (Math.random() - 0.5) * spread,
+                y: (Math.random() - 0.5) * spread,
+                r: isBright ? (Math.random() * 1.6 + 1.8) : (Math.random() * 1.4 + 0.8),
+                alpha: isBright ? (Math.random() * 0.2 + 0.8) : (Math.random() * 0.5 + 0.45),
+                color: colors[Math.floor(Math.random() * colors.length)],
+                twinkle: Math.random() * Math.PI * 2,
+                flare: isBright
+            });
+        }
+
+        // DOM Elements
+        const vrSlider = document.getElementById('vr-slider');
+        const vtSlider = document.getElementById('vt-slider');
+        const waveSlider = document.getElementById('wave-slider');
+        const zoomSlider = document.getElementById('zoom-slider');
+        const chkAutoCam = document.getElementById('chk-auto-cam');
+
+        const vrValText = document.getElementById('vr-val-text');
+        const vtValText = document.getElementById('vt-val-text');
+        const waveValText = document.getElementById('wave-val-text');
+        const zoomValText = document.getElementById('zoom-val-text');
+
+        const btnAngle90 = document.getElementById('btn-angle-90');
+        const btnAngle270 = document.getElementById('btn-angle-270');
+        const btnToggleMove = document.getElementById('btn-toggle-move');
+        const btnResetPos = document.getElementById('btn-reset-pos');
+        const iconMove = document.getElementById('icon-move');
+        const textMove = document.getElementById('text-move');
+
+        const vsDisplay = document.getElementById('vs-display');
+        const dlambdaDisplay = document.getElementById('dlambda-display');
+        const obsLambdaDisplay = document.getElementById('obs-lambda-display');
+        const shiftBadge = document.getElementById('shift-badge');
+        const specBaseText = document.getElementById('spec-base-text');
+
+        const spaceCanvas = document.getElementById('space-canvas');
+        const spaceCtx = spaceCanvas.getContext('2d');
+        const specCanvas = document.getElementById('spectrum-canvas');
+        const specCtx = specCanvas.getContext('2d');
+
+        function syncCanvasResolution() {
+            const sRect = spaceCanvas.getBoundingClientRect();
+            if (sRect.width > 0 && sRect.height > 0) {
+                spaceCanvas.width = Math.round(sRect.width);
+                spaceCanvas.height = Math.round(sRect.height);
+            }
+            const spRect = specCanvas.getBoundingClientRect();
+            if (spRect.width > 0 && spRect.height > 0) {
+                specCanvas.width = Math.round(spRect.width);
+                specCanvas.height = Math.round(spRect.height);
+            }
+        }
+        window.addEventListener('resize', syncCanvasResolution);
+
+        // Convert Wavelength (nm) to RGB Color
+        function wavelengthToColor(wl) {
+            let r = 0, g = 0, b = 0;
+            if (wl >= 380 && wl < 440) {
+                r = -(wl - 440) / (440 - 380);
+                g = 0.0;
+                b = 1.0;
+            } else if (wl >= 440 && wl < 490) {
+                r = 0.0;
+                g = (wl - 440) / (490 - 440);
+                b = 1.0;
+            } else if (wl >= 490 && wl < 510) {
+                r = 0.0;
+                g = 1.0;
+                b = -(wl - 510) / (510 - 490);
+            } else if (wl >= 510 && wl < 580) {
+                r = (wl - 510) / (580 - 510);
+                g = 1.0;
+                b = 0.0;
+            } else if (wl >= 580 && wl < 645) {
+                r = 1.0;
+                g = -(wl - 645) / (645 - 580);
+                b = 0.0;
+            } else if (wl >= 645 && wl <= 750) {
+                r = 1.0;
+                g = 0.0;
+                b = 0.0;
+            }
+
+            let factor = 1.0;
+            if (wl >= 380 && wl < 420) {
+                factor = 0.3 + 0.7 * (wl - 380) / (420 - 380);
+            } else if (wl > 700 && wl <= 750) {
+                factor = 0.3 + 0.7 * (750 - wl) / (750 - 700);
+            }
+
+            const R = Math.round(255 * Math.pow(r * factor, 0.8));
+            const G = Math.round(255 * Math.pow(g * factor, 0.8));
+            const B = Math.round(255 * Math.pow(b * factor, 0.8));
+            return `rgb(${R}, ${G}, ${B})`;
+        }
+
+        // Physics Metrics Calculation
+        function getPhysicsMetrics() {
+            const dirSign = state.angle === 90 ? 1 : -1;
+            const vx = state.vt * dirSign; // Tangential velocity component (horizontal)
+            const vy = -state.vr;          // Radial velocity component: +vr recedes (-Y), -vr approaches (+Y)
+            const vs = Math.hypot(state.vr, state.vt);
+
+            // Instantaneous line-of-sight radial velocity relative to observer
+            const dx = state.starX - state.obsX;
+            const dy = state.starY - state.obsY;
+            const dist = Math.hypot(dx, dy);
+
+            let instVr = state.vr;
+            if (dist > 1e-4) {
+                instVr = (vx * dx + vy * dy) / dist;
+            }
+
+            const dLambda = state.lambda0 * (instVr / C_LIGHT);
+            const obsLambda = state.lambda0 + dLambda;
+
+            return { vx, vy, vs, instVr, dLambda, obsLambda };
+        }
+
+        function updateUI() {
+            const { vs, instVr, dLambda, obsLambda } = getPhysicsMetrics();
+
+            vrValText.textContent = `${state.vr > 0 ? '+' : ''}${state.vr.toFixed(1)} km/s`;
+            vtValText.textContent = `${state.vt.toFixed(1)} km/s`;
+            waveValText.textContent = `${state.lambda0} nm`;
+            zoomValText.textContent = `${state.zoom.toFixed(2)}x`;
+            specBaseText.textContent = `${state.lambda0}`;
+
+            vsDisplay.textContent = `${vs.toFixed(2)} km/s`;
+            dlambdaDisplay.textContent = `${dLambda >= 0 ? '+' : ''}${dLambda.toFixed(4)} nm`;
+            obsLambdaDisplay.textContent = `${obsLambda.toFixed(4)} nm`;
+
+            if (instVr > 0.05) {
+                shiftBadge.textContent = "적색 편이 (지구에서 멀어지는 중)";
+                shiftBadge.className = "mt-1 text-center py-1 rounded text-xs font-bold bg-red-950/90 text-red-300 border border-red-700/80";
+            } else if (instVr < -0.05) {
+                shiftBadge.textContent = "청색 편이 (지구로 가까워지는 중)";
+                shiftBadge.className = "mt-1 text-center py-1 rounded text-xs font-bold bg-sky-950/90 text-sky-300 border border-sky-700/80";
+            } else {
+                shiftBadge.textContent = "편이 없음 (시선 방향 거리 변화 없음)";
+                shiftBadge.className = "mt-1 text-center py-1 rounded text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700";
+            }
+
+            drawSpectrum(state.lambda0, obsLambda, instVr);
+        }
+
+        // Draw Spectrum Shift Visualization (Original 2-Tier Spectrum)
+        function drawSpectrum(baseWl, obsWl, instVr) {
+            const w = specCanvas.width;
+            const h = specCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            specCtx.clearRect(0, 0, w, h);
+
+            // Rainbow Gradient Background (380nm - 750nm)
+            const grad = specCtx.createLinearGradient(0, 0, w, 0);
+            for (let wl = 380; wl <= 750; wl += 10) {
+                grad.addColorStop((wl - 380) / (750 - 380), wavelengthToColor(wl));
+            }
+
+            const barH = Math.floor((h - 14) / 2);
+            const topY = 4;
+            const botY = topY + barH + 6;
+
+            // Top Bar: 정지 기준 스펙트럼
+            specCtx.fillStyle = grad;
+            specCtx.fillRect(0, topY, w, barH);
+            specCtx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+            specCtx.lineWidth = 1;
+            specCtx.strokeRect(0.5, topY + 0.5, w - 1, barH - 1);
+
+            // Bottom Bar: 관측 스펙트럼
+            specCtx.fillStyle = grad;
+            specCtx.fillRect(0, botY, w, barH);
+            specCtx.strokeRect(0.5, botY + 0.5, w - 1, barH - 1);
+
+            const mapX = (wl) => ((Math.max(380, Math.min(750, wl)) - 380) / (750 - 380)) * w;
+            const baseX = mapX(baseWl);
+
+            // Exaggerated visual shift for clear student observation
+            const visualShift = (obsWl - baseWl) * 800;
+            const obsX = Math.max(5, Math.min(w - 5, baseX + visualShift));
+
+            // Base Absorption Line (Top)
+            specCtx.fillStyle = "#060913";
+            specCtx.fillRect(baseX - 1.5, topY, 3, barH);
+
+            // Reference Dashed Line across both bars
+            specCtx.save();
+            specCtx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+            specCtx.setLineDash([2, 2]);
+            specCtx.lineWidth = 1;
+            specCtx.beginPath();
+            specCtx.moveTo(baseX, topY + barH);
+            specCtx.lineTo(baseX, botY + barH);
+            specCtx.stroke();
+            specCtx.restore();
+
+            // Observed Absorption Line (Bottom)
+            specCtx.fillStyle = "#060913";
+            specCtx.fillRect(obsX - 1.5, botY, 3, barH);
+
+            // Shift Highlight Frame & Arrow
+            if (Math.abs(obsX - baseX) > 1.5) {
+                const shiftColor = instVr > 0 ? "#f87171" : "#38bdf8";
+                specCtx.strokeStyle = shiftColor;
+                specCtx.lineWidth = 1.5;
+                specCtx.strokeRect(obsX - 3, botY - 1, 6, barH + 2);
+
+                specCtx.fillStyle = shiftColor;
+                specCtx.beginPath();
+                const arrowY = botY + barH / 2;
+                if (obsX > baseX) {
+                    specCtx.moveTo(obsX + 7, arrowY);
+                    specCtx.lineTo(obsX + 2, arrowY - 4);
+                    specCtx.lineTo(obsX + 2, arrowY + 4);
+                } else {
+                    specCtx.moveTo(obsX - 7, arrowY);
+                    specCtx.lineTo(obsX - 2, arrowY - 4);
+                    specCtx.lineTo(obsX - 2, arrowY + 4);
+                }
+                specCtx.fill();
+            }
+
+            // Tier Labels
+            specCtx.save();
+            specCtx.font = "bold 9px sans-serif";
+            specCtx.fillStyle = "rgba(255, 255, 255, 0.92)";
+            specCtx.shadowColor = "rgba(0, 0, 0, 0.9)";
+            specCtx.shadowBlur = 3;
+            specCtx.fillText("정지(기준)", 4, topY + 11);
+            specCtx.fillText("관측(편이)", 4, botY + 11);
+            specCtx.restore();
+        }
+
+        // Draw Velocity Arrow Helper
+        function drawVectorArrow(ctx, x1, y1, x2, y2, color, label) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.hypot(dx, dy);
+            if (len < 3) return;
+
+            const angle = Math.atan2(dy, dx);
+            const headLen = 10;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2.8;
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.font = "bold 12px sans-serif";
+            ctx.fillText(label, x2 + Math.cos(angle) * 14, y2 + Math.sin(angle) * 14 + 4);
+            ctx.restore();
+        }
+
+        // Main Space Canvas Render Loop (Original Detailed Space Graphics)
+        function renderSpaceCanvas(time) {
+            const w = spaceCanvas.width;
+            const h = spaceCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            const { vx, vy, instVr } = getPhysicsMetrics();
+
+            // Update Star Position if Moving
+            if (state.isMoving) {
+                const speedScale = 0.08;
+                state.starX += vx * speedScale;
+                state.starY += vy * speedScale;
+
+                if (state.trail.length === 0 || Math.hypot(state.starX - state.trail[state.trail.length - 1].x, state.starY - state.trail[state.trail.length - 1].y) > 3) {
+                    state.trail.push({ x: state.starX, y: state.starY });
+                    if (state.trail.length > 600) state.trail.shift();
+                }
+                updateUI();
+            }
+
+            // Auto Camera Framing
+            if (state.autoCam) {
+                const midX = (state.obsX + state.starX) * 0.5;
+                const midY = (state.obsY + state.starY) * 0.5;
+                state.camX += (midX - state.camX) * 0.1;
+                state.camY += (midY - state.camY) * 0.1;
+            }
+
+            // Clear Deep Space Background
+            spaceCtx.fillStyle = "#060913";
+            spaceCtx.fillRect(0, 0, w, h);
+
+            spaceCtx.save();
+            spaceCtx.translate(w / 2, h / 2);
+            spaceCtx.scale(state.zoom, state.zoom);
+            spaceCtx.translate(-state.camX, -state.camY);
+
+            // 1. Background Starfield
+            const viewW = w / state.zoom;
+            const viewH = h / state.zoom;
+            const minVisX = state.camX - viewW * 0.6;
+            const maxVisX = state.camX + viewW * 0.6;
+            const minVisY = state.camY - viewH * 0.6;
+            const maxVisY = state.camY + viewH * 0.6;
+            const tSec = time * 0.001;
+            const minScreenR = 0.85 / state.zoom;
+
+            for (let i = 0; i < bgStars.length; i++) {
+                const s = bgStars[i];
+                if (s.x < minVisX || s.x > maxVisX || s.y < minVisY || s.y > maxVisY) continue;
+                const alpha = s.alpha * (0.75 + 0.25 * Math.sin(tSec * 2 + s.twinkle));
+                const drawR = Math.max(s.r, minScreenR);
+                spaceCtx.fillStyle = s.color;
+                spaceCtx.globalAlpha = alpha;
+                spaceCtx.beginPath();
+                spaceCtx.arc(s.x, s.y, drawR, 0, Math.PI * 2);
+                spaceCtx.fill();
+
+                if (s.flare) {
+                    spaceCtx.strokeStyle = s.color;
+                    spaceCtx.lineWidth = Math.max(0.8, 0.9 / state.zoom);
+                    spaceCtx.beginPath();
+                    spaceCtx.moveTo(s.x - drawR * 2.8, s.y);
+                    spaceCtx.lineTo(s.x + drawR * 2.8, s.y);
+                    spaceCtx.moveTo(s.x, s.y - drawR * 2.8);
+                    spaceCtx.lineTo(s.x, s.y + drawR * 2.8);
+                    spaceCtx.stroke();
+                }
+            }
+            spaceCtx.globalAlpha = 1.0;
+
+            // 2. Coordinate Reference Grid
+            spaceCtx.strokeStyle = "rgba(148, 163, 184, 0.09)";
+            spaceCtx.lineWidth = 1;
+            const gridStep = 100;
+            const startX = Math.floor((state.camX - viewW / 2) / gridStep) * gridStep;
+            const endX = Math.ceil((state.camX + viewW / 2) / gridStep) * gridStep;
+            const startY = Math.floor((state.camY - viewH / 2) / gridStep) * gridStep;
+            const endY = Math.ceil((state.camY + viewH / 2) / gridStep) * gridStep;
+
+            spaceCtx.beginPath();
+            for (let gx = startX; gx <= endX; gx += gridStep) {
+                spaceCtx.moveTo(gx, startY);
+                spaceCtx.lineTo(gx, endY);
+            }
+            for (let gy = startY; gy <= endY; gy += gridStep) {
+                spaceCtx.moveTo(startX, gy);
+                spaceCtx.lineTo(endX, gy);
+            }
+            spaceCtx.stroke();
+
+            // 3. Line of Sight Dashed Line
+            spaceCtx.save();
+            spaceCtx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+            spaceCtx.setLineDash([5, 5]);
+            spaceCtx.lineWidth = 1.5;
+            spaceCtx.beginPath();
+            spaceCtx.moveTo(state.obsX, state.obsY);
+            spaceCtx.lineTo(state.starX, state.starY);
+            spaceCtx.stroke();
+            spaceCtx.restore();
+
+            // 4. Star Path Trail
+            if (state.trail.length > 1) {
+                spaceCtx.save();
+                spaceCtx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+                spaceCtx.lineWidth = 2;
+                spaceCtx.beginPath();
+                state.trail.forEach((pt, idx) => {
+                    if (idx === 0) spaceCtx.moveTo(pt.x, pt.y);
+                    else spaceCtx.lineTo(pt.x, pt.y);
+                });
+                spaceCtx.stroke();
+                spaceCtx.restore();
+            }
+
+            // 5. Observer (Detailed Earth with Continents & Atmosphere)
+            const earthR = 18;
+            const earthAtmos = spaceCtx.createRadialGradient(state.obsX, state.obsY, earthR * 0.8, state.obsX, state.obsY, earthR * 1.9);
+            earthAtmos.addColorStop(0, "rgba(56, 189, 248, 0.5)");
+            earthAtmos.addColorStop(1, "rgba(56, 189, 248, 0)");
+            spaceCtx.fillStyle = earthAtmos;
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.obsX, state.obsY, earthR * 1.9, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            spaceCtx.save();
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.obsX, state.obsY, earthR, 0, Math.PI * 2);
+            spaceCtx.clip();
+
+            // Ocean
+            spaceCtx.fillStyle = "#0284c7";
+            spaceCtx.fillRect(state.obsX - earthR, state.obsY - earthR, earthR * 2, earthR * 2);
+
+            // Continents
+            spaceCtx.fillStyle = "#22c55e";
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.obsX - 6, state.obsY - 4, 7, 0, Math.PI * 2);
+            spaceCtx.arc(state.obsX + 7, state.obsY + 3, 6, 0, Math.PI * 2);
+            spaceCtx.arc(state.obsX - 2, state.obsY + 9, 5, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            // Shadow crescent
+            const earthShadow = spaceCtx.createRadialGradient(state.obsX - 6, state.obsY - 6, 4, state.obsX, state.obsY, earthR * 1.2);
+            earthShadow.addColorStop(0, "rgba(255, 255, 255, 0.2)");
+            earthShadow.addColorStop(0.7, "rgba(0, 0, 0, 0)");
+            earthShadow.addColorStop(1, "rgba(2, 6, 23, 0.65)");
+            spaceCtx.fillStyle = earthShadow;
+            spaceCtx.fillRect(state.obsX - earthR, state.obsY - earthR, earthR * 2, earthR * 2);
+            spaceCtx.restore();
+
+            spaceCtx.strokeStyle = "#7dd3fc";
+            spaceCtx.lineWidth = 1.2;
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.obsX, state.obsY, earthR, 0, Math.PI * 2);
+            spaceCtx.stroke();
+
+            spaceCtx.fillStyle = "#e2e8f0";
+            spaceCtx.font = "bold 12px sans-serif";
+            spaceCtx.textAlign = "center";
+            spaceCtx.fillText("관측자 (지구)", state.obsX, state.obsY + earthR + 18);
+
+            // 6. Target Star (Luminous Star with Diffraction Spikes)
+            const starR = 14;
+            let apparentColor = wavelengthToColor(state.lambda0);
+            if (instVr > 0.05) apparentColor = "#f87171";
+            else if (instVr < -0.05) apparentColor = "#60a5fa";
+
+            const starCorona = spaceCtx.createRadialGradient(state.starX, state.starY, 2, state.starX, state.starY, starR * 3.4);
+            starCorona.addColorStop(0, "#ffffff");
+            starCorona.addColorStop(0.35, apparentColor);
+            starCorona.addColorStop(1, "rgba(255, 255, 255, 0)");
+            spaceCtx.fillStyle = starCorona;
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.starX, state.starY, starR * 3.4, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            // Diffraction Spikes
+            spaceCtx.save();
+            spaceCtx.strokeStyle = apparentColor;
+            spaceCtx.globalAlpha = 0.75;
+            spaceCtx.lineWidth = 1.5;
+            const spikeLen = starR * 2.5;
+            spaceCtx.beginPath();
+            spaceCtx.moveTo(state.starX - spikeLen, state.starY);
+            spaceCtx.lineTo(state.starX + spikeLen, state.starY);
+            spaceCtx.moveTo(state.starX, state.starY - spikeLen);
+            spaceCtx.lineTo(state.starX, state.starY + spikeLen);
+            spaceCtx.stroke();
+            spaceCtx.restore();
+
+            // Star Core
+            const coreGrad = spaceCtx.createRadialGradient(state.starX, state.starY, 1, state.starX, state.starY, starR);
+            coreGrad.addColorStop(0, "#ffffff");
+            coreGrad.addColorStop(0.65, apparentColor);
+            coreGrad.addColorStop(1, apparentColor);
+            spaceCtx.fillStyle = coreGrad;
+            spaceCtx.beginPath();
+            spaceCtx.arc(state.starX, state.starY, starR, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            spaceCtx.fillStyle = "#f8fafc";
+            spaceCtx.font = "bold 12px sans-serif";
+            spaceCtx.textAlign = "center";
+            spaceCtx.fillText("관측 대상 별", state.starX, state.starY - starR - 14);
+
+            // 7. Velocity Vectors (vr, vt, vs)
+            const vecScale = 3.2;
+            const vrEndX = state.starX;
+            const vrEndY = state.starY + vy * vecScale;
+            const vtEndX = state.starX + vx * vecScale;
+            const vtEndY = state.starY;
+            const vsEndX = state.starX + vx * vecScale;
+            const vsEndY = state.starY + vy * vecScale;
+
+            if (Math.abs(vx) > 0 && Math.abs(vy) > 0) {
+                spaceCtx.save();
+                spaceCtx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+                spaceCtx.setLineDash([4, 4]);
+                spaceCtx.lineWidth = 1.2;
+                spaceCtx.beginPath();
+                spaceCtx.moveTo(vrEndX, vrEndY);
+                spaceCtx.lineTo(vsEndX, vsEndY);
+                spaceCtx.moveTo(vtEndX, vtEndY);
+                spaceCtx.lineTo(vsEndX, vsEndY);
+                spaceCtx.stroke();
+                spaceCtx.restore();
+            }
+
+            if (Math.abs(state.vr) > 0) {
+                drawVectorArrow(spaceCtx, state.starX, state.starY, vrEndX, vrEndY, "#34d399", "vr");
+            }
+            if (state.vt > 0) {
+                drawVectorArrow(spaceCtx, state.starX, state.starY, vtEndX, vtEndY, "#fbbf24", "vt");
+            }
+            if (Math.abs(state.vr) > 0 || state.vt > 0) {
+                drawVectorArrow(spaceCtx, state.starX, state.starY, vsEndX, vsEndY, "#38bdf8", "vs");
+            }
+
+            spaceCtx.restore();
+        }
+
+        function animationLoop(time) {
+            renderSpaceCanvas(time);
+            requestAnimationFrame(animationLoop);
+        }
+
+        // Control Listeners
+        vrSlider.addEventListener('input', (e) => {
+            state.vr = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        vtSlider.addEventListener('input', (e) => {
+            state.vt = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        waveSlider.addEventListener('input', (e) => {
+            state.lambda0 = parseInt(e.target.value, 10);
+            updateUI();
+        });
+
+        zoomSlider.addEventListener('input', (e) => {
+            state.zoom = parseFloat(e.target.value);
+            zoomValText.textContent = `${state.zoom.toFixed(2)}x`;
+        });
+
+        chkAutoCam.addEventListener('change', (e) => {
+            state.autoCam = e.target.checked;
+        });
+
+        btnAngle90.addEventListener('click', () => {
+            state.angle = 90;
+            btnAngle90.classList.add('btn-active');
+            btnAngle270.classList.remove('btn-active');
+            updateUI();
+        });
+
+        btnAngle270.addEventListener('click', () => {
+            state.angle = -90;
+            btnAngle270.classList.add('btn-active');
+            btnAngle90.classList.remove('btn-active');
+            updateUI();
+        });
+
+        function setMoving(moving) {
+            state.isMoving = moving;
+            if (state.isMoving) {
+                iconMove.textContent = "⏸";
+                textMove.textContent = "일시 정지";
+                btnToggleMove.classList.add('btn-active');
+            } else {
+                iconMove.textContent = "▶";
+                textMove.textContent = "운동 시작";
+                btnToggleMove.classList.remove('btn-active');
+            }
+        }
+
+        btnToggleMove.addEventListener('click', () => {
+            setMoving(!state.isMoving);
+        });
+
+        function resetStarPosition() {
+            state.starX = STAR_INIT_X;
+            state.starY = STAR_INIT_Y;
+            state.trail = [];
+            state.camX = 0;
+            state.camY = 25;
+            updateUI();
+        }
+
+        btnResetPos.addEventListener('click', () => {
+            setMoving(false);
+            resetStarPosition();
+        });
+
+        document.getElementById('btn-preset-zero').addEventListener('click', () => {
+            state.vr = 0;
+            state.vt = 0;
+            vrSlider.value = 0;
+            vtSlider.value = 0;
+            updateUI();
+        });
+
+        document.getElementById('btn-preset-6-8').addEventListener('click', () => {
+            state.vr = 8;
+            state.vt = 6;
+            vrSlider.value = 8;
+            vtSlider.value = 6;
+            updateUI();
+        });
+
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+            setMoving(false);
+            state.vr = 0;
+            state.vt = 0;
+            state.angle = 90;
+            state.lambda0 = 600;
+            state.zoom = 1.0;
+            state.autoCam = true;
+
+            vrSlider.value = 0;
+            vtSlider.value = 0;
+            waveSlider.value = 600;
+            zoomSlider.value = 1.0;
+            chkAutoCam.checked = true;
+
+            btnAngle90.classList.add('btn-active');
+            btnAngle270.classList.remove('btn-active');
+
+            resetStarPosition();
+        });
+
+        // Canvas Pan & Wheel Zoom
+        let isDraggingCanvas = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        spaceCanvas.addEventListener('mousedown', (e) => {
+            isDraggingCanvas = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+            state.autoCam = false;
+            chkAutoCam.checked = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingCanvas) return;
+            const dx = (e.clientX - lastMouseX) / (state.zoom * currentStageScale);
+            const dy = (e.clientY - lastMouseY) / (state.zoom * currentStageScale);
+            state.camX -= dx;
+            state.camY -= dy;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDraggingCanvas = false;
+        });
+
+        spaceCanvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            state.zoom = Math.max(0.05, Math.min(2.5, state.zoom * factor));
+            zoomSlider.value = state.zoom;
+            zoomValText.textContent = `${state.zoom.toFixed(2)}x`;
+        }, { passive: false });
+
+        // Fullscreen Toggle (with fallback for sandboxed iframe previews)
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const fullscreenText = document.getElementById('fullscreen-text');
+
+        function updateFullscreenLabel() {
+            if (document.fullscreenElement || isPseudoFullscreen) {
+                fullscreenText.textContent = "원래대로";
+            } else {
+                fullscreenText.textContent = "전체화면";
+            }
+            resizeStage();
+            syncCanvasResolution();
+        }
+
+        btnFullscreen.addEventListener('click', () => {
+            if (!document.fullscreenElement && !isPseudoFullscreen) {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().then(() => {
+                        updateFullscreenLabel();
+                    }).catch(() => {
+                        isPseudoFullscreen = true;
+                        updateFullscreenLabel();
+                    });
+                } else {
+                    isPseudoFullscreen = true;
+                    updateFullscreenLabel();
+                }
+            } else {
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                isPseudoFullscreen = false;
+                updateFullscreenLabel();
+            }
+        });
+
+        document.addEventListener('fullscreenchange', updateFullscreenLabel);
+
+        // Info Modal Logic
+        const infoModal = document.getElementById('info-modal');
+        document.getElementById('btn-info').addEventListener('click', () => {
+            infoModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+            infoModal.classList.add('hidden');
+        });
+        document.getElementById('btn-modal-ok').addEventListener('click', () => {
+            infoModal.classList.add('hidden');
+        });
+
+        // Inquiry Quiz Data & Logic
+        const quizData = [
+            {
+                stage: "기본",
+                question: "초기 상태에서 시선 속도 값을 음수로 설정하고 운동 시작을 누른다면 어떻게 되는가?",
+                options: [
+                    "1. 청색 편이만 나타난다.",
+                    "2. 적색 편이만 나타난다.",
+                    "3. 청색 편이가 나타나다가 적색 편이가 나타난다.",
+                    "4. 정색 편이가 나타나다가 청색 편이가 나타난다."
+                ],
+                answerIdx: 2,
+                answerText: "3. 청색 편이가 나타나다가 적색 편이가 나타난다.",
+                explanation: "초기 상태에서 시선 속도 값을 음수로 하면 지구를 향해 다가온다. 이 때는 청색 편이가 나타난다. 그러다 지구를 통과하는 순간부터는 지구에서 멀어지기에 적색편이가 나타난다."
+            },
+            {
+                stage: "변화",
+                question: "시선 속도를 0으로 하고 방향을 유지한 채 접선 속도를 5km/s에서 10km/s로 바꾸게 된다면 스펙트럼의 파장 변화는 어떻게 되는가?",
+                options: [
+                    "1. 고유 파장보다 길게 관측된다.",
+                    "2. 고유 파장보다 짧게 관측된다.",
+                    "3. 변하지 않는다."
+                ],
+                answerIdx: 0,
+                answerText: "1. 고유 파장보다 길게 관측된다.",
+                explanation: "방향을 바꾸지 않는다면 지구에서 관측 대상 별이 점점 멀어지기 때문에 적색 편이가 일어나게 되어 고유 파장보다 길게 관측된다."
+            },
+            {
+                stage: "적용",
+                question: "접선 속도를 0km/s로 한 상태에서 시선 속도를 +30km/s에서 고유 파장이 600nm일 때 관측 파장과 시선 속도를 +15km/s에서 고유 파장이 400nm일 때 관측 파장의 차이 값은?",
+                options: [
+                    "1. 200nm",
+                    "2. 200.02nm",
+                    "3. 200.04nm",
+                    "4. 200.06nm"
+                ],
+                answerIdx: 2,
+                answerText: "3. 200.04nm",
+                explanation: "+30km/s일 때 600nm이라면 관측 파장은 600.06nm, +15km/s일 때 400nm이라면 관측 파장은 400.02nm이므로 차이는 200.04nm이다."
+            }
+        ];
+
+        let currentQuizIdx = 0;
+        let userSelections = [null, null, null];
+        let isChecked = [false, false, false];
+
+        const quizPanel = document.getElementById('quiz-panel');
+        const quizBadge = document.getElementById('quiz-badge');
+        const quizProgress = document.getElementById('quiz-progress');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizOptions = document.getElementById('quiz-options');
+        const quizFeedback = document.getElementById('quiz-feedback');
+        const quizResultStatus = document.getElementById('quiz-result-status');
+        const quizAnswerText = document.getElementById('quiz-answer-text');
+        const quizExplanation = document.getElementById('quiz-explanation');
+        const quizSummary = document.getElementById('quiz-summary');
+        const quizScoreText = document.getElementById('quiz-score-text');
+        const btnQuizPrev = document.getElementById('btn-quiz-prev');
+        const btnQuizCheck = document.getElementById('btn-quiz-check');
+        const btnQuizNext = document.getElementById('btn-quiz-next');
+
+        function renderQuiz() {
+            const item = quizData[currentQuizIdx];
+            quizBadge.textContent = `문제 ${currentQuizIdx + 1} · ${item.stage}`;
+            quizProgress.textContent = `${currentQuizIdx + 1} / ${quizData.length}`;
+            quizQuestion.textContent = item.question;
+
+            quizOptions.innerHTML = "";
+            item.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                const selected = userSelections[currentQuizIdx] === idx;
+                const checked = isChecked[currentQuizIdx];
+
+                let cls = "w-full text-left p-2 rounded-lg border text-xs transition ";
+                if (checked) {
+                    if (idx === item.answerIdx) {
+                        cls += "bg-emerald-950/90 border-emerald-500 text-emerald-200 font-bold";
+                    } else if (selected) {
+                        cls += "bg-red-950/90 border-red-500 text-red-200";
+                    } else {
+                        cls += "bg-slate-950/50 border-slate-800 text-slate-400";
+                    }
+                } else if (selected) {
+                    cls += "bg-amber-950/80 border-amber-400 text-amber-200 font-semibold";
+                } else {
+                    cls += "bg-slate-950/50 border-slate-800 text-slate-300 hover:border-slate-600";
+                }
+
+                btn.className = cls;
+                btn.textContent = optText;
+                btn.disabled = checked;
+                btn.addEventListener('click', () => {
+                    userSelections[currentQuizIdx] = idx;
+                    renderQuiz();
+                });
+                quizOptions.appendChild(btn);
+            });
+
+            if (isChecked[currentQuizIdx]) {
+                const correct = userSelections[currentQuizIdx] === item.answerIdx;
+                quizFeedback.classList.remove('hidden');
+                quizFeedback.className = `p-2.5 rounded-lg border space-y-1.5 text-[11px] leading-relaxed ${correct ? 'bg-emerald-950/50 border-emerald-700/70' : 'bg-red-950/50 border-red-700/70'}`;
+                quizResultStatus.textContent = correct ? "⭕ 정답입니다!" : "❌ 오답입니다.";
+                quizResultStatus.className = `font-bold ${correct ? 'text-emerald-300' : 'text-red-300'}`;
+                quizAnswerText.textContent = `정답: ${item.answerText}`;
+                quizExplanation.textContent = `해설: ${item.explanation}`;
+            } else {
+                quizFeedback.classList.add('hidden');
+            }
+
+            if (isChecked.every(Boolean)) {
+                const score = quizData.reduce((acc, q, i) => acc + (userSelections[i] === q.answerIdx ? 1 : 0), 0);
+                quizSummary.classList.remove('hidden');
+                quizScoreText.textContent = `총 ${quizData.length}문제 중 ${score}문제 맞혔습니다!`;
+            } else {
+                quizSummary.classList.add('hidden');
+            }
+
+            btnQuizPrev.disabled = currentQuizIdx === 0;
+            btnQuizNext.disabled = currentQuizIdx === quizData.length - 1;
+            btnQuizCheck.disabled = userSelections[currentQuizIdx] === null || isChecked[currentQuizIdx];
+        }
+
+        document.getElementById('btn-quiz').addEventListener('click', () => {
+            quizPanel.classList.toggle('hidden');
+            renderQuiz();
+        });
+
+        document.getElementById('btn-close-quiz').addEventListener('click', () => {
+            quizPanel.classList.add('hidden');
+        });
+
+        btnQuizPrev.addEventListener('click', () => {
+            if (currentQuizIdx > 0) {
+                currentQuizIdx--;
+                renderQuiz();
+            }
+        });
+
+        btnQuizNext.addEventListener('click', () => {
+            if (currentQuizIdx < quizData.length - 1) {
+                currentQuizIdx++;
+                renderQuiz();
+            }
+        });
+
+        btnQuizCheck.addEventListener('click', () => {
+            if (userSelections[currentQuizIdx] !== null) {
+                isChecked[currentQuizIdx] = true;
+                renderQuiz();
+            }
+        });
+
+        document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+            currentQuizIdx = 0;
+            userSelections = [null, null, null];
+            isChecked = [false, false, false];
+            renderQuiz();
+        });
+
+        // Draggable Quiz Window
+        const quizDragHandle = document.getElementById('quiz-drag-handle');
+        let isDraggingQuiz = false;
+        let quizDragOffsetX = 0;
+        let quizDragOffsetY = 0;
+
+        quizDragHandle.addEventListener('mousedown', (e) => {
+            if (e.target.id === 'btn-close-quiz') return;
+            isDraggingQuiz = true;
+            const rect = quizPanel.getBoundingClientRect();
+            const stageRect = stageContainer.getBoundingClientRect();
+            quizDragOffsetX = (e.clientX - rect.left) / currentStageScale;
+            quizDragOffsetY = (e.clientY - rect.top) / currentStageScale;
+            quizPanel.style.right = 'auto';
+            quizPanel.style.left = `${(rect.left - stageRect.left) / currentStageScale}px`;
+            quizPanel.style.top = `${(rect.top - stageRect.top) / currentStageScale}px`;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingQuiz) return;
+            const stageRect = stageContainer.getBoundingClientRect();
+            let newLeft = (e.clientX - stageRect.left) / currentStageScale - quizDragOffsetX;
+            let newTop = (e.clientY - stageRect.top) / currentStageScale - quizDragOffsetY;
+            newLeft = Math.max(0, Math.min(1280 - quizPanel.offsetWidth, newLeft));
+            newTop = Math.max(0, Math.min(720 - quizPanel.offsetHeight, newTop));
+            quizPanel.style.left = `${newLeft}px`;
+            quizPanel.style.top = `${newTop}px`;
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDraggingQuiz = false;
+        });
+
+        // Initialization on Window Load
+        window.onload = function () {
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ],
+                    throwOnError: false
+                });
+            }
+            syncCanvasResolution();
+            updateUI();
+            renderQuiz();
+            requestAnimationFrame(animationLoop);
+        };
+    </script>
+</body>
+</html>

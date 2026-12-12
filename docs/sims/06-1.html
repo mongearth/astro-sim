@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>천문 시뮬레이션: 케플러 법칙과 행성의 운동</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        body {
+            background-color: #030712;
+            color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* App Frame Scaler for 1280x720 16:9 ratio */
+        #app-viewport {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-color: #030712;
+        }
+        #app-frame {
+            width: 1280px;
+            height: 720px;
+            flex-shrink: 0;
+            position: relative;
+            background-color: #0f172a;
+            border-radius: 12px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            transform-origin: center center;
+        }
+        /* Custom Scrollbar & Sliders */
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+        /* Modal Style */
+        .modal {
+            display: none;
+        }
+        .modal.active {
+            display: flex;
+        }
+        /* Inquiry Quiz Floating Window */
+        #quiz-window {
+            display: none;
+            position: absolute;
+            top: 64px;
+            right: 24px;
+            width: 380px;
+            z-index: 40;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.8), 0 8px 10px -6px rgba(0, 0, 0, 0.8);
+        }
+        #quiz-window.active {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="w-full h-full">
+
+    <div id="app-viewport">
+        <!-- Main Fixed Screen Frame 1280x720 -->
+        <div id="app-frame" class="flex flex-col justify-between p-4 border border-slate-800">
+            
+            <!-- 1. Header Bar -->
+            <header class="h-12 bg-slate-900/80 rounded-lg border border-slate-800 px-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center space-x-3">
+                    <h1 class="text-lg font-bold text-blue-400">천문 시뮬레이션</h1>
+                    <span class="text-xs text-slate-400 border-l border-slate-700 pl-3">행성우주과학 | 행성의 운동과 케플러 법칙</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="applySolarSystemPreset()" class="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-md text-xs font-semibold transition">
+                        태양계 고정 (K=1)
+                    </button>
+                    <button onclick="resetSimulation()" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-xs font-semibold transition">
+                        초기화
+                    </button>
+                    <button onclick="toggleQuizWindow()" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white rounded-md text-xs font-semibold transition">
+                        탐구 문제
+                    </button>
+                    <button onclick="toggleHelpModal()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-semibold transition">
+                        설명
+                    </button>
+                    <button onclick="toggleConstantsModal()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-xs font-semibold transition">
+                        상수·단위·계산
+                    </button>
+                    <button onclick="toggleFullScreen()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-semibold transition">
+                        전체화면
+                    </button>
+                </div>
+            </header>
+
+            <!-- 2. Main Body Grid (Left Controls | Center Orbit Canvas | Right Math & Data) -->
+            <div class="flex-1 grid grid-cols-12 gap-3 my-2 overflow-hidden min-h-0">
+                
+                <!-- Left Panel: Controls (Width 3/12) -->
+                <div class="col-span-3 bg-slate-900/60 rounded-lg border border-slate-800 p-3 flex flex-col justify-between overflow-y-auto">
+                    <div class="space-y-3">
+                        <div class="border-b border-slate-800 pb-1">
+                            <h2 class="text-sm font-bold text-slate-200">궤도 조건 조작</h2>
+                        </div>
+
+                        <!-- Focus Mass Control -->
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="text-slate-300">초점 천체 질량 (M) <span id="range-M-label" class="text-[10px] text-slate-400 font-mono">(0.1~100)</span></label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="num-mass-sun" min="0.1" max="100" step="0.0001" value="1" onchange="updateMassSunFromInput(this.value)" class="w-20 bg-slate-950 text-right px-1.5 py-0.5 rounded border border-slate-700 text-amber-400 font-semibold focus:outline-none focus:border-blue-500 text-xs">
+                                    <span class="text-slate-400">M☉</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-mass-sun" min="0.1" max="100" step="0.0001" value="1" oninput="updateMassSunFromSlider(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <!-- Planet Mass Control -->
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="text-slate-300">공전 행성 질량 (m) <span class="text-[10px] text-slate-400 font-mono">(0.1~500)</span></label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="num-mass-planet" min="0.1" max="500" step="0.0001" value="1" onchange="updateMassPlanetFromInput(this.value)" class="w-20 bg-slate-950 text-right px-1.5 py-0.5 rounded border border-slate-700 text-cyan-400 font-semibold focus:outline-none focus:border-blue-500 text-xs">
+                                    <span class="text-slate-400">M⊕</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-mass-planet" min="0.1" max="500" step="0.0001" value="1" oninput="updateMassPlanetFromSlider(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <!-- Semi-major Axis Control -->
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="text-slate-300">긴반지름 (a) <span class="text-[10px] text-slate-400 font-mono">(0.2~35)</span></label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="num-a" min="0.2" max="35" step="0.0001" value="1" onchange="updateSemiMajorAxisFromInput(this.value)" class="w-20 bg-slate-950 text-right px-1.5 py-0.5 rounded border border-slate-700 text-blue-400 font-semibold focus:outline-none focus:border-blue-500 text-xs">
+                                    <span class="text-slate-400">AU</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-a" min="0.2" max="35" step="0.0001" value="1" oninput="updateSemiMajorAxisFromSlider(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <!-- Semi-minor Axis Control -->
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="text-slate-300">짧은반지름 (b) <span id="range-b-label" class="text-[10px] text-slate-400 font-mono">(0.05~35, ≤a)</span></label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="num-b" min="0.05" max="35" step="0.0001" value="0.9999" onchange="updateSemiMinorAxisFromInput(this.value)" class="w-20 bg-slate-950 text-right px-1.5 py-0.5 rounded border border-slate-700 text-blue-400 font-semibold focus:outline-none focus:border-blue-500 text-xs">
+                                    <span class="text-slate-400">AU</span>
+                                </div>
+                            </div>
+                            <input type="range" id="slider-b" min="0.05" max="35" step="0.0001" value="0.9999" oninput="updateSemiMinorAxisFromSlider(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <!-- Eccentricity Control -->
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <label class="text-slate-300">이심률 (e) <span class="text-[10px] text-slate-400 font-mono">(0~0.95)</span></label>
+                                <div class="flex items-center space-x-1">
+                                    <input type="number" id="num-e" min="0" max="0.95" step="0.0001" value="0.0167" onchange="updateEccentricityFromInput(this.value)" class="w-20 bg-slate-950 text-right px-1.5 py-0.5 rounded border border-slate-700 text-emerald-400 font-semibold focus:outline-none focus:border-blue-500 text-xs">
+                                </div>
+                            </div>
+                            <input type="range" id="slider-e" min="0" max="0.95" step="0.0001" value="0.0167" oninput="updateEccentricityFromSlider(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <div class="border-t border-slate-800 pt-2 space-y-2">
+                            <h2 class="text-xs font-bold text-slate-400">시점 및 배속 조정</h2>
+                            <!-- Pitch Angle -->
+                            <div class="flex items-center space-x-2 text-xs">
+                                <span class="text-slate-400 w-12">수직각</span>
+                                <input type="range" id="slider-pitch" min="5" max="85" step="1" value="45" oninput="updateCameraAngle()" class="flex-1 h-1 bg-slate-800 rounded appearance-none cursor-pointer">
+                            </div>
+                            <!-- Yaw Angle -->
+                            <div class="flex items-center space-x-2 text-xs">
+                                <span class="text-slate-400 w-12">회전각</span>
+                                <input type="range" id="slider-yaw" min="0" max="360" step="1" value="0" oninput="updateCameraAngle()" class="flex-1 h-1 bg-slate-800 rounded appearance-none cursor-pointer">
+                            </div>
+                            <!-- Speed Control (0.01x to 3x) -->
+                            <div class="flex items-center space-x-2 text-xs">
+                                <span class="text-slate-400 w-12">배속</span>
+                                <input type="range" id="slider-speed" min="0.01" max="3.00" step="0.01" value="1.00" oninput="changeSpeed(this.value)" class="flex-1 h-1 bg-slate-800 rounded appearance-none cursor-pointer">
+                                <span class="text-cyan-400 font-mono w-10 text-right" id="val-speed">1.00x</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Playback controls -->
+                    <div class="pt-2 border-t border-slate-800 flex justify-between items-center">
+                        <button id="btn-play" onclick="togglePlay()" class="w-full py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded font-semibold text-xs transition">
+                            ⏸️ 일시정지
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Center Panel: 3D Canvas Orbit Viewer (Width 6/12) -->
+                <div class="col-span-6 bg-slate-950 rounded-lg border border-slate-800 relative overflow-hidden flex flex-col">
+                    <canvas id="orbitCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+                    <!-- Overlay Orbit Info -->
+                    <div class="absolute top-3 left-3 bg-slate-900/80 backdrop-blur border border-slate-800 px-3 py-1.5 rounded-md text-xs space-y-0.5 pointer-events-none">
+                        <div class="text-slate-400">궤도 형태: <span id="text-orbit-type" class="font-bold text-cyan-400">타원 궤도 (Elliptical Orbit)</span></div>
+                        <div class="text-slate-400">마우스 드래그로 시점을 회전할 수 있습니다.</div>
+                    </div>
+
+                    <!-- Small Auto Fit View Button at Bottom Right -->
+                    <button onclick="autoFitScale()" class="absolute bottom-3 right-3 px-2 py-1 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded text-xs transition shadow flex items-center space-x-1">
+                        <span>🔍 화면 자동 맞춤</span>
+                    </button>
+                </div>
+
+                <!-- Right Panel: Formulas & Metrics & Realtime Speed Graph (Width 3/12) -->
+                <div class="col-span-3 bg-slate-900/60 rounded-lg border border-slate-800 p-3 flex flex-col justify-between overflow-y-auto space-y-3">
+                    
+                    <!-- KaTeX Formulas Box -->
+                    <div class="space-y-2">
+                        <h2 class="text-xs font-bold text-slate-400 border-b border-slate-800 pb-1">핵심 수식</h2>
+                        
+                        <!-- Kepler 3rd Law Formula -->
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800 overflow-hidden">
+                            <div class="text-[10px] text-slate-400 mb-1">케플러 제3법칙 (이체 문제 고려)</div>
+                            <div id="katex-kepler3" class="text-[11px] overflow-hidden"></div>
+                        </div>
+
+                        <!-- Eccentricity Formula -->
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800 overflow-hidden">
+                            <div class="text-[10px] text-slate-400 mb-1">타원 궤도 이심률 식</div>
+                            <div id="katex-eccentricity" class="text-[11px] overflow-hidden"></div>
+                        </div>
+                    </div>
+
+                    <!-- Current Calculation Values -->
+                    <div class="space-y-2">
+                        <h2 class="text-xs font-bold text-slate-400 border-b border-slate-800 pb-1">현재 궤도 물리량</h2>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                                <div class="text-[10px] text-slate-400">케플러 3법칙 상수 (K)</div>
+                                <div class="text-amber-400 font-mono font-bold text-sm" id="val-K">1.0000</div>
+                            </div>
+                            <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                                <div class="text-[10px] text-slate-400">공전 주기 (T)</div>
+                                <div class="text-cyan-400 font-mono font-bold text-sm"><span id="val-T">1.0000</span> 년</div>
+                            </div>
+                            <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                                <div class="text-[10px] text-slate-400">초점 거리 (c)</div>
+                                <div class="text-emerald-400 font-mono font-bold text-sm"><span id="val-c">0.0167</span> AU</div>
+                            </div>
+                            <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                                <div class="text-[10px] text-slate-400">현재 중심 거리 (r)</div>
+                                <div class="text-rose-400 font-mono font-bold text-sm"><span id="val-r">0.9833</span> AU</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800 text-xs">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[10px] text-slate-400">실시간 공전 속도 (v)</span>
+                                <span class="text-sky-400 font-mono font-bold text-sm"><span id="val-v">29.7847</span> km/s</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Speed Realtime Graph (Kepler 2nd Law Demo) -->
+                    <div class="space-y-1 flex-1 flex flex-col justify-end">
+                        <div class="text-[10px] text-slate-400 flex justify-between items-center">
+                            <span>공전 속도 변화 그래프</span>
+                            <span class="text-sky-400">클릭하여 크게 보기 ↗</span>
+                        </div>
+                        <div onclick="toggleGraphModal()" title="클릭하면 큰 화면으로 다양한 관계 그래프를 볼 수 있습니다" class="h-20 bg-slate-950 hover:bg-slate-900 rounded border border-slate-800 hover:border-sky-500/60 p-1 relative cursor-pointer transition group">
+                            <canvas id="graphCanvas" class="w-full h-full pointer-events-none"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- 3. Footer info bar -->
+            <footer class="h-6 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-800 pt-1">
+                <div>초점 천체 운동 미고려 | 2차원 평면 운동 가정</div>
+                <div>케플러 법칙 천문학 시뮬레이터</div>
+            </footer>
+
+            <!-- Floating Draggable Inquiry Quiz Window -->
+            <div id="quiz-window" class="flex-col bg-slate-900/95 backdrop-blur-md border border-purple-500/60 rounded-xl overflow-hidden text-slate-100">
+                <!-- Draggable Header -->
+                <div id="quiz-header" class="bg-purple-900/80 px-3.5 py-2.5 flex justify-between items-center cursor-move border-b border-purple-700/50">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs font-bold text-purple-200">탐구 문제</span>
+                        <span id="quiz-badge" class="px-2 py-0.5 bg-purple-700 text-purple-100 rounded text-[11px] font-semibold">문제 1. 기본</span>
+                    </div>
+                    <button onclick="toggleQuizWindow()" class="text-purple-200 hover:text-white text-sm font-bold px-1.5 py-0.5 rounded hover:bg-purple-800/60 transition">닫기</button>
+                </div>
+
+                <!-- Quiz Content Area -->
+                <div id="quiz-body" class="p-3.5 space-y-3 text-xs max-h-[520px] overflow-y-auto">
+                    <!-- Dynamic Question Text -->
+                    <div id="quiz-question" class="text-slate-100 leading-relaxed whitespace-pre-line font-medium"></div>
+
+                    <!-- Options List -->
+                    <div id="quiz-options" class="space-y-1.5"></div>
+
+                    <!-- Check Answer Button -->
+                    <div class="pt-1">
+                        <button id="btn-check-answer" onclick="checkQuizAnswer()" class="w-full py-1.5 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-400 text-white rounded-md font-semibold transition">
+                            정답 확인
+                        </button>
+                    </div>
+
+                    <!-- Feedback & Explanation Box (Hidden until answered) -->
+                    <div id="quiz-feedback" class="hidden p-2.5 rounded-lg border text-xs space-y-1.5 leading-relaxed">
+                        <div id="quiz-result-text" class="font-bold"></div>
+                        <div id="quiz-explanation" class="text-slate-200"></div>
+                    </div>
+
+                    <!-- Summary Box (Shown when all 3 answered) -->
+                    <div id="quiz-summary" class="hidden p-3 bg-slate-800/90 border border-purple-500/40 rounded-lg text-center space-y-2">
+                        <div class="text-sm font-bold text-purple-300" id="quiz-score-text"></div>
+                        <button onclick="restartQuiz()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md font-semibold text-xs transition">
+                            다시 풀기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quiz Footer Navigation -->
+                <div class="bg-slate-950/80 px-3.5 py-2 border-t border-slate-800 flex justify-between items-center text-xs">
+                    <button id="btn-prev-quiz" onclick="prevQuiz()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 rounded transition">
+                        이전
+                    </button>
+                    <span id="quiz-progress" class="text-slate-400 font-mono text-[11px]">1 / 3</span>
+                    <button id="btn-next-quiz" onclick="nextQuiz()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 rounded transition">
+                        다음
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Help Modal Window -->
+    <div id="modal-help" class="modal fixed inset-0 bg-black/70 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-2xl w-full p-5 shadow-2xl max-h-[640px] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3 shrink-0">
+                <h3 class="text-base font-bold text-blue-400">설명</h3>
+                <button onclick="toggleHelpModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+            <div class="text-sm text-slate-200 space-y-4 overflow-y-auto pr-1 py-3 leading-relaxed">
+                <div class="bg-slate-950/90 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-blue-300 text-sm">목적</h4>
+                    <p class="whitespace-pre-line text-slate-200">수식으로 배웠던 케플러 3법칙 즉 조화법칙을 시각적으로 파악하고, 이를 통해 중심천체 질량과 이심률 등의 다양한 변수들의 상관관계를 파악한다. 나아가 케플러 3법칙을 시각적으로 확인하며 특정 상황에서의 공전주기, 공전 속도 등의 미지의 변수를 확인할 수 있도록 한다.</p>
+                </div>
+                <div class="bg-slate-950/90 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-blue-300 text-sm">원리와 수식</h4>
+                    <p class="whitespace-pre-line text-slate-200">본 시뮬레이션은 케플러 3법칙을 가장 기본으로 한다. 케플러 3법칙은 간단하게 공전 주기의 제곱이 공전 궤도 장반경의 세제곱에 비례한다는 식이며, 중심천체의 질량을 통해 3법칙 수식의 비례상수를 알 수 있다. 또한 공전주기를 알아내어 천체의 공전 속도도 알 수 있다.</p>
+                </div>
+                <div class="bg-slate-950/90 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-blue-300 text-sm">사용 방법</h4>
+                    <p class="whitespace-pre-line text-slate-200">본 시뮬레이션에는 이심률, 공전궤도 장반경과 단반경, 중심 천체와 공전 천체의 질량을 정할 수 있다. 타이핑 또는 슬라이드를 통해서 각각의 조건을 입력하면, 이에 따라 시뮬레이션에서 나타나는 공전 궤도가 달라지고, 다른 변수에 영향을 받는 값들이 변화한다. 이를 통해 장반경 슬라이더를 바꾸며 이심률의 변화를, 천체 질량을 바꾸며 공전 주기와 공전 속도가 어떻게 변하는지 등을 관찰할 수 있다. 태양계는 비례상수가 1이므로 이를 맞추는 버튼을 누르면, 태양계의 공전 상황을 바로 알 수 있다. 마지막으로 여러 변수들의 변화를 직접 제어하며 답을 찾아나갈 수 있는 퀴즈 3문항이 있으며, 상수, 단위 계산 관련 버튼을 누르면, 변수에 따른 계산 과정이 알기 쉽게 설명되어 있다. 또한 궤도가 길게 늘어지는 등의 화면 안에 공전 상황이 전부 담기지 않는 경우, 화면 자동 맞춤 기능을 사용하여 화면을 맞출 수 있다. 공전속도가 너무 빠르거나 느린 경우, 배속 기능을 사용하여 공전 속도를 눈에 보이게는 천천히, 또는 빠르게 볼 수 있으며, 각각의 변수들은 소수점 4자리까지 계산된다.</p>
+                </div>
+                <div class="bg-slate-950/90 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-blue-300 text-sm">한계점</h4>
+                    <p class="whitespace-pre-line text-slate-200">본 시뮬레이션에서는 태양의 진화 상황을 담지 않았고, 이 천체 둘의 영향만을 고려하여 다른 추가적인 외부의 영향을 고려하지 않았다는 한계가 있다. 또한 태양계처럼 하나의 천체를 여러 천체가 공전하는 경우, 다른 공전 천체에 대한 중력 등의 영향이 있을 수 있고, 혜성이나 소행성 등의 영향이 있을 수 있으므로, 이에 따른 공전주기, 공전궤도, 공전 속도에 약간의 오차가 발생할 수 있다.</p>
+                </div>
+                <div class="bg-slate-950/90 p-3.5 rounded-lg border border-slate-800 space-y-1.5">
+                    <h4 class="font-bold text-blue-300 text-sm">알려진 한계와 오류</h4>
+                    <p class="whitespace-pre-line text-slate-200">공전궤도 장반경과 천체 질량의 중력에 대한 공전 가능 여부를 알 수 없다. 따라서 이는 시뮬레이션 외적으로 추가로 확인해 보아야 한다.</p>
+                </div>
+            </div>
+            <div class="flex justify-end border-t border-slate-800 pt-3 shrink-0">
+                <button onclick="toggleHelpModal()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-semibold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Constants, Units & Step-by-step Calculation Modal -->
+    <div id="modal-constants" class="modal fixed inset-0 bg-black/75 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-slate-900 border border-indigo-500/50 rounded-xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[650px] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2 shrink-0">
+                <h3 class="text-base font-bold text-indigo-400">천문 상수 · 단위 체계 · 실시간 계산 과정</h3>
+                <button onclick="toggleConstantsModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+            <div class="text-xs text-slate-300 space-y-3 overflow-y-auto pr-1 leading-relaxed">
+                <!-- Section 1: Astronomical Constants -->
+                <div class="bg-slate-950/90 p-3 rounded-lg border border-slate-800 space-y-1.5">
+                    <div class="font-bold text-indigo-300 text-xs">1. 주요 물리·천문 상수 (IAU 표준 기준)</div>
+                    <div class="grid grid-cols-2 gap-2 text-[11px]">
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">만유인력 상수 (G):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">6.6743 × 10⁻¹¹ N·m²/kg²</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">천문단위 (1 AU):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">1.4959787 × 10¹¹ m (약 1.496억 km)</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">태양 질량 (1 M☉):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">1.98847 × 10³⁰ kg</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">지구 질량 (1 M⊕):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">5.9722 × 10²⁴ kg (1 / 332,946 M☉)</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">1 율리우스년 (1 yr):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">365.25일 = 31,557,600 s</div>
+                        </div>
+                        <div class="bg-slate-900/80 p-2 rounded border border-slate-800/80">
+                            <span class="text-slate-400">속도 단위 환산 (1 AU/yr):</span>
+                            <div class="font-mono text-amber-300 mt-0.5">4.7405 km/s (지구 평균: 29.7847 km/s)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Units & Formula System -->
+                <div class="bg-slate-950/90 p-3 rounded-lg border border-slate-800 space-y-1.5">
+                    <div class="font-bold text-indigo-300 text-xs">2. 수식별 사용 단위 및 천문단위계 변환</div>
+                    <div id="const-formula-units" class="text-[11px] space-y-1 text-slate-300"></div>
+                </div>
+
+                <!-- Section 3: Live Step-by-Step Calculation -->
+                <div class="bg-slate-950/90 p-3 rounded-lg border border-indigo-500/30 space-y-2">
+                    <div class="font-bold text-emerald-400 text-xs">3. 현재 설정값 기준 실시간 계산 과정</div>
+                    <div id="live-calc-steps" class="text-[11px] space-y-2 font-mono text-slate-200"></div>
+                </div>
+            </div>
+            <div class="flex justify-end border-t border-slate-800 pt-3 shrink-0">
+                <button onclick="toggleConstantsModal()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-xs font-semibold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expanded Multi-Relationship Graph Modal -->
+    <div id="modal-graph" class="modal fixed inset-0 bg-black/75 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-slate-900 border border-sky-500/50 rounded-xl max-w-3xl w-full p-5 space-y-3 shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                <div class="flex items-center space-x-2">
+                    <h3 class="text-base font-bold text-sky-400">천체 물리량 관계 그래프 분석</h3>
+                    <span class="text-[11px] text-slate-400">현재 시뮬레이션 조건 반영</span>
+                </div>
+                <button onclick="toggleGraphModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+
+            <!-- Graph Mode Tabs -->
+            <div class="flex flex-wrap gap-1.5">
+                <button id="gtab-time-v" onclick="setExpandedGraphMode('time-v')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-600 text-white transition">
+                    1. 시간 - 공전 속도 변화 (케플러 제2법칙)
+                </button>
+                <button id="gtab-r-v" onclick="setExpandedGraphMode('r-v')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    2. 중심 거리(r) - 공전 속도(v) 관계
+                </button>
+                <button id="gtab-a-T" onclick="setExpandedGraphMode('a-T')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    3. 긴반지름(a) - 공전 주기(T) 관계 (케플러 제3법칙)
+                </button>
+                <button id="gtab-M-T" onclick="setExpandedGraphMode('M-T')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    4. 초점 질량(M) - 공전 주기(T) 관계
+                </button>
+            </div>
+
+            <!-- Large Graph Canvas -->
+            <div class="h-72 bg-slate-950 rounded-lg border border-slate-800 p-2 relative">
+                <canvas id="expandedGraphCanvas" class="w-full h-full"></canvas>
+            </div>
+
+            <!-- Graph Interpretation Caption -->
+            <div id="expanded-graph-desc" class="bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-xs text-slate-300 leading-relaxed"></div>
+
+            <div class="flex justify-end border-t border-slate-800 pt-2">
+                <button onclick="toggleGraphModal()" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-xs font-semibold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulation Script Logic -->
+    <script>
+        // Exact Astronomical Constants (IAU 2012/2015 standard values)
+        const EARTH_MASS_IN_SOLAR = 1.0 / 332946.0487;
+        const AU_PER_YR_TO_KMS = 149597870.7 / (365.25 * 86400);
+        const EARTH_REAL_ECCENTRICITY = 0.0167;
+
+        let state = {
+            M: 1.0,                                                            // Focus Mass (M☉)
+            m_earth: 1.0,                                                      // Planet Mass (M⊕)
+            a: 1.0,                                                            // Semi-major axis (AU)
+            b: Math.sqrt(1 - EARTH_REAL_ECCENTRICITY * EARTH_REAL_ECCENTRICITY), // Semi-minor axis (AU)
+            e: EARTH_REAL_ECCENTRICITY,                                        // Earth actual eccentricity
+            pitch: 45,                                                         // View pitch angle
+            yaw: 0,                                                            // View yaw angle
+            speed: 1.0,                                                        // Time speed factor
+            isPlaying: true,                                                   // Animation flag
+            trueAnomaly: Math.PI / 2,                                          // Start near mean orbital speed
+            manualScale: 1.0,                                                  // Orbit screen fit scale
+            panOffsetX: 0,                                                     // Auto-fit centering X offset (AU)
+            panOffsetY: 0                                                      // Auto-fit centering Y offset (AU)
+        };
+
+        let canvas = null;
+        let ctx = null;
+        let graphCanvas = null;
+        let graphCtx = null;
+        let expandedGraphCanvas = null;
+        let expandedGraphCtx = null;
+        let expandedGraphMode = 'time-v';
+        let speedHistory = [];
+        let lastFrameTime = performance.now();
+
+        function formatDisplay(num) {
+            return Number(num.toFixed(4)).toString();
+        }
+
+        function formatFixed4(num) {
+            return num.toFixed(4);
+        }
+
+        function getCombinedMassInSolar() {
+            return state.M + (state.m_earth * EARTH_MASS_IN_SOLAR);
+        }
+
+        function getKeplerConstant() {
+            const M_total = getCombinedMassInSolar();
+            return 1.0 / M_total;
+        }
+
+        function getPeriod() {
+            const K = getKeplerConstant();
+            return Math.sqrt(K * Math.pow(state.a, 3));
+        }
+
+        window.updateMassSunFromSlider = function(val) {
+            state.M = Math.min(100, Math.max(0.1, parseFloat(val) || 0.1));
+            const numEl = document.getElementById('num-mass-sun');
+            if (numEl) numEl.value = formatDisplay(state.M);
+            recalculatePhysics();
+        };
+
+        window.updateMassSunFromInput = function(val) {
+            let v = parseFloat(val);
+            if (isNaN(v) || v < 0.1) v = 0.1;
+            else if (v > 100) v = 100;
+            state.M = v;
+            const sliderEl = document.getElementById('slider-mass-sun');
+            const numEl = document.getElementById('num-mass-sun');
+            if (sliderEl) sliderEl.value = v;
+            if (numEl) numEl.value = formatDisplay(v);
+            recalculatePhysics();
+        };
+
+        window.updateMassPlanetFromSlider = function(val) {
+            state.m_earth = Math.min(500, Math.max(0.1, parseFloat(val) || 0.1));
+            const numEl = document.getElementById('num-mass-planet');
+            if (numEl) numEl.value = formatDisplay(state.m_earth);
+            recalculatePhysics();
+        };
+
+        window.updateMassPlanetFromInput = function(val) {
+            let v = parseFloat(val);
+            if (isNaN(v) || v < 0.1) v = 0.1;
+            else if (v > 500) v = 500;
+            state.m_earth = v;
+            const sliderEl = document.getElementById('slider-mass-planet');
+            const numEl = document.getElementById('num-mass-planet');
+            if (sliderEl) sliderEl.value = v;
+            if (numEl) numEl.value = formatDisplay(v);
+            recalculatePhysics();
+        };
+
+        window.updateSemiMajorAxisFromSlider = function(val) {
+            state.a = Math.min(35, Math.max(0.2, parseFloat(val) || 0.2));
+            state.b = state.a * Math.sqrt(Math.max(0, 1 - state.e * state.e));
+            syncOrbitControls('a-slider');
+            recalculatePhysics();
+        };
+
+        window.updateSemiMajorAxisFromInput = function(val) {
+            let v = parseFloat(val);
+            if (isNaN(v) || v < 0.2) v = 0.2;
+            else if (v > 35) v = 35;
+            state.a = v;
+            state.b = state.a * Math.sqrt(Math.max(0, 1 - state.e * state.e));
+            const numEl = document.getElementById('num-a');
+            if (numEl) numEl.value = formatDisplay(v);
+            syncOrbitControls('a-input');
+            recalculatePhysics();
+        };
+
+        window.updateSemiMinorAxisFromSlider = function(val) {
+            let bVal = parseFloat(val) || 0.05;
+            if (bVal < 0.05) bVal = 0.05;
+            else if (bVal > state.a) bVal = state.a;
+            state.b = bVal;
+            state.e = Math.sqrt(Math.max(0, 1 - Math.pow(state.b / state.a, 2)));
+            if (state.e > 0.95) {
+                state.e = 0.95;
+                state.b = state.a * Math.sqrt(1 - state.e * state.e);
+            }
+            syncOrbitControls('b-slider');
+            recalculatePhysics();
+        };
+
+        window.updateSemiMinorAxisFromInput = function(val) {
+            let v = parseFloat(val);
+            if (isNaN(v) || v < 0.05) v = 0.05;
+            else if (v > state.a) v = state.a;
+            state.b = v;
+            state.e = Math.sqrt(Math.max(0, 1 - Math.pow(state.b / state.a, 2)));
+            if (state.e > 0.95) {
+                state.e = 0.95;
+                state.b = state.a * Math.sqrt(1 - state.e * state.e);
+            }
+            const numEl = document.getElementById('num-b');
+            if (numEl) numEl.value = formatDisplay(state.b);
+            syncOrbitControls('b-input');
+            recalculatePhysics();
+        };
+
+        window.updateEccentricityFromSlider = function(val) {
+            state.e = Math.min(0.95, Math.max(0, parseFloat(val) || 0));
+            state.b = state.a * Math.sqrt(Math.max(0, 1 - state.e * state.e));
+            syncOrbitControls('e-slider');
+            recalculatePhysics();
+        };
+
+        window.updateEccentricityFromInput = function(val) {
+            let v = parseFloat(val);
+            if (isNaN(v) || v < 0) v = 0;
+            else if (v > 0.95) v = 0.95;
+            state.e = v;
+            state.b = state.a * Math.sqrt(Math.max(0, 1 - state.e * state.e));
+            const numEl = document.getElementById('num-e');
+            if (numEl) numEl.value = formatDisplay(v);
+            syncOrbitControls('e-input');
+            recalculatePhysics();
+        };
+
+        window.applySolarSystemPreset = function() {
+            state.M = Math.max(0.1, 1.0 - (state.m_earth * EARTH_MASS_IN_SOLAR));
+            state.a = 1.0;
+            state.e = EARTH_REAL_ECCENTRICITY;
+            state.b = state.a * Math.sqrt(1 - state.e * state.e);
+
+            const sliderSun = document.getElementById('slider-mass-sun');
+            const numSun = document.getElementById('num-mass-sun');
+
+            if (sliderSun) sliderSun.value = state.M;
+            if (numSun) numSun.value = formatDisplay(state.M);
+
+            syncOrbitControls('preset');
+            recalculatePhysics();
+            autoFitScale();
+        };
+
+        window.updateCameraAngle = function() {
+            const pSlider = document.getElementById('slider-pitch');
+            const ySlider = document.getElementById('slider-yaw');
+            if (pSlider) state.pitch = parseFloat(pSlider.value) || 45;
+            if (ySlider) state.yaw = parseFloat(ySlider.value) || 0;
+        };
+
+        window.changeSpeed = function(val) {
+            state.speed = parseFloat(val) || 1.0;
+            const spdText = document.getElementById('val-speed');
+            if (spdText) spdText.innerText = state.speed.toFixed(2) + 'x';
+        };
+
+        window.togglePlay = function() {
+            state.isPlaying = !state.isPlaying;
+            const btn = document.getElementById('btn-play');
+            if (btn) btn.innerText = state.isPlaying ? '⏸️ 일시정지' : '▶️ 재생';
+        };
+
+        window.resetSimulation = function() {
+            state.M = 1.0;
+            state.m_earth = 1.0;
+            state.a = 1.0;
+            state.e = EARTH_REAL_ECCENTRICITY;
+            state.b = state.a * Math.sqrt(1 - state.e * state.e);
+            state.pitch = 45;
+            state.yaw = 0;
+            state.speed = 1.0;
+            state.trueAnomaly = Math.PI / 2;
+            state.manualScale = 1.0;
+            state.panOffsetX = 0;
+            state.panOffsetY = 0;
+            speedHistory = [];
+
+            const numSun = document.getElementById('num-mass-sun');
+            const sliderSun = document.getElementById('slider-mass-sun');
+            const numPlanet = document.getElementById('num-mass-planet');
+            const sliderPlanet = document.getElementById('slider-mass-planet');
+            const sliderPitch = document.getElementById('slider-pitch');
+            const sliderYaw = document.getElementById('slider-yaw');
+            const sliderSpeed = document.getElementById('slider-speed');
+
+            if (numSun) numSun.value = "1";
+            if (sliderSun) sliderSun.value = 1.0;
+            if (numPlanet) numPlanet.value = "1";
+            if (sliderPlanet) sliderPlanet.value = 1.0;
+            if (sliderPitch) sliderPitch.value = 45;
+            if (sliderYaw) sliderYaw.value = 0;
+            if (sliderSpeed) sliderSpeed.value = 1.0;
+
+            const spdText = document.getElementById('val-speed');
+            if (spdText) spdText.innerText = "1.00x";
+
+            syncOrbitControls('reset');
+            recalculatePhysics();
+            autoFitScale();
+        };
+
+        window.autoFitScale = function() {
+            if (!canvas) return;
+            const w = canvas.clientWidth || 600;
+            const h = canvas.clientHeight || 400;
+            const baseUnit = Math.min(w, h) * 0.35;
+
+            const pitchRad = (state.pitch * Math.PI) / 180;
+            const yawRad = (state.yaw * Math.PI) / 180;
+
+            function projectUnit(x, y) {
+                const x1 = x * Math.cos(yawRad) - y * Math.sin(yawRad);
+                const y1 = x * Math.sin(yawRad) + y * Math.cos(yawRad);
+                return {
+                    x: x1,
+                    y: y1 * Math.cos(pitchRad)
+                };
+            }
+
+            let minX = 0, maxX = 0, minY = 0, maxY = 0;
+            const samples = 180;
+            for (let i = 0; i < samples; i++) {
+                const theta = (i / samples) * 2 * Math.PI;
+                const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(theta));
+                const pt = projectUnit(r * Math.cos(theta), r * Math.sin(theta));
+                if (pt.x < minX) minX = pt.x;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.y > maxY) maxY = pt.y;
+            }
+
+            const spanX = Math.max(maxX - minX, 0.05);
+            const spanY = Math.max(maxY - minY, 0.05);
+            const midX = (minX + maxX) / 2;
+            const midY = (minY + maxY) / 2;
+
+            const targetW = w * 0.82;
+            const targetH = h * 0.82;
+
+            const requiredScaleX = targetW / (spanX * baseUnit);
+            const requiredScaleY = targetH / (spanY * baseUnit);
+            state.manualScale = Math.min(requiredScaleX, requiredScaleY);
+
+            state.panOffsetX = -midX;
+            state.panOffsetY = -midY;
+        };
+
+        window.toggleFullScreen = function() {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+            } catch (e) {}
+        };
+
+        window.toggleHelpModal = function() {
+            const modal = document.getElementById('modal-help');
+            if (modal) modal.classList.toggle('active');
+        };
+
+        window.toggleConstantsModal = function() {
+            const modal = document.getElementById('modal-constants');
+            if (!modal) return;
+            modal.classList.toggle('active');
+            if (modal.classList.contains('active')) {
+                updateConstantsModalContent();
+            }
+        };
+
+        window.toggleGraphModal = function() {
+            const modal = document.getElementById('modal-graph');
+            if (!modal) return;
+            modal.classList.toggle('active');
+            if (modal.classList.contains('active')) {
+                setExpandedGraphMode(expandedGraphMode);
+            }
+        };
+
+        window.setExpandedGraphMode = function(mode) {
+            expandedGraphMode = mode;
+            const modes = ['time-v', 'r-v', 'a-T', 'M-T'];
+            modes.forEach(m => {
+                const btn = document.getElementById(`gtab-${m}`);
+                if (btn) {
+                    if (m === mode) {
+                        btn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-600 text-white transition";
+                    } else {
+                        btn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition";
+                    }
+                }
+            });
+
+            const descEl = document.getElementById('expanded-graph-desc');
+            if (descEl) {
+                if (mode === 'time-v') {
+                    descEl.innerHTML = "<b>시간에 따른 공전 속도 변화 (케플러 제2법칙):</b> 행성이 초점 천체에 가까운 근일점을 지날 때 공전 속도가 최댓값에 도달하고, 가장 먼 원일점을 지날 때 최솟값이 됩니다. 이심률(e)이 클수록 속도 진폭이 커집니다.";
+                } else if (mode === 'r-v') {
+                    descEl.innerHTML = "<b>중심 거리(r)와 공전 속도(v)의 관계 (활력 방정식):</b> 현재 궤도(긴반지름 a = " + formatFixed4(state.a) + " AU, 이심률 e = " + formatFixed4(state.e) + ")에서 거리가 가까워질수록 속도가 비선형적으로 증가합니다. 노란색 점은 현재 행성의 위치입니다.";
+                } else if (mode === 'a-T') {
+                    descEl.innerHTML = "<b>긴반지름(a)과 공전 주기(T)의 관계 (케플러 제3법칙):</b> 현재 초점 질량(M = " + formatFixed4(state.M) + " M☉) 조건에서 긴반지름이 커질수록 주기는 <span class='font-mono text-sky-400'>T ∝ a^(3/2)</span> 형태로 급격히 길어집니다. 노란색 점은 현재 행성 상태입니다.";
+                } else if (mode === 'M-T') {
+                    descEl.innerHTML = "<b>초점 천체 질량(M)과 공전 주기(T)의 관계:</b> 긴반지름(a = " + formatFixed4(state.a) + " AU)이 일정할 때, 중심 천체의 질량이 클수록 중력이 강해져 공전 주기는 <span class='font-mono text-sky-400'>T ∝ 1/√(M+m)</span> 형태로 짧아집니다.";
+                }
+            }
+            drawExpandedGraph();
+        };
+
+        function updateConstantsModalContent() {
+            const unitsEl = document.getElementById('const-formula-units');
+            const stepsEl = document.getElementById('live-calc-steps');
+            if (!unitsEl || !stepsEl) return;
+
+            unitsEl.innerHTML = `
+                <div>• <b>케플러 제3법칙 (천문단위계):</b> T [년], a [AU], M [M☉], m [M☉]을 사용하면 <span class="text-sky-400 font-mono">4π² / G = 1 [yr²·M☉ / AU³]</span> 이므로 <span class="text-emerald-400 font-mono">T² = a³ / (M + m) = K · a³</span> 으로 단순화됩니다.</div>
+                <div>• <b>타원 궤도 기하학:</b> 긴반지름 a [AU], 짧은반지름 b [AU], 초점 거리 c = a·e [AU], 이심률 e [무차원, 0 ≤ e &lt; 1]</div>
+                <div>• <b>활력 방정식 (공전 속도):</b> <span class="text-sky-400 font-mono">v = √[4π²(M + m)(2/r - 1/a)] × 4.7405 [km/s]</span></div>
+            `;
+
+            const mSolar = state.m_earth * EARTH_MASS_IN_SOLAR;
+            const totalM = getCombinedMassInSolar();
+            const K = getKeplerConstant();
+            const T = getPeriod();
+            const c = state.a * state.e;
+            const rCurr = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.trueAnomaly));
+            const rPeri = state.a * (1 - state.e);
+            const rAph = state.a * (1 + state.e);
+            const vCurr = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rCurr - 1 / state.a)) * AU_PER_YR_TO_KMS;
+            const vPeri = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rPeri - 1 / state.a)) * AU_PER_YR_TO_KMS;
+            const vAph = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rAph - 1 / state.a)) * AU_PER_YR_TO_KMS;
+            const h = Math.pow((state.a - state.b) / (state.a + state.b), 2);
+            const circumferenceAU = Math.PI * (state.a + state.b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+            const vAvg = (circumferenceAU / T) * AU_PER_YR_TO_KMS;
+
+            stepsEl.innerHTML = `
+                <div class="bg-slate-900/90 p-2 rounded border border-slate-800">
+                    <div class="text-indigo-300 font-sans font-semibold mb-0.5">[1단계] 총 질량 (M + m) 환산</div>
+                    <div>m = ${formatDisplay(state.m_earth)} M⊕ × (1 / 332,946.0487) = ${mSolar.toExponential(4)} M☉</div>
+                    <div>M + m = ${formatDisplay(state.M)} + ${mSolar.toExponential(4)} = <span class="text-amber-300">${totalM.toFixed(6)} M☉</span></div>
+                </div>
+                <div class="bg-slate-900/90 p-2 rounded border border-slate-800">
+                    <div class="text-indigo-300 font-sans font-semibold mb-0.5">[2단계] 케플러 제3법칙 상수(K) 및 공전 주기(T) 계산</div>
+                    <div>K = 1 / (M + m) = 1 / ${totalM.toFixed(6)} = <span class="text-amber-300">${formatFixed4(K)} yr²/AU³</span></div>
+                    <div>T = √(K · a³) = √(${formatFixed4(K)} × ${formatDisplay(state.a)}³) = <span class="text-cyan-300">${formatFixed4(T)} 년</span> (${(T * 365.25).toFixed(2)}일)</div>
+                </div>
+                <div class="bg-slate-900/90 p-2 rounded border border-slate-800">
+                    <div class="text-indigo-300 font-sans font-semibold mb-0.5">[3단계] 궤도 거리 및 실시간·평균 공전 속도(v) 계산</div>
+                    <div>초점 거리 c = a · e = ${formatDisplay(state.a)} × ${formatDisplay(state.e)} = <span class="text-emerald-300">${formatFixed4(c)} AU</span></div>
+                    <div>근일점 거리: ${formatFixed4(rPeri)} AU (속도: ${formatFixed4(vPeri)} km/s) | 원일점 거리: ${formatFixed4(rAph)} AU (속도: ${formatFixed4(vAph)} km/s)</div>
+                    <div>현재 거리 r = <span id="const-live-r">${formatFixed4(rCurr)}</span> AU → 실시간 공전 속도 v = <span id="const-live-v" class="text-sky-300">${formatFixed4(vCurr)}</span> km/s | 평균 공전 속도 v_avg = <span class="text-emerald-300">${formatFixed4(vAvg)} km/s</span></div>
+                </div>
+            `;
+        }
+
+        function syncOrbitControls(source) {
+            const sliderA = document.getElementById('slider-a');
+            const numA = document.getElementById('num-a');
+            const sliderB = document.getElementById('slider-b');
+            const numB = document.getElementById('num-b');
+            const rangeBLabel = document.getElementById('range-b-label');
+            const sliderE = document.getElementById('slider-e');
+            const numE = document.getElementById('num-e');
+
+            if (sliderA) sliderA.value = state.a;
+            if (numA && source !== 'a-input') numA.value = formatDisplay(state.a);
+
+            if (sliderB) {
+                sliderB.max = Math.min(35, state.a);
+                sliderB.value = state.b;
+            }
+            if (numB) {
+                numB.max = Math.min(35, state.a);
+            }
+            if (rangeBLabel) {
+                rangeBLabel.innerText = `(0.05~35, ≤${formatDisplay(state.a)})`;
+            }
+            if (numB && source !== 'b-input') numB.value = formatDisplay(state.b);
+
+            if (sliderE) sliderE.value = state.e;
+            if (numE && source !== 'e-input') numE.value = formatDisplay(state.e);
+
+            const typeText = document.getElementById('text-orbit-type');
+            if (typeText) {
+                if (state.e < 0.0001) {
+                    typeText.innerText = "원 궤도 (Circular Orbit)";
+                    typeText.className = "font-bold text-emerald-400";
+                } else {
+                    typeText.innerText = "타원 궤도 (Elliptical Orbit)";
+                    typeText.className = "font-bold text-cyan-400";
+                }
+            }
+        }
+
+        function recalculatePhysics() {
+            const K = getKeplerConstant();
+            const T = getPeriod();
+            const c = state.a * state.e;
+
+            const valK = document.getElementById('val-K');
+            const valT = document.getElementById('val-T');
+            const valC = document.getElementById('val-c');
+
+            if (valK) valK.innerText = formatFixed4(K);
+            if (valT) valT.innerText = formatFixed4(T);
+            if (valC) valC.innerText = formatFixed4(c);
+
+            const constModal = document.getElementById('modal-constants');
+            if (constModal && constModal.classList.contains('active')) {
+                updateConstantsModalContent();
+            }
+            const graphModal = document.getElementById('modal-graph');
+            if (graphModal && graphModal.classList.contains('active')) {
+                drawExpandedGraph();
+            }
+        }
+
+        function fitAppFrame() {
+            const frame = document.getElementById('app-frame');
+            if (!frame) return;
+            const scaleX = window.innerWidth / 1280;
+            const scaleY = window.innerHeight / 720;
+            const scale = Math.min(scaleX, scaleY);
+            frame.style.transform = `scale(${scale})`;
+        }
+
+        function renderMathFormulas() {
+            if (typeof katex === 'undefined') return;
+            try {
+                const k3El = document.getElementById('katex-kepler3');
+                const eccEl = document.getElementById('katex-eccentricity');
+
+                if (k3El) {
+                    katex.render("T^2 = \\frac{4\\pi^2}{G(M+m)} a^3 = K a^3", k3El, { throwOnError: false });
+                }
+                if (eccEl) {
+                    katex.render("e = \\sqrt{1 - \\frac{b^2}{a^2}}, \\quad b = a\\sqrt{1 - e^2}", eccEl, { throwOnError: false });
+                }
+            } catch (err) {}
+        }
+
+        function setupHiDPICanvas(cvs, context) {
+            if (!cvs || !context) return { width: 0, height: 0 };
+            const dpr = Math.max(window.devicePixelRatio || 1, 2);
+            const rectW = cvs.clientWidth || 300;
+            const rectH = cvs.clientHeight || 150;
+            const targetW = Math.round(rectW * dpr);
+            const targetH = Math.round(rectH * dpr);
+            if (cvs.width !== targetW || cvs.height !== targetH) {
+                cvs.width = targetW;
+                cvs.height = targetH;
+            }
+            context.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { width: rectW, height: rectH };
+        }
+
+        function drawOrbitScene() {
+            if (!canvas || !ctx) return;
+            const { width: w, height: h } = setupHiDPICanvas(canvas, ctx);
+            if (w <= 0 || h <= 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, w, h);
+
+            const baseUnit = Math.min(w, h) * 0.35;
+            const scale = baseUnit * state.manualScale;
+            const pitchRad = (state.pitch * Math.PI) / 180;
+            const yawRad = (state.yaw * Math.PI) / 180;
+
+            const centerX = w / 2 + state.panOffsetX * scale;
+            const centerY = h / 2 + state.panOffsetY * scale;
+
+            function project3D(x, y) {
+                const x1 = x * Math.cos(yawRad) - y * Math.sin(yawRad);
+                const y1 = x * Math.sin(yawRad) + y * Math.cos(yawRad);
+                return {
+                    x: centerX + x1 * scale,
+                    y: centerY + y1 * Math.cos(pitchRad) * scale
+                };
+            }
+
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+            ctx.lineWidth = 1;
+            const gridRange = Math.max(3, Math.ceil(state.a * (1 + state.e)));
+            for (let g = -gridRange; g <= gridRange; g += 1) {
+                const p1 = project3D(g, -gridRange);
+                const p2 = project3D(g, gridRange);
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+
+                const p3 = project3D(-gridRange, g);
+                const p4 = project3D(gridRange, g);
+                ctx.beginPath();
+                ctx.moveTo(p3.x, p3.y);
+                ctx.lineTo(p4.x, p4.y);
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            const segments = 240;
+            for (let i = 0; i <= segments; i++) {
+                const theta = (i / segments) * 2 * Math.PI;
+                const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(theta));
+                const pt = project3D(r * Math.cos(theta), r * Math.sin(theta));
+                if (i === 0) ctx.moveTo(pt.x, pt.y);
+                else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.strokeStyle = state.e < 0.0001 ? '#34d399' : '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            const periPt = project3D(state.a * (1 - state.e), 0);
+            const aphPt = project3D(-state.a * (1 + state.e), 0);
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(periPt.x, periPt.y);
+            ctx.lineTo(aphPt.x, aphPt.y);
+            ctx.stroke();
+            ctx.restore();
+
+            const starPos = project3D(0, 0);
+            const starRadius = Math.max(8, Math.min(22, 10 + Math.log10(state.M + 1) * 6));
+            const starGrad = ctx.createRadialGradient(starPos.x, starPos.y, 1, starPos.x, starPos.y, starRadius * 2.2);
+            starGrad.addColorStop(0, '#fef08a');
+            starGrad.addColorStop(0.4, '#f59e0b');
+            starGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = starGrad;
+            ctx.beginPath();
+            ctx.arc(starPos.x, starPos.y, starRadius * 2.2, 0, 2 * Math.PI);
+            ctx.fill();
+
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(starPos.x, starPos.y, starRadius * 0.75, 0, 2 * Math.PI);
+            ctx.fill();
+
+            if (state.e >= 0.005) {
+                const f2Pos = project3D(-2 * state.a * state.e, 0);
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
+                ctx.beginPath();
+                ctx.arc(f2Pos.x, f2Pos.y, 3, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+
+            const rCurr = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.trueAnomaly));
+            const planetPos = project3D(rCurr * Math.cos(state.trueAnomaly), rCurr * Math.sin(state.trueAnomaly));
+
+            ctx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(starPos.x, starPos.y);
+            ctx.lineTo(planetPos.x, planetPos.y);
+            ctx.stroke();
+
+            const planetRadius = Math.max(5, Math.min(13, 5.5 + Math.log10(state.m_earth + 1) * 2.5));
+            const planetGrad = ctx.createRadialGradient(planetPos.x - 2, planetPos.y - 2, 1, planetPos.x, planetPos.y, planetRadius);
+            planetGrad.addColorStop(0, '#bae6fd');
+            planetGrad.addColorStop(0.6, '#0284c7');
+            planetGrad.addColorStop(1, '#0369a1');
+            ctx.fillStyle = planetGrad;
+            ctx.beginPath();
+            ctx.arc(planetPos.x, planetPos.y, planetRadius, 0, 2 * Math.PI);
+            ctx.fill();
+
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        function drawMiniSpeedGraph() {
+            if (!graphCanvas || !graphCtx) return;
+            const { width: w, height: h } = setupHiDPICanvas(graphCanvas, graphCtx);
+            if (w <= 0 || h <= 0) return;
+
+            graphCtx.clearRect(0, 0, w, h);
+
+            if (speedHistory.length < 2) return;
+
+            const totalM = getCombinedMassInSolar();
+            const rPeri = state.a * (1 - state.e);
+            const rAph = state.a * (1 + state.e);
+            const vMaxTheory = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rPeri - 1 / state.a)) * AU_PER_YR_TO_KMS;
+            const vMinTheory = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rAph - 1 / state.a)) * AU_PER_YR_TO_KMS;
+
+            const pad = (vMaxTheory - vMinTheory) * 0.25 + 0.5;
+            const yMin = Math.max(0, vMinTheory - pad);
+            const yMax = vMaxTheory + pad;
+
+            graphCtx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+            graphCtx.lineWidth = 1;
+            graphCtx.beginPath();
+            graphCtx.moveTo(0, h / 2);
+            graphCtx.lineTo(w, h / 2);
+            graphCtx.stroke();
+
+            graphCtx.beginPath();
+            for (let i = 0; i < speedHistory.length; i++) {
+                const x = (i / (speedHistory.length - 1)) * (w - 8) + 4;
+                const normY = (speedHistory[i] - yMin) / Math.max(0.0001, yMax - yMin);
+                const y = h - 6 - normY * (h - 12);
+                if (i === 0) graphCtx.moveTo(x, y);
+                else graphCtx.lineTo(x, y);
+            }
+            graphCtx.strokeStyle = '#38bdf8';
+            graphCtx.lineWidth = 1.8;
+            graphCtx.stroke();
+
+            const lastV = speedHistory[speedHistory.length - 1];
+            const lastY = h - 6 - ((lastV - yMin) / Math.max(0.0001, yMax - yMin)) * (h - 12);
+            graphCtx.fillStyle = '#fde047';
+            graphCtx.beginPath();
+            graphCtx.arc(w - 4, lastY, 3, 0, 2 * Math.PI);
+            graphCtx.fill();
+        }
+
+        function drawExpandedGraph() {
+            if (!expandedGraphCanvas || !expandedGraphCtx) return;
+            const { width: w, height: h } = setupHiDPICanvas(expandedGraphCanvas, expandedGraphCtx);
+            if (w <= 0 || h <= 0) return;
+
+            expandedGraphCtx.clearRect(0, 0, w, h);
+
+            const padL = 58, padR = 24, padT = 22, padB = 38;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            expandedGraphCtx.strokeStyle = 'rgba(71, 85, 105, 0.4)';
+            expandedGraphCtx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const gy = padT + (i / 4) * plotH;
+                expandedGraphCtx.beginPath();
+                expandedGraphCtx.moveTo(padL, gy);
+                expandedGraphCtx.lineTo(padL + plotW, gy);
+                expandedGraphCtx.stroke();
+
+                const gx = padL + (i / 4) * plotW;
+                expandedGraphCtx.beginPath();
+                expandedGraphCtx.moveTo(gx, padT);
+                expandedGraphCtx.lineTo(gx, padT + plotH);
+                expandedGraphCtx.stroke();
+            }
+
+            expandedGraphCtx.strokeStyle = '#64748b';
+            expandedGraphCtx.lineWidth = 1.5;
+            expandedGraphCtx.beginPath();
+            expandedGraphCtx.moveTo(padL, padT);
+            expandedGraphCtx.lineTo(padL, padT + plotH);
+            expandedGraphCtx.lineTo(padL + plotW, padT + plotH);
+            expandedGraphCtx.stroke();
+
+            const totalM = getCombinedMassInSolar();
+            const rCurr = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.trueAnomaly));
+            const vCurr = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rCurr - 1 / state.a)) * AU_PER_YR_TO_KMS;
+            const TCurr = getPeriod();
+
+            let xLabel = '', yLabel = '';
+            let xMin = 0, xMax = 1, yMin = 0, yMax = 1;
+            let pts = [];
+            let marker = null;
+
+            if (expandedGraphMode === 'time-v') {
+                xLabel = '시간 경과 (상대 프레임)';
+                yLabel = '공전 속도 v (km/s)';
+                const rPeri = state.a * (1 - state.e);
+                const rAph = state.a * (1 + state.e);
+                const vMaxT = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rPeri - 1 / state.a)) * AU_PER_YR_TO_KMS;
+                const vMinT = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rAph - 1 / state.a)) * AU_PER_YR_TO_KMS;
+                const margin = (vMaxT - vMinT) * 0.25 + 1;
+                xMin = 0; xMax = Math.max(1, speedHistory.length - 1);
+                yMin = Math.max(0, vMinT - margin);
+                yMax = vMaxT + margin;
+                for (let i = 0; i < speedHistory.length; i++) {
+                    pts.push({ x: i, y: speedHistory[i] });
+                }
+                if (pts.length > 0) marker = pts[pts.length - 1];
+            } else if (expandedGraphMode === 'r-v') {
+                xLabel = '중심 천체로부터 거리 r (AU)';
+                yLabel = '공전 속도 v (km/s)';
+                const rPeri = state.a * (1 - state.e);
+                const rAph = state.a * (1 + state.e);
+                xMin = Math.max(0.05, rPeri * 0.85);
+                xMax = Math.max(xMin + 0.1, rAph * 1.15);
+                const samples = 240;
+                let maxV = 0;
+                for (let i = 0; i <= samples; i++) {
+                    const r = xMin + (i / samples) * (xMax - xMin);
+                    const term = 2 / r - 1 / state.a;
+                    if (term > 0) {
+                        const v = Math.sqrt(4 * Math.PI * Math.PI * totalM * term) * AU_PER_YR_TO_KMS;
+                        pts.push({ x: r, y: v });
+                        if (v > maxV) maxV = v;
+                    }
+                }
+                yMin = 0;
+                yMax = Math.max(10, maxV * 1.15);
+                marker = { x: rCurr, y: vCurr };
+            } else if (expandedGraphMode === 'a-T') {
+                xLabel = '긴반지름 a (AU)';
+                yLabel = '공전 주기 T (년)';
+                xMin = 0.2;
+                xMax = 35.0;
+                const K = getKeplerConstant();
+                const samples = 240;
+                for (let i = 0; i <= samples; i++) {
+                    const aVal = xMin + (i / samples) * (xMax - xMin);
+                    const tVal = Math.sqrt(K * Math.pow(aVal, 3));
+                    pts.push({ x: aVal, y: tVal });
+                }
+                yMin = 0;
+                yMax = Math.max(1, pts[pts.length - 1].y * 1.1);
+                marker = { x: state.a, y: TCurr };
+            } else if (expandedGraphMode === 'M-T') {
+                xLabel = '초점 천체 질량 M (M☉)';
+                yLabel = '공전 주기 T (년)';
+                xMin = 0.1;
+                xMax = Math.max(10, state.M * 1.4);
+                const samples = 240;
+                for (let i = 0; i <= samples; i++) {
+                    const mVal = xMin + (i / samples) * (xMax - xMin);
+                    const totM = mVal + state.m_earth * EARTH_MASS_IN_SOLAR;
+                    const tVal = Math.sqrt(Math.pow(state.a, 3) / totM);
+                    pts.push({ x: mVal, y: tVal });
+                }
+                yMin = 0;
+                yMax = Math.max(1, pts[0].y * 1.1);
+                marker = { x: state.M, y: TCurr };
+            }
+
+            expandedGraphCtx.fillStyle = '#94a3b8';
+            expandedGraphCtx.font = '11px Inter, sans-serif';
+            expandedGraphCtx.textAlign = 'center';
+            expandedGraphCtx.fillText(xLabel, padL + plotW / 2, h - 8);
+
+            expandedGraphCtx.save();
+            expandedGraphCtx.translate(15, padT + plotH / 2);
+            expandedGraphCtx.rotate(-Math.PI / 2);
+            expandedGraphCtx.fillText(yLabel, 0, 0);
+            expandedGraphCtx.restore();
+
+            expandedGraphCtx.font = '10px monospace';
+            expandedGraphCtx.textAlign = 'right';
+            for (let i = 0; i <= 4; i++) {
+                const val = yMin + ((4 - i) / 4) * (yMax - yMin);
+                const gy = padT + (i / 4) * plotH + 3;
+                expandedGraphCtx.fillText(val.toFixed(2), padL - 6, gy);
+            }
+
+            expandedGraphCtx.textAlign = 'center';
+            for (let i = 0; i <= 4; i++) {
+                const val = xMin + (i / 4) * (xMax - xMin);
+                const gx = padL + (i / 4) * plotW;
+                expandedGraphCtx.fillText(val.toFixed(2), gx, padT + plotH + 15);
+            }
+
+            if (pts.length >= 2) {
+                expandedGraphCtx.beginPath();
+                for (let i = 0; i < pts.length; i++) {
+                    const px = padL + ((pts[i].x - xMin) / Math.max(0.0001, xMax - xMin)) * plotW;
+                    const py = padT + plotH - ((pts[i].y - yMin) / Math.max(0.0001, yMax - yMin)) * plotH;
+                    if (i === 0) expandedGraphCtx.moveTo(px, py);
+                    else expandedGraphCtx.lineTo(px, py);
+                }
+                expandedGraphCtx.strokeStyle = '#38bdf8';
+                expandedGraphCtx.lineWidth = 2.5;
+                expandedGraphCtx.stroke();
+            }
+
+            if (marker) {
+                const mx = padL + ((marker.x - xMin) / Math.max(0.0001, xMax - xMin)) * plotW;
+                const my = padT + plotH - ((marker.y - yMin) / Math.max(0.0001, yMax - yMin)) * plotH;
+
+                expandedGraphCtx.save();
+                expandedGraphCtx.setLineDash([4, 4]);
+                expandedGraphCtx.strokeStyle = 'rgba(253, 224, 71, 0.5)';
+                expandedGraphCtx.lineWidth = 1;
+                expandedGraphCtx.beginPath();
+                expandedGraphCtx.moveTo(mx, padT + plotH);
+                expandedGraphCtx.lineTo(mx, my);
+                expandedGraphCtx.lineTo(padL, my);
+                expandedGraphCtx.stroke();
+                expandedGraphCtx.restore();
+
+                expandedGraphCtx.fillStyle = '#fde047';
+                expandedGraphCtx.beginPath();
+                expandedGraphCtx.arc(mx, my, 5.5, 0, 2 * Math.PI);
+                expandedGraphCtx.fill();
+                expandedGraphCtx.strokeStyle = '#0f172a';
+                expandedGraphCtx.lineWidth = 1.5;
+                expandedGraphCtx.stroke();
+            }
+        }
+
+        function animateLoop(now) {
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = now;
+
+            const totalM = getCombinedMassInSolar();
+            const T = getPeriod();
+
+            if (state.isPlaying) {
+                const baseYearsPerSec = 0.18 * state.speed;
+                const dtYears = dt * baseYearsPerSec;
+
+                const subSteps = 8;
+                const subDt = dtYears / subSteps;
+                for (let s = 0; s < subSteps; s++) {
+                    const r = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.trueAnomaly));
+                    const dTheta = ((2 * Math.PI) / T) * ((state.a * state.b) / (r * r)) * subDt;
+                    state.trueAnomaly = (state.trueAnomaly + dTheta) % (2 * Math.PI);
+                }
+            }
+
+            const rCurr = (state.a * (1 - state.e * state.e)) / (1 + state.e * Math.cos(state.trueAnomaly));
+            const vCurr = Math.sqrt(4 * Math.PI * Math.PI * totalM * Math.max(0, 2 / rCurr - 1 / state.a)) * AU_PER_YR_TO_KMS;
+
+            const valR = document.getElementById('val-r');
+            const valV = document.getElementById('val-v');
+            if (valR) valR.innerText = formatFixed4(rCurr);
+            if (valV) valV.innerText = formatFixed4(vCurr);
+
+            const constModal = document.getElementById('modal-constants');
+            if (constModal && constModal.classList.contains('active')) {
+                const liveREl = document.getElementById('const-live-r');
+                const liveVEl = document.getElementById('const-live-v');
+                if (liveREl) liveREl.innerText = formatFixed4(rCurr);
+                if (liveVEl) liveVEl.innerText = formatFixed4(vCurr);
+            }
+
+            if (state.isPlaying || speedHistory.length === 0) {
+                speedHistory.push(vCurr);
+                if (speedHistory.length > 160) speedHistory.shift();
+            }
+
+            drawOrbitScene();
+            drawMiniSpeedGraph();
+
+            const graphModal = document.getElementById('modal-graph');
+            if (graphModal && graphModal.classList.contains('active') && expandedGraphMode === 'time-v') {
+                drawExpandedGraph();
+            }
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        function setupCanvasDrag() {
+            if (!canvas) return;
+            let isDragging = false;
+            let lastX = 0, lastY = 0;
+
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+
+                state.yaw = (state.yaw + dx * 0.5 + 360) % 360;
+                state.pitch = Math.max(5, Math.min(85, state.pitch + dy * 0.4));
+
+                const ySlider = document.getElementById('slider-yaw');
+                const pSlider = document.getElementById('slider-pitch');
+                if (ySlider) ySlider.value = Math.round(state.yaw);
+                if (pSlider) pSlider.value = Math.round(state.pitch);
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+
+        // ================= Inquiry Quiz System =================
+        const quizData = [
+            {
+                badge: "문제 1. 기본",
+                question: "지구의 공전 장반경은 1AU, 이심율은 0.0167이다. 이 때, 지구의 공전 궤도 속도는 얼마인가?(가장 비슷한 답을 고르시오)",
+                options: [
+                    "1. 14.75km/s",
+                    "2. 29.8km/s",
+                    "3. 49.6km/s",
+                    "4. 99.2km/s"
+                ],
+                correctIndex: 1,
+                explanation: "문제에 주어진 값을 넣어보면, 값이 나온다."
+            },
+            {
+                badge: "문제 2. 변화",
+                question: "다음 문제의 O/X 의 결과를 순서대로 나열한 것은?\n초점 천체의 질량이 증가하면 공전 속도가 증가한다.\n이심율이 증가하면 공전 속도의 변화 폭이 커진다.(단, 보기에 제시된 변수 외에 다른 변수는 모두 일정하다고 가정한다.)",
+                options: [
+                    "1. O/O",
+                    "2. O/X",
+                    "3. X/O",
+                    "4. X/X"
+                ],
+                correctIndex: 0,
+                explanation: "케플러 3법칙 공식에서 초점 천체 질량이 커지면 주기가 짧아지므로, 공전속도는 증가한다. 이심율이 증가하면, 면적속도 일정 법칙에 따라 공전 천체가 쓸고 지나가는 면적의 변화량이 커지므로, 속도의 변화는 더 급격해진다."
+            },
+            {
+                badge: "문제 3. 적용",
+                question: "어떤 새로운 천체와 그 주위를 공전하는 천체가 새롭게 발견되었다. 이 천체 계의 초점 천체는 태양의 5. 25배였으며, 공전하는 천체의 질량은 지구의 10배, 장반경은 1.4AU, 이심율은 0.3이었다. 이 때, 공전하는 행성의 공전 주기는 얼마일까?(단, 공전 주기 값은 소수점 셋째 자리부터 버림한다.)",
+                options: [
+                    "1. 0.5년",
+                    "2. 0.94년",
+                    "3. 0.72년",
+                    "4. 1.22년"
+                ],
+                correctIndex: 2,
+                explanation: "이체 문제에 대한 케플러 3법칙 식으로 계산하면, 공전 천체 질량은 초점 천체 질량에 비해 매우 작아 없는 것으로 근사할 수 있다. 따라서 값을 대입해 보면 0.72년을 공전주기로 가진다."
+            }
+        ];
+
+        let currentQuizIdx = 0;
+        let userSelected = [null, null, null];
+        let userSubmitted = [false, false, false];
+
+        window.toggleQuizWindow = function() {
+            const win = document.getElementById('quiz-window');
+            if (!win) return;
+            win.classList.toggle('active');
+            if (win.classList.contains('active')) {
+                renderQuiz();
+            }
+        };
+
+        window.selectQuizOption = function(optIdx) {
+            if (userSubmitted[currentQuizIdx]) return;
+            userSelected[currentQuizIdx] = optIdx;
+            renderQuiz();
+        };
+
+        window.checkQuizAnswer = function() {
+            if (userSelected[currentQuizIdx] === null) return;
+            userSubmitted[currentQuizIdx] = true;
+            renderQuiz();
+        };
+
+        window.prevQuiz = function() {
+            if (currentQuizIdx > 0) {
+                currentQuizIdx--;
+                renderQuiz();
+            }
+        };
+
+        window.nextQuiz = function() {
+            if (currentQuizIdx < quizData.length - 1) {
+                currentQuizIdx++;
+                renderQuiz();
+            }
+        };
+
+        window.restartQuiz = function() {
+            currentQuizIdx = 0;
+            userSelected = [null, null, null];
+            userSubmitted = [false, false, false];
+            renderQuiz();
+        };
+
+        function renderQuiz() {
+            const item = quizData[currentQuizIdx];
+            const badgeEl = document.getElementById('quiz-badge');
+            const qEl = document.getElementById('quiz-question');
+            const optsEl = document.getElementById('quiz-options');
+            const checkBtn = document.getElementById('btn-check-answer');
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const resultTextEl = document.getElementById('quiz-result-text');
+            const expEl = document.getElementById('quiz-explanation');
+            const summaryEl = document.getElementById('quiz-summary');
+            const scoreTextEl = document.getElementById('quiz-score-text');
+            const prevBtn = document.getElementById('btn-prev-quiz');
+            const nextBtn = document.getElementById('btn-next-quiz');
+            const progEl = document.getElementById('quiz-progress');
+
+            if (badgeEl) badgeEl.innerText = item.badge;
+            if (qEl) qEl.innerText = item.question;
+            if (progEl) progEl.innerText = `${currentQuizIdx + 1} / ${quizData.length}`;
+            if (prevBtn) prevBtn.disabled = currentQuizIdx === 0;
+            if (nextBtn) nextBtn.disabled = currentQuizIdx === quizData.length - 1;
+
+            const selected = userSelected[currentQuizIdx];
+            const submitted = userSubmitted[currentQuizIdx];
+
+            if (optsEl) {
+                optsEl.innerHTML = item.options.map((optText, idx) => {
+                    let cls = "w-full text-left px-3 py-2 rounded-md border text-xs transition ";
+                    if (!submitted) {
+                        if (selected === idx) {
+                            cls += "bg-purple-700/50 border-purple-400 text-white font-semibold";
+                        } else {
+                            cls += "bg-slate-950/80 border-slate-800 hover:border-slate-600 text-slate-200";
+                        }
+                    } else {
+                        if (idx === item.correctIndex) {
+                            cls += "bg-emerald-900/50 border-emerald-500 text-emerald-200 font-semibold";
+                        } else if (idx === selected) {
+                            cls += "bg-rose-900/50 border-rose-500 text-rose-200";
+                        } else {
+                            cls += "bg-slate-950/50 border-slate-800/60 text-slate-400";
+                        }
+                    }
+                    return `<button onclick="selectQuizOption(${idx})" class="${cls}">${optText}</button>`;
+                }).join('');
+            }
+
+            if (checkBtn) {
+                checkBtn.disabled = selected === null || submitted;
+            }
+
+            if (feedbackEl && resultTextEl && expEl) {
+                if (submitted) {
+                    feedbackEl.classList.remove('hidden');
+                    const isCorrect = selected === item.correctIndex;
+                    if (isCorrect) {
+                        feedbackEl.className = "p-2.5 rounded-lg border border-emerald-500/50 bg-emerald-950/60 text-xs space-y-1.5 leading-relaxed";
+                        resultTextEl.className = "font-bold text-emerald-400";
+                        resultTextEl.innerText = "정답입니다!";
+                    } else {
+                        feedbackEl.className = "p-2.5 rounded-lg border border-rose-500/50 bg-rose-950/60 text-xs space-y-1.5 leading-relaxed";
+                        resultTextEl.className = "font-bold text-rose-400";
+                        resultTextEl.innerText = `오답입니다. (정답: ${item.options[item.correctIndex]})`;
+                    }
+                    expEl.innerText = item.explanation;
+                } else {
+                    feedbackEl.classList.add('hidden');
+                }
+            }
+
+            const allDone = userSubmitted.every(Boolean);
+            if (summaryEl && scoreTextEl) {
+                if (allDone) {
+                    const correctCount = quizData.reduce((acc, q, idx) => acc + (userSelected[idx] === q.correctIndex ? 1 : 0), 0);
+                    scoreTextEl.innerText = `세 문제를 모두 완료했습니다! (맞은 개수: ${correctCount} / ${quizData.length})`;
+                    summaryEl.classList.remove('hidden');
+                } else {
+                    summaryEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function setupDraggableQuiz() {
+            const win = document.getElementById('quiz-window');
+            const header = document.getElementById('quiz-header');
+            const frame = document.getElementById('app-frame');
+            if (!win || !header || !frame) return;
+
+            let dragging = false;
+            let startX = 0, startY = 0;
+            let origLeft = 0, origTop = 0;
+
+            header.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                dragging = true;
+                const frameRect = frame.getBoundingClientRect();
+                const scale = frameRect.width / 1280;
+                startX = e.clientX / scale;
+                startY = e.clientY / scale;
+                origLeft = win.offsetLeft;
+                origTop = win.offsetTop;
+                win.style.right = 'auto';
+                win.style.left = origLeft + 'px';
+                win.style.top = origTop + 'px';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!dragging) return;
+                const frameRect = frame.getBoundingClientRect();
+                const scale = frameRect.width / 1280;
+                const curX = e.clientX / scale;
+                const curY = e.clientY / scale;
+
+                let newLeft = origLeft + (curX - startX);
+                let newTop = origTop + (curY - startY);
+
+                newLeft = Math.max(8, Math.min(1280 - win.offsetWidth - 8, newLeft));
+                newTop = Math.max(56, Math.min(720 - win.offsetHeight - 8, newTop));
+
+                win.style.left = newLeft + 'px';
+                win.style.top = newTop + 'px';
+            });
+
+            window.addEventListener('mouseup', () => {
+                dragging = false;
+            });
+        }
+
+        window.addEventListener('load', () => {
+            canvas = document.getElementById('orbitCanvas');
+            ctx = canvas ? canvas.getContext('2d') : null;
+            graphCanvas = document.getElementById('graphCanvas');
+            graphCtx = graphCanvas ? graphCanvas.getContext('2d') : null;
+            expandedGraphCanvas = document.getElementById('expandedGraphCanvas');
+            expandedGraphCtx = expandedGraphCanvas ? expandedGraphCanvas.getContext('2d') : null;
+
+            fitAppFrame();
+            window.addEventListener('resize', fitAppFrame);
+
+            renderMathFormulas();
+            syncOrbitControls('init');
+            recalculatePhysics();
+            autoFitScale();
+            setupCanvasDrag();
+            setupDraggableQuiz();
+
+            lastFrameTime = performance.now();
+            requestAnimationFrame(animateLoop);
+        });
+    </script>
+</body>
+</html>

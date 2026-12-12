@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주계열성의질량과니켈질량에따른 초신성폭발시뮬레이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', 'Malgun Gothic', sans-serif; }
+    body { background-color: #020617; color: #f8fafc; overflow: hidden; }
+    input[type="range"] { accent-color: #38bdf8; cursor: pointer; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 select-none overflow-hidden">
+
+  <!-- 상단 헤더 바 -->
+  <header class="shrink-0 h-14 px-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-extrabold text-sm shrink-0">Ia</div>
+      <div class="truncate">
+        <h1 class="text-sm sm:text-base font-bold text-slate-100 truncate">주계열성의 질량과 니켈 질량에 따른 초신성 폭발 시뮬레이터</h1>
+        <p class="text-[11px] text-slate-400 truncate hidden sm:block">Ia형 표준촉광 · 방사성 니켈(⁵⁶Ni) 생성량에 따른 폭발 기작 및 거리지수 분석</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btn-preset-verify" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition" title="표준 Ia형 검증값(1.5 M☉, 0.60 M☉, m=12.3등 -> r=22.9 Mpc) 복원">
+        표준 검증값
+      </button>
+      <button id="btn-info" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+        설명
+      </button>
+      <button id="btn-quiz" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 text-indigo-200 text-xs font-semibold transition">
+        탐구 문제
+      </button>
+      <button id="btn-reset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition">
+        초기화
+      </button>
+      <button id="btn-fullscreen" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+        전체화면
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 3단 작업 공간 -->
+  <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
+
+    <!-- [좌측 패널] 관측 조건 및 변인 조작 -->
+    <section class="lg:col-span-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2.5 overflow-y-auto custom-scroll">
+      <div class="space-y-2.5">
+        <!-- 초신성 유형 및 기준 천체 배지 -->
+        <div class="p-2.5 rounded-xl bg-slate-950/80 border border-sky-500/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">초신성 분류 및 유사 관측 사례</span>
+            <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-[11px] font-bold">Ia형 표준촉광</span>
+          </div>
+          <div id="sn-type-title" class="text-sm font-extrabold text-amber-300">유사 초신성: 티코 SN 1572</div>
+          <div id="sn-sub-desc" class="text-[11px] text-sky-400 font-medium">찬드라세카르 한계(1.44M☉) 도달 시 열핵폭발</div>
+        </div>
+
+        <!-- 1. 주계열 단계 질량 (< 8.0 M☉) -->
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-semibold">주계열 단계 질량</span>
+            <span id="val-star-mass" class="text-sky-300 font-bold">1.5 M☉ (&lt; 8M☉)</span>
+          </div>
+          <input id="slider-star-mass" type="range" min="1.0" max="7.9" step="0.1" value="1.5" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+          <p class="text-[11px] text-slate-400 leading-snug">8M☉ 미만 별은 주계열 초기 질량과 무관하게 백색왜성이 된 뒤 약 1.44M☉에서 동일하게 폭발합니다.</p>
+        </div>
+
+        <!-- 2. 방사성 니켈(⁵⁶Ni) 생성 질량 (최대 광도 결정) -->
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-rose-500/30 space-y-1.5">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-rose-200 font-semibold">방사성 니켈(⁵⁶Ni) 질량</span>
+            <span id="val-mass" class="text-rose-400 font-bold">0.60 M☉ (표준)</span>
+          </div>
+          <input id="slider-mass" type="range" min="0.25" max="0.95" step="0.05" value="0.60" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+          <div class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800 flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">최대 광도 (L_peak)</span>
+            <span id="val-peak-lum" class="text-amber-300 font-bold">1.20 × 10⁴³ erg/s</span>
+          </div>
+        </div>
+
+        <!-- 3. 관측 파장 대역 -->
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300 font-semibold">관측 파장 대역</span>
+            <span id="val-wavelength" class="text-violet-300 font-bold">가시광 V (550 nm)</span>
+          </div>
+          <input id="slider-wavelength" type="range" min="0" max="2" step="1" value="1" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+          <div class="flex justify-between text-[10px] text-slate-400 px-0.5">
+            <span>자외선(UV)</span>
+            <span>가시광(V)</span>
+            <span>근적외선(IR)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 현재 절대등급 요약 -->
+      <div class="p-2.5 rounded-xl bg-sky-950/30 border border-sky-500/30 flex items-center justify-between text-xs">
+        <span class="text-slate-300">최대 절대등급 (M)</span>
+        <span id="val-abs-mag" class="text-base font-extrabold text-sky-400">-19.50 등급</span>
+      </div>
+    </section>
+
+    <!-- [중앙 패널] 초신성 폭발 기작 시뮬레이션 영상 -->
+    <section class="lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2 min-h-0">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-100">초신성 폭발 과정 시뮬레이션</h2>
+          <p class="text-[11px] text-slate-400">⁵⁶Ni 합성량에 따른 핵융합 섬광 및 충격파 팽창</p>
+        </div>
+        <span id="sim-phase-badge" class="px-2 py-1 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[11px] font-bold">최대 광도 도달</span>
+      </div>
+
+      <!-- 폭발 캔버스 컨테이너 -->
+      <div class="relative flex-1 min-h-[180px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+        <canvas id="canvas-explosion"></canvas>
+        <div class="absolute top-2.5 left-2.5 px-2 py-1 rounded-md bg-slate-900/80 border border-slate-700/80 text-[11px] text-slate-300">
+          경과 시간: <span id="val-days" class="text-sky-400 font-bold">19일</span>
+        </div>
+        <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/85 border border-slate-800 text-[11px]">
+          <span class="text-slate-400">중심 잔해: <strong class="text-rose-300">완전 파쇄 (잔해 없음)</strong></span>
+          <span class="text-slate-400">핵심 방출: <strong class="text-amber-300">⁵⁶Ni → ⁵⁶Co → ⁵⁶Fe</strong></span>
+        </div>
+      </div>
+
+      <!-- 시간 재생 및 타임라인 제어 -->
+      <div class="shrink-0 space-y-1.5 pt-1">
+        <div class="flex items-center gap-2">
+          <button id="btn-play" class="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shrink-0">
+            일시정지
+          </button>
+          <input id="slider-days" type="range" min="0" max="120" step="1" value="19" class="flex-1 h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+        <p id="explosion-desc" class="text-[11px] text-slate-300 leading-relaxed bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+          백색왜성이 동반성의 물질을 흡수해 찬드라세카르 한계(1.44M☉)에 도달하면 중심부 탄소·산소 핵융합이 폭주하여 별 전체가 산산조각납니다.
+        </p>
+      </div>
+    </section>
+
+    <!-- [우측 패널] 광도 곡선 비교 및 거리 지수 계산 -->
+    <section class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2 min-h-0">
+      <!-- 상단: 거리지수 공식 및 산출 결과 (표준 니켈 질량 0.60 M☉ 일 때만 표시) -->
+      <div id="distance-calc-box" class="shrink-0 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400">거리지수 공식: <span class="text-slate-200 font-semibold">m - M = 5 log r - 5</span></div>
+          <div class="text-xs text-slate-300 mt-0.5">
+            피팅 겉보기 등급(m): <strong id="calc-m" class="text-amber-400">12.30</strong> ·
+            절대등급(M): <strong id="calc-M" class="text-sky-400">-19.50</strong>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">측정된 초신성 거리 (r)</div>
+          <div id="calc-distance" class="text-base sm:text-lg font-extrabold text-emerald-400">22.9 Mpc</div>
+        </div>
+      </div>
+
+      <!-- 비표준 니켈 질량일 때 표시되는 안내 배너 -->
+      <div id="non-standard-notice" class="hidden shrink-0 p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+        <span class="text-amber-200 font-medium">표준 니켈 질량(0.60 M☉)을 벗어나 표준촉광(M = -19.5등) 거리지수 계산이 비활성화되었습니다.</span>
+        <button type="button" id="btn-restore-ni" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold">0.60 M☉ 복원</button>
+      </div>
+
+      <!-- 중단: 광도 곡선 캔버스 -->
+      <div class="relative flex-1 min-h-[190px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+        <canvas id="canvas-lightcurve" class="cursor-ns-resize"></canvas>
+      </div>
+
+      <!-- 하단: 피팅 슬라이더 및 기준선 비교 해설 -->
+      <div class="shrink-0 space-y-1.5 pt-1">
+        <div id="fitting-controls-wrap" class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-300 font-semibold">겉보기 등급 피팅 (m):</span>
+              <span id="val-app-mag" class="text-amber-300 font-bold">12.30 등급</span>
+            </div>
+            <span id="fit-status-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">기준선 일치! (m 확인 완료)</span>
+          </div>
+          <input id="slider-app-mag" type="range" min="8.0" max="18.0" step="0.05" value="12.30" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+        <p id="lc-comparison-note" class="text-[11px] text-slate-300 leading-relaxed bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+          [티코 SN 1572] 관측 기준선(주황색 점선)에 파란색 곡선을 겹쳐 겉보기 등급(m)을 찾으세요.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- [모달 1] 설명 패널 -->
+  <div id="modal-info" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-sky-300">시뮬레이션 설명</h3>
+        <button id="close-info" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">닫기</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-sky-400 text-sm">목적</div>
+          <p class="text-slate-200">사용자가 주계열성 질량이나 방사성 니켈(⁵⁶Ni) 생성 질량, 관측 파장을 바꾸면 유사한 Ia형 초신성 광도 곡선과 폭발 기작의 밝기 변화를 비교할 수 있게 하고, 표준 니켈 질량(0.60 M☉)일 때 직접 기준 그래프와 맞춰보며 겉보기 등급을 파악하고 거리지수 공식을 통해 초신성까지의 거리를 구한다.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-sky-400 text-sm">원리와 수식</div>
+          <p class="text-slate-200">거리지수 공식: <span class="font-mono text-amber-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">m - M = 5 log r - 5</span> (m: 겉보기 등급, M: 절대 등급, r: 거리)</p>
+          <p class="text-slate-200">Arnett 법칙 근사식: <span class="font-mono text-rose-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">L_peak = 2.0 × 10⁴³ × (M_Ni / 1.0 M☉)</span></p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-sky-400 text-sm">사용 방법</div>
+          <p class="text-slate-200">왼쪽에서 주계열 단계 질량, 방사성 니켈(⁵⁶Ni) 질량, 관측 파장 대역을 조절하면 왼쪽 위에 유사 초신성이 표시되고 가운데에 폭발 과정 시뮬레이션 영상이 나타납니다. 표준 니켈 질량(0.60 M☉)일 때 오른쪽 아래 피팅 슬라이더나 그래프 드래그로 주황색 점선과 파란색 곡선을 겹쳐 겉보기 등급을 알아내고 거리지수 공식으로 초신성까지의 거리를 구할 수 있습니다.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+          <div class="font-bold text-sky-400 text-sm">단순화한 가정 및 한계점</div>
+          <p class="text-slate-200">최대 광도는 ⁵⁶Ni의 방사성 붕괴 에너지에만 정비례하며 최대 광도 도달 시점(19일)이 일정하고 성간 소광 및 적색편이가 없다고 단순화했습니다.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [모달 2] 탐구 문제 창 (객관식 선택 및 채점형) -->
+  <div id="modal-quiz" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold text-indigo-300">탐구 활동 문제 (직접 풀어보기)</h3>
+        <button id="close-quiz" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">닫기</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm text-slate-200" id="quiz-container">
+        <!-- 탐구 1 -->
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5" data-quiz-index="0" data-answer="2">
+          <div class="font-bold text-sky-400">[문제 1. 기본] 값을 넣고 결과를 읽으면 풀리는 문제</div>
+          <p class="text-slate-300 leading-relaxed">문제: 티코 초신성까지의 거리는 얼마인가?</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="0">1) 22.1Mpc</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="1">2) 22.6Mpc</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="2">3) 22.9Mpc</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="3">4) 23Mpc</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="4">5) 21Mpc</button>
+          </div>
+          <div class="quiz-feedback hidden text-xs p-2.5 rounded-lg bg-slate-900 border border-slate-700"></div>
+        </div>
+
+        <!-- 탐구 2 -->
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5" data-quiz-index="1" data-answer="0">
+          <div class="font-bold text-sky-400">[문제 2. 변화] 값을 바꿀 때 결과가 어떻게 달라지는지 묻는 문제</div>
+          <p class="text-slate-300 leading-relaxed">문제: 니켈 질량을 0.6(태양질량) 에서 0.9(태양질량)으로 증가시켰을 때 나타나는 변화는?</p>
+          <div class="grid grid-cols-1 gap-1.5 pt-1">
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="0">1) 최대 광도가 증가하고 절대등급이 커진다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="1">2) 변하지 않는다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="2">3) 최대 광도만 커지고 절대등급은 변하지 않는다.</button>
+          </div>
+          <div class="quiz-feedback hidden text-xs p-2.5 rounded-lg bg-slate-900 border border-slate-700"></div>
+        </div>
+
+        <!-- 탐구 3 -->
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5" data-quiz-index="2" data-answer="2">
+          <div class="font-bold text-sky-400">[문제 3. 적용] 조작 변인을 2개 이상 바꿔야 풀리는, 새로운 상황에 적용하는 문제</div>
+          <p class="text-slate-300 leading-relaxed">문제: 1a형 초신성에서 관층 파장 대역을 조작해보자. 최대 밝기에서의 겉보기 등급이 어떻게 변화할까?</p>
+          <div class="grid grid-cols-1 gap-1.5 pt-1">
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="0">1) 변함 없다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="1">2) 적외선으로 관측할 때가 겉보기 등급이 가장 작다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="2">3) 자외선으로 관측할 때가 겉보기 등급이 가장 작다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="3">4) 가시광 영역에서 관측할 때가 겉보기 등급이 가장 작다.</button>
+            <button type="button" class="quiz-opt text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs transition" data-opt="4">5) 알 수 없다.</button>
+          </div>
+          <div class="quiz-feedback hidden text-xs p-2.5 rounded-lg bg-slate-900 border border-slate-700"></div>
+        </div>
+
+        <!-- 채점 및 다시 풀기 버튼 -->
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span id="quiz-score-text" class="text-xs font-bold text-slate-300">보기를 선택한 뒤 채점하기를 눌러주세요.</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-quiz-reset" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">다시 풀기</button>
+            <button type="button" id="btn-quiz-check" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">정답 확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 상태 관리 (State)
+    // =========================================================================
+    const state = {
+      starMass: 1.5,      // 주계열 단계 질량 (< 8.0 M☉)
+      niMass: 0.60,       // 방사성 니켈(56Ni) 생성 질량 (M☉)
+      wavelength: 1,      // 0: UV, 1: V, 2: IR
+      appMag: 12.30,      // 사용자 피팅 겉보기 등급 (m)
+      days: 19,           // 폭발 후 경과 일수
+      isPlaying: true
+    };
+
+    // =========================================================================
+    // 2. DOM 요소 참조
+    // =========================================================================
+    const snTypeTitle = document.getElementById('sn-type-title');
+    const snSubDesc = document.getElementById('sn-sub-desc');
+    const fitStatusBadge = document.getElementById('fit-status-badge');
+    const sliderStarMass = document.getElementById('slider-star-mass');
+    const sliderMass = document.getElementById('slider-mass');
+    const sliderWavelength = document.getElementById('slider-wavelength');
+    const sliderAppMag = document.getElementById('slider-app-mag');
+    const sliderDays = document.getElementById('slider-days');
+
+    const valStarMass = document.getElementById('val-star-mass');
+    const valMass = document.getElementById('val-mass');
+    const valPeakLum = document.getElementById('val-peak-lum');
+    const valWavelength = document.getElementById('val-wavelength');
+    const valAbsMag = document.getElementById('val-abs-mag');
+    const valDays = document.getElementById('val-days');
+    const valAppMag = document.getElementById('val-app-mag');
+
+    const calcM = document.getElementById('calc-m');
+    const calcAbsM = document.getElementById('calc-M');
+    const calcDistance = document.getElementById('calc-distance');
+    const distanceCalcBox = document.getElementById('distance-calc-box');
+    const nonStandardNotice = document.getElementById('non-standard-notice');
+    const fittingControlsWrap = document.getElementById('fitting-controls-wrap');
+    const lcComparisonNote = document.getElementById('lc-comparison-note');
+    const simPhaseBadge = document.getElementById('sim-phase-badge');
+    const btnPlay = document.getElementById('btn-play');
+
+    const canvasExp = document.getElementById('canvas-explosion');
+    const ctxExp = canvasExp.getContext('2d');
+    const canvasLC = document.getElementById('canvas-lightcurve');
+    const ctxLC = canvasLC.getContext('2d');
+
+    // 주계열 단계 질량(< 8M☉)에 따라 매칭되는 유사 Ia형 관측 초신성 사례
+    const IA_CASES_BY_MASS = [
+      { maxMass: 2.2, name: '티코 SN 1572 (관측 최대 m=12.30)', shortName: '티코 SN 1572', refAppMag: 12.30 },
+      { maxMass: 3.8, name: 'SN 2011fe (관측 최대 m=10.00)', shortName: 'SN 2011fe', refAppMag: 10.00 },
+      { maxMass: 5.5, name: 'SN 2014J (관측 최대 m=10.50)', shortName: 'SN 2014J', refAppMag: 10.50 },
+      { maxMass: 6.8, name: 'SN 1991T (관측 최대 m=11.50)', shortName: 'SN 1991T', refAppMag: 11.50 },
+      { maxMass: 8.0, name: 'SN 1994D (관측 최대 m=11.80)', shortName: 'SN 1994D', refAppMag: 11.80 }
+    ];
+
+    function getMatchedIaCase(starMass) {
+      return IA_CASES_BY_MASS.find((c) => starMass <= c.maxMass) || IA_CASES_BY_MASS[0];
+    }
+
+    // =========================================================================
+    // 3. 물리량 및 광도 곡선 계산 함수 (Arnett 법칙 & Phillips 관계)
+    // =========================================================================
+    function getPhysicsMetrics() {
+      const peakLum43 = 2.0 * state.niMass;
+      const peakAbsMag = -19.50 - 2.5 * Math.log10(state.niMass / 0.60);
+      const dm15 = 1.10 - 0.70 * ((state.niMass - 0.60) / 0.60);
+
+      const distModulus = state.appMag - peakAbsMag;
+      const distMpc = Math.pow(10, (distModulus - 25) / 5);
+
+      return { peakLum43, peakAbsMag, dm15, distMpc };
+    }
+
+    function computeLightCurveOffset(t, niMass, wavelength) {
+      const dm15 = 1.10 - 0.70 * ((niMass - 0.60) / 0.60);
+      const tPeak = 19;
+      let deltaMag = 0;
+
+      if (t <= tPeak) {
+        const ratio = t / tPeak;
+        deltaMag = 3.6 * Math.pow(1 - ratio, 2.1);
+      } else {
+        const dt = t - tPeak;
+        if (dt <= 15) {
+          deltaMag = dm15 * (dt / 15);
+        } else {
+          deltaMag = dm15 + 0.026 * (dt - 15);
+        }
+      }
+
+      if (wavelength === 0) {
+        if (t > tPeak) deltaMag += 0.022 * (t - tPeak);
+        else deltaMag += 0.35;
+      } else if (wavelength === 2) {
+        const bump = -0.55 * Math.exp(-Math.pow((t - 38) / 9, 2));
+        deltaMag += bump;
+      }
+
+      return deltaMag;
+    }
+
+    // =========================================================================
+    // 5. 전체 UI 렌더링 및 캔버스 그리기
+    // =========================================================================
+    function renderAll() {
+      const matchedCase = getMatchedIaCase(state.starMass);
+      const metrics = getPhysicsMetrics();
+
+      snTypeTitle.textContent = `유사 초신성: ${matchedCase.shortName}`;
+      snSubDesc.textContent = `Ia형 초신성 · 주계열 질량 ${state.starMass.toFixed(1)}M☉ → 백색왜성(1.44M☉) 폭발`;
+      valStarMass.textContent = `${state.starMass.toFixed(1)} M☉ (< 8M☉)`;
+      valMass.textContent = `${state.niMass.toFixed(2)} M☉ ${Math.abs(state.niMass - 0.60) < 0.01 ? '(표준)' : ''}`;
+      valPeakLum.textContent = `${metrics.peakLum43.toFixed(2)} × 10⁴³ erg/s`;
+      valAbsMag.textContent = `${metrics.peakAbsMag.toFixed(2)} 등급`;
+
+      const waveNames = ['자외선 UV (350 nm)', '가시광 V (550 nm)', '근적외선 IR (1200 nm)'];
+      valWavelength.textContent = waveNames[state.wavelength];
+      valDays.textContent = `${Math.round(state.days)}일`;
+
+      if (state.days < 15) {
+        simPhaseBadge.textContent = '핵융합 폭주 · 급격 팽창기';
+      } else if (state.days <= 25) {
+        simPhaseBadge.textContent = '최대 광도 도달';
+      } else {
+        simPhaseBadge.textContent = '⁵⁶Co → ⁵⁶Fe 방사성 붕괴기';
+      }
+
+      const isStandardNi = Math.abs(state.niMass - 0.60) < 0.005;
+      if (isStandardNi) {
+        distanceCalcBox.classList.remove('hidden');
+        fittingControlsWrap.classList.remove('hidden');
+        nonStandardNotice.classList.add('hidden');
+        canvasLC.classList.add('cursor-ns-resize');
+      } else {
+        distanceCalcBox.classList.add('hidden');
+        fittingControlsWrap.classList.add('hidden');
+        nonStandardNotice.classList.remove('hidden');
+        canvasLC.classList.remove('cursor-ns-resize');
+      }
+
+      valAppMag.textContent = `${state.appMag.toFixed(2)} 등급`;
+      calcM.textContent = state.appMag.toFixed(2);
+      calcAbsM.textContent = metrics.peakAbsMag.toFixed(2);
+      calcDistance.textContent = `${metrics.distMpc.toFixed(1)} Mpc`;
+
+      const fitDiff = Math.abs(state.appMag - matchedCase.refAppMag);
+      if (fitDiff <= 0.10) {
+        fitStatusBadge.textContent = '기준선 일치! (m 확인 완료)';
+        fitStatusBadge.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold';
+      } else {
+        fitStatusBadge.textContent = `기준과 차이 ${fitDiff.toFixed(2)}등 (위아래로 맞추세요)`;
+        fitStatusBadge.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold';
+      }
+
+      let compText = `[${matchedCase.shortName}] 관측 기준선(주황색 점선)에 파란색 곡선을 겹쳐 겉보기 등급(m)을 찾으세요. `;
+      if (Math.abs(state.niMass - 0.60) < 0.01) {
+        compText += `⁵⁶Ni(0.60M☉) 표준 최대 절대등급(-19.50등)이 유지됩니다.`;
+      } else if (state.niMass > 0.60) {
+        compText += `⁵⁶Ni 생성량이 많아 최대 밝기가 더 밝고(M=${metrics.peakAbsMag.toFixed(2)}등) 감광이 완만합니다.`;
+      } else {
+        compText += `⁵⁶Ni 생성량이 적어 최대 밝기가 어둡고(M=${metrics.peakAbsMag.toFixed(2)}등) 감광이 빠릅니다.`;
+      }
+      if (state.wavelength === 0) compText += ' (UV 대역: 빠른 감광)';
+      if (state.wavelength === 2) compText += ' (IR 대역: 38일경 2차 극대)';
+      lcComparisonNote.textContent = compText;
+
+      drawExplosionCanvas(metrics);
+      drawLightCurveCanvas(matchedCase, metrics);
+    }
+
+    function drawExplosionCanvas(metrics) {
+      const rect = canvasExp.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvasExp.width = rect.width * dpr;
+      canvasExp.height = rect.height * dpr;
+      ctxExp.save();
+      ctxExp.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const cx = w / 2;
+      const cy = h / 2;
+
+      ctxExp.fillStyle = '#020617';
+      ctxExp.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 45; i++) {
+        const sx = ((i * 73) % 100) / 100 * w;
+        const sy = ((i * 137) % 100) / 100 * h;
+        ctxExp.fillStyle = i % 3 === 0 ? 'rgba(148,163,184,0.6)' : 'rgba(100,116,139,0.35)';
+        ctxExp.fillRect(sx, sy, 1.5, 1.5);
+      }
+
+      const niFactor = state.niMass / 0.60;
+      const maxR = Math.min(w, h) * 0.42;
+      const progress = Math.min(1, state.days / 120);
+      const shockRadius = 20 + progress * maxR;
+
+      const offset = computeLightCurveOffset(state.days, state.niMass, state.wavelength);
+      const brightness = Math.max(0.15, Math.min(1.4, Math.pow(10, -offset / 5) * niFactor));
+
+      const outerGrad = ctxExp.createRadialGradient(cx, cy, 2, cx, cy, shockRadius * 1.25);
+      outerGrad.addColorStop(0, `rgba(255, 250, 220, ${Math.min(0.98, 0.85 * brightness)})`);
+      outerGrad.addColorStop(0.28, `rgba(56, 189, 248, ${Math.min(0.85, 0.55 * brightness)})`);
+      outerGrad.addColorStop(0.65, `rgba(244, 63, 94, ${Math.min(0.55, 0.30 * brightness)})`);
+      outerGrad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctxExp.fillStyle = outerGrad;
+      ctxExp.beginPath();
+      ctxExp.arc(cx, cy, shockRadius * 1.25, 0, Math.PI * 2);
+      ctxExp.fill();
+
+      ctxExp.strokeStyle = `rgba(125, 211, 252, ${Math.max(0.2, 0.85 - progress * 0.5)})`;
+      ctxExp.lineWidth = 2;
+      ctxExp.beginPath();
+      ctxExp.arc(cx, cy, shockRadius, 0, Math.PI * 2);
+      ctxExp.stroke();
+
+      const particleCount = 36;
+      for (let i = 0; i < particleCount; i++) {
+        const angle = (i / particleCount) * Math.PI * 2 + (i % 5) * 0.12;
+        const speedBias = 0.45 + ((i * 19) % 10) / 16;
+        const dist = shockRadius * speedBias;
+        const px = cx + Math.cos(angle) * dist;
+        const py = cy + Math.sin(angle) * dist;
+        ctxExp.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 113, 133, 0.8)';
+        ctxExp.beginPath();
+        ctxExp.arc(px, py, 2.0, 0, Math.PI * 2);
+        ctxExp.fill();
+      }
+
+      const coreR = Math.max(4, (14 * brightness) * (1 - progress * 0.55));
+      ctxExp.fillStyle = '#ffffff';
+      ctxExp.beginPath();
+      ctxExp.arc(cx, cy, coreR, 0, Math.PI * 2);
+      ctxExp.fill();
+
+      ctxExp.restore();
+    }
+
+    function drawLightCurveCanvas(matchedCase, metrics) {
+      const rect = canvasLC.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvasLC.width = rect.width * dpr;
+      canvasLC.height = rect.height * dpr;
+      ctxLC.save();
+      ctxLC.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padL = 44, padR = 16, padT = 24, padB = 30;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctxLC.fillStyle = '#020617';
+      ctxLC.fillRect(0, 0, w, h);
+
+      const minMag = 8.0;
+      const maxMag = 20.0;
+      const maxDays = 120;
+
+      const toX = (d) => padL + (d / maxDays) * plotW;
+      const toY = (m) => padT + ((m - minMag) / (maxMag - minMag)) * plotH;
+
+      ctxLC.strokeStyle = '#1e293b';
+      ctxLC.lineWidth = 1;
+      ctxLC.font = '10px Inter, sans-serif';
+      ctxLC.fillStyle = '#94a3b8';
+
+      for (let m = 8; m <= 20; m += 2) {
+        const y = toY(m);
+        ctxLC.beginPath();
+        ctxLC.moveTo(padL, y);
+        ctxLC.lineTo(w - padR, y);
+        ctxLC.stroke();
+        ctxLC.fillText(`${m}등`, 6, y + 3);
+      }
+
+      for (let d = 0; d <= 120; d += 20) {
+        const x = toX(d);
+        ctxLC.beginPath();
+        ctxLC.moveTo(x, padT);
+        ctxLC.lineTo(x, h - padB);
+        ctxLC.stroke();
+        ctxLC.fillText(`${d}일`, x - 10, h - 10);
+      }
+
+      ctxLC.save();
+      ctxLC.setLineDash([5, 4]);
+      ctxLC.strokeStyle = '#f59e0b';
+      ctxLC.lineWidth = 2;
+      ctxLC.beginPath();
+      for (let d = 0; d <= maxDays; d += 2) {
+        const mRef = matchedCase.refAppMag + computeLightCurveOffset(d, 0.60, 1);
+        const x = toX(d);
+        const y = toY(mRef);
+        if (d === 0) ctxLC.moveTo(x, y);
+        else ctxLC.lineTo(x, y);
+      }
+      ctxLC.stroke();
+      ctxLC.restore();
+
+      ctxLC.strokeStyle = '#38bdf8';
+      ctxLC.lineWidth = 2.6;
+      ctxLC.beginPath();
+      for (let d = 0; d <= maxDays; d += 2) {
+        const mCur = state.appMag + computeLightCurveOffset(d, state.niMass, state.wavelength);
+        const x = toX(d);
+        const y = toY(mCur);
+        if (d === 0) ctxLC.moveTo(x, y);
+        else ctxLC.lineTo(x, y);
+      }
+      ctxLC.stroke();
+
+      const curX = toX(state.days);
+      const curMag = state.appMag + computeLightCurveOffset(state.days, state.niMass, state.wavelength);
+      const curY = toY(curMag);
+
+      ctxLC.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+      ctxLC.lineWidth = 1;
+      ctxLC.beginPath();
+      ctxLC.moveTo(curX, padT);
+      ctxLC.lineTo(curX, h - padB);
+      ctxLC.stroke();
+
+      ctxLC.fillStyle = '#38bdf8';
+      ctxLC.beginPath();
+      ctxLC.arc(curX, curY, 4.5, 0, Math.PI * 2);
+      ctxLC.fill();
+
+      ctxLC.fillStyle = '#f59e0b';
+      ctxLC.fillText(`--- 유사 초신성 기준 (${matchedCase.shortName})`, padL + 6, padT - 8);
+      ctxLC.fillStyle = '#38bdf8';
+      ctxLC.fillText(`— 피팅 곡선 (m=${state.appMag.toFixed(2)}, ⁵⁶Ni=${state.niMass.toFixed(2)}M☉)`, padL + 195, padT - 8);
+
+      ctxLC.restore();
+    }
+
+    // =========================================================================
+    // 6. 이벤트 리스너 및 애니메이션 루프
+    // =========================================================================
+    sliderStarMass.addEventListener('input', (e) => {
+      state.starMass = parseFloat(e.target.value);
+      renderAll();
+    });
+
+    sliderMass.addEventListener('input', (e) => {
+      state.niMass = parseFloat(e.target.value);
+      renderAll();
+    });
+
+    sliderWavelength.addEventListener('input', (e) => {
+      state.wavelength = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    sliderAppMag.addEventListener('input', (e) => {
+      state.appMag = parseFloat(e.target.value);
+      renderAll();
+    });
+
+    sliderDays.addEventListener('input', (e) => {
+      state.days = parseFloat(e.target.value);
+      renderAll();
+    });
+
+    let isDraggingLC = false;
+    let dragStartY = 0;
+    let dragStartMag = 0;
+
+    canvasLC.addEventListener('pointerdown', (e) => {
+      if (Math.abs(state.niMass - 0.60) >= 0.005) return;
+      isDraggingLC = true;
+      dragStartY = e.clientY;
+      dragStartMag = state.appMag;
+      canvasLC.setPointerCapture(e.pointerId);
+    });
+
+    canvasLC.addEventListener('pointermove', (e) => {
+      if (!isDraggingLC) return;
+      const rect = canvasLC.getBoundingClientRect();
+      const deltaY = e.clientY - dragStartY;
+      const deltaMag = (deltaY / rect.height) * 12.0;
+      const nextMag = Math.max(8.0, Math.min(18.0, dragStartMag + deltaMag));
+      state.appMag = Math.round(nextMag * 20) / 20;
+      sliderAppMag.value = state.appMag.toFixed(2);
+      renderAll();
+    });
+
+    canvasLC.addEventListener('pointerup', () => {
+      isDraggingLC = false;
+    });
+
+    btnPlay.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      btnPlay.textContent = state.isPlaying ? '일시정지' : '재생';
+    });
+
+    document.getElementById('btn-restore-ni').addEventListener('click', () => {
+      state.niMass = 0.60;
+      syncInputs();
+      renderAll();
+    });
+
+    document.getElementById('btn-preset-verify').addEventListener('click', () => {
+      state.starMass = 1.5;
+      state.niMass = 0.60;
+      state.wavelength = 1;
+      state.appMag = 12.30;
+      state.days = 19;
+      syncInputs();
+      renderAll();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.starMass = 1.5;
+      state.niMass = 0.60;
+      state.wavelength = 1;
+      state.appMag = 12.30;
+      state.days = 0;
+      state.isPlaying = true;
+      btnPlay.textContent = '일시정지';
+      syncInputs();
+      renderAll();
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    const modalInfo = document.getElementById('modal-info');
+    const modalQuiz = document.getElementById('modal-quiz');
+    document.getElementById('btn-info').addEventListener('click', () => modalInfo.classList.remove('hidden'));
+    document.getElementById('close-info').addEventListener('click', () => modalInfo.classList.add('hidden'));
+    document.getElementById('btn-quiz').addEventListener('click', () => modalQuiz.classList.remove('hidden'));
+    document.getElementById('close-quiz').addEventListener('click', () => modalQuiz.classList.add('hidden'));
+
+    const selectedAnswers = [null, null, null];
+    const quizExplanations = [
+      '정답: 3) 22.9Mpc — 해설: 절대 등급은 -19.5 등급으로 일정하고 겉보기 등급은 14.9 등급이기 때문에 거리 지수는 14.9-(-19.5)=34.4, 5logr-5=34.4 이기 때문에 거리는 22.9 Mpc이 나온다.',
+      '정답: 1) 최대 광도가 증가하고 절대등급이 커진다. — 해설: 니켈질량이 커지면 더 많은 에너지가 방출되고 더 밝아져 절대 등급이 더 낮아진다. 또 광도도 더 커진다.',
+      '정답: 3) 자외선으로 관측할 때가 겉보기 등급이 가장 작다. — 해설: 자외선으로 관측하면 성간 소광이 많이 일어나 최대 밝기에서 겉보기 등급이 가장 작을거라고 예상하고 출제하려 했던 문제인데 그 반대로 결과가 나와서 확인을 좀 더 해봐야 할 것 같습니다.'
+    ];
+
+    document.querySelectorAll('#quiz-container [data-quiz-index]').forEach((card) => {
+      const qIdx = parseInt(card.getAttribute('data-quiz-index'), 10);
+      const opts = card.querySelectorAll('.quiz-opt');
+      opts.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedAnswers[qIdx] = parseInt(btn.getAttribute('data-opt'), 10);
+          opts.forEach((b) => {
+            b.classList.remove('border-sky-400', 'bg-sky-950/70', 'text-sky-200');
+            b.classList.add('border-slate-700', 'bg-slate-900');
+          });
+          btn.classList.remove('border-slate-700', 'bg-slate-900');
+          btn.classList.add('border-sky-400', 'bg-sky-950/70', 'text-sky-200');
+        });
+      });
+    });
+
+    document.getElementById('btn-quiz-check').addEventListener('click', () => {
+      let score = 0;
+      document.querySelectorAll('#quiz-container [data-quiz-index]').forEach((card) => {
+        const qIdx = parseInt(card.getAttribute('data-quiz-index'), 10);
+        const ans = parseInt(card.getAttribute('data-answer'), 10);
+        const fb = card.querySelector('.quiz-feedback');
+        const userChoice = selectedAnswers[qIdx];
+
+        fb.classList.remove('hidden', 'text-emerald-300', 'text-rose-300', 'border-emerald-500/40', 'border-rose-500/40');
+        if (userChoice === null) {
+          fb.textContent = '보기를 먼저 선택해 주세요!';
+          fb.classList.add('text-amber-300', 'border-amber-500/40');
+        } else if (userChoice === ans) {
+          score++;
+          fb.textContent = `정답입니다! ${quizExplanations[qIdx]}`;
+          fb.classList.add('text-emerald-300', 'border-emerald-500/40');
+        } else {
+          fb.textContent = `오답입니다. ${quizExplanations[qIdx]}`;
+          fb.classList.add('text-rose-300', 'border-rose-500/40');
+        }
+      });
+      document.getElementById('quiz-score-text').textContent = `채점 결과: 3문제 중 ${score}문제 정답`;
+    });
+
+    document.getElementById('btn-quiz-reset').addEventListener('click', () => {
+      for (let i = 0; i < selectedAnswers.length; i++) selectedAnswers[i] = null;
+      document.querySelectorAll('#quiz-container [data-quiz-index]').forEach((card) => {
+        card.querySelectorAll('.quiz-opt').forEach((b) => {
+          b.classList.remove('border-sky-400', 'bg-sky-950/70', 'text-sky-200');
+          b.classList.add('border-slate-700', 'bg-slate-900');
+        });
+        card.querySelector('.quiz-feedback').classList.add('hidden');
+      });
+      document.getElementById('quiz-score-text').textContent = '보기를 선택한 뒤 채점하기를 눌러주세요.';
+    });
+
+    function syncInputs() {
+      sliderStarMass.value = state.starMass.toFixed(1);
+      sliderMass.value = state.niMass.toFixed(2);
+      sliderWavelength.value = String(state.wavelength);
+      sliderAppMag.value = state.appMag.toFixed(2);
+      sliderDays.value = String(Math.round(state.days));
+    }
+
+    let lastTimestamp = null;
+    function animationLoop(timestamp) {
+      if (lastTimestamp !== null && state.isPlaying) {
+        const dt = (timestamp - lastTimestamp) / 1000;
+        state.days += dt * 10;
+        if (state.days > 120) state.days = 0;
+        sliderDays.value = String(Math.round(state.days));
+        renderAll();
+      }
+      lastTimestamp = timestamp;
+      requestAnimationFrame(animationLoop);
+    }
+
+    window.addEventListener('resize', renderAll);
+    window.addEventListener('load', () => {
+      syncInputs();
+      renderAll();
+      requestAnimationFrame(animationLoop);
+    });
+  </script>
+</body>
+</html>

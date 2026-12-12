@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>눈대중으로 은하 거리 재기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #070b14;
+            color: #e2e8f0;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        /* 1280x720 고정 비율 컨테이너 */
+        #app-container {
+            width: 1280px;
+            height: 720px;
+            background: radial-gradient(circle at 50% 30%, #111b3b 0%, #080d21 100%);
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform-origin: center center;
+            position: relative;
+            flex-shrink: 0;
+        }
+        /* 고정 3단 본문 그리드 (반응형 미디어쿼리 미사용) */
+        #main-grid {
+            width: 1280px;
+            height: 666px;
+            display: grid;
+            grid-template-columns: 310px 580px 350px;
+            gap: 12px;
+            padding: 12px;
+            overflow: hidden;
+        }
+        /* 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 5px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .canvas-box {
+            background-color: #060a19;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .katex {
+            font-size: 1.0em;
+        }
+        /* 탐구 문제 창 텍스트 선택 허용 */
+        .quiz-selectable {
+            user-select: text;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- 최상단 헤더: 높이 54px 고정 -->
+    <header style="height: 54px;" class="w-full px-5 bg-[#0a1026] border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></div>
+            <h1 class="text-lg font-bold text-white tracking-tight">눈대중으로 은하 거리 재기</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-950/90 text-indigo-300 border border-indigo-700/70">행성우주과학</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btn-quiz" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shadow-md shadow-amber-950/50 transition cursor-pointer">
+                탐구 문제
+            </button>
+            <button id="btn-help" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer">
+                설명
+            </button>
+            <button id="btn-reset" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer">
+                초기화
+            </button>
+            <button id="btn-fullscreen" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium shadow-md shadow-sky-950/50 transition cursor-pointer">
+                전체화면
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 본문: 높이 666px, 가로 310px / 580px / 350px 고정 분할 -->
+    <main id="main-grid">
+        
+        <!-- 1. 왼쪽 조작판 (310px) -->
+        <section class="w-[310px] h-[642px] bg-[#0c132c]/95 border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between overflow-hidden">
+            <div class="space-y-3">
+                <div>
+                    <h2 class="text-xs font-bold text-sky-400 mb-1.5 flex items-center justify-between">
+                        <span class="flex items-center gap-1.5">
+                            <span class="inline-block w-1.5 h-3.5 bg-sky-400 rounded-sm"></span>
+                            1. 관측 은하 및 초신성 선택
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-normal">총 8개 은하</span>
+                    </h2>
+                    <div class="grid grid-cols-2 gap-1.5" id="galaxy-list">
+                        <!-- 자바스크립트로 은하 선택 버튼 생성 -->
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-800">
+                    <h2 class="text-xs font-bold text-amber-400 mb-1 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-amber-400 rounded-sm"></span>
+                        2. 표준 광도곡선 피팅 (상하 이동)
+                    </h2>
+                    <p class="text-[11px] text-slate-400 mb-2 leading-snug">
+                        초신성 관측 점들이 <strong class="text-sky-300">표준 템플릿 곡선</strong> 위에 일치하도록 거리지수를 조절하세요.
+                    </p>
+                    <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-300">피팅 거리지수 (<span class="math-inline">\(m - M\)</span>)</span>
+                            <span id="label-mu" class="font-bold text-amber-300 text-sm">29.04</span>
+                        </div>
+                        <input type="range" id="slider-mu" min="25.0" max="36.0" step="0.01" value="27.20">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>25.0 (가까움)</span>
+                            <span>36.0 (멀리 있음)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2.5 border-t border-slate-800">
+                    <h2 class="text-xs font-bold text-emerald-400 mb-1.5 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-emerald-400 rounded-sm"></span>
+                        3. 거리 산출 점 클릭
+                    </h2>
+                    <p id="step3-guide-text" class="text-[11px] text-slate-300 leading-snug bg-amber-950/30 border border-amber-800/40 p-2.5 rounded-lg">
+                        먼저 위 슬라이더로 <strong class="text-sky-300">표준 광도곡선 피팅을 완료</strong>해야 노란색 점을 클릭할 수 있습니다.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 선택된 은하의 특징 카드 -->
+            <div class="bg-[#080d20] border border-slate-800/80 rounded-lg p-3 space-y-1.5 shrink-0">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-sky-400 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3 bg-sky-400 rounded-sm"></span>
+                        선택된 은하의 특징
+                    </span>
+                    <span id="galaxy-feature-type" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">정상나선은하 (Sc)</span>
+                </div>
+                <div id="galaxy-feature-title" class="text-xs font-bold text-white">바람개비 은하 (M101) · 큰곰자리</div>
+                <p id="galaxy-feature-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                    지구에서 정면으로 보이는 거대한 정상나선은하로, 나선팔을 따라 별 탄생 영역이 활발하며 2011년 매우 밝은 Ia형 초신성(SN 2011fe)이 관측되었습니다.
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. 가운데 광도곡선 피팅 영역 (580px) -->
+        <section class="w-[580px] h-[642px] flex flex-col gap-2.5 overflow-hidden">
+            <!-- 상단 은하 정보 배너 (높이 62px 고정) -->
+            <div class="h-[62px] bg-[#0c132c]/95 border border-slate-800 rounded-xl px-4 py-2 flex items-center justify-between shrink-0">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="info-galaxy-name" class="font-bold text-white text-sm">바람개비 은하 (M101)</span>
+                        <span id="info-sn-name" class="text-[11px] px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800">SN 2011fe</span>
+                    </div>
+                    <p id="info-galaxy-desc" class="text-[11px] text-slate-400 mt-0.5">큰곰자리 정상나선은하 · 문헌 이론 거리: 6.40 Mpc</p>
+                </div>
+                <div class="text-right">
+                    <span class="text-[10px] text-slate-400 block">피팅 상태 (점 클릭 잠금)</span>
+                    <span id="fitting-status" class="text-xs font-bold text-amber-400">피팅 미완료 (클릭 잠금)</span>
+                </div>
+            </div>
+
+            <!-- 인터랙티브 광도곡선 피팅 캔버스 박스 (높이 570px 고정) -->
+            <div class="canvas-box w-[580px] h-[570px]">
+                <div class="h-[34px] px-4 bg-[#0a1026] border-b border-slate-800/80 flex justify-between items-center shrink-0">
+                    <span class="text-xs font-bold text-slate-200">고정 표준 템플릿 (절대등급 M) & 관측값 피팅</span>
+                    <div class="flex items-center gap-3 text-[11px]">
+                        <span class="flex items-center gap-1.5 text-sky-400"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span> 표준 템플릿 (고정)</span>
+                        <span id="legend-obs-status" class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 관측 모음값 (상하 이동)</span>
+                    </div>
+                </div>
+                <div class="w-[578px] h-[534px] relative">
+                    <canvas id="fitting-canvas" style="width: 578px; height: 534px;" class="block cursor-not-allowed"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 오른쪽 수치 및 비교 그래프 영역 (350px) -->
+        <section class="w-[350px] h-[642px] flex flex-col gap-2 overflow-hidden">
+            <!-- 상단: 선택된 초신성 점 산출 결과 + 핵심 수식 -->
+            <div class="bg-[#0c132c]/95 border border-slate-800 rounded-xl p-2.5 space-y-1.5 shrink-0">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                    <h2 class="text-xs font-bold text-white">선택된 초신성 점 산출 결과</h2>
+                    <span id="selected-epoch-badge" class="text-[10px] px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-800/50">먼저 표준 광도곡선 피팅을 완료해 주세요</span>
+                </div>
+
+                <!-- 4개 핵심 수치 그리드 -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <div class="bg-[#070b1c] border border-slate-800/80 rounded-lg px-2.5 py-1">
+                        <div class="text-[10px] text-slate-400">관측 겉보기 등급 (<span class="math-inline">\(m\)</span>)</div>
+                        <div class="text-sm font-bold text-amber-300"><span id="val-m">-</span> <span class="text-[10px] font-normal text-slate-400">등급</span></div>
+                    </div>
+                    <div class="bg-[#070b1c] border border-slate-800/80 rounded-lg px-2.5 py-1">
+                        <div class="text-[10px] text-slate-400">템플릿 절대 등급 (<span class="math-inline">\(M\)</span>)</div>
+                        <div class="text-sm font-bold text-sky-300"><span id="val-M">-</span> <span class="text-[10px] font-normal text-slate-400">등급</span></div>
+                    </div>
+                    <div class="bg-[#070b1c] border border-slate-800/80 rounded-lg px-2.5 py-1">
+                        <div class="text-[10px] text-slate-400">적용 거리지수 (<span class="math-inline">\(m - M\)</span>)</div>
+                        <div class="text-sm font-bold text-indigo-300"><span id="val-mu">-</span></div>
+                    </div>
+                    <div class="bg-[#070b1c] border border-slate-800/80 rounded-lg px-2.5 py-1">
+                        <div class="text-[10px] text-slate-400">최종 산출 거리 (실험값)</div>
+                        <div class="text-sm font-bold text-emerald-400"><span id="val-dist">-</span> <span class="text-[10px] font-normal text-slate-300">Mpc</span></div>
+                    </div>
+                </div>
+
+                <!-- 이론값 비교 및 오차율 박스 -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] text-slate-400">문헌 기준 거리 (피팅 기준 이론값): <strong id="val-theo-dist" class="text-slate-200">- Mpc</strong></div>
+                        <div class="text-[10px] text-slate-400">산출 거리 백분율 오차:</div>
+                    </div>
+                    <div class="text-right">
+                        <span id="val-error" class="text-base font-black text-slate-400">- %</span>
+                    </div>
+                </div>
+
+                <!-- 핵심 수식 영역 -->
+                <div class="bg-[#070b1c] border border-slate-800/90 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <div class="text-[10px] font-bold text-slate-400 shrink-0">핵심 수식</div>
+                    <div class="flex flex-col items-end text-[11px] text-slate-200 leading-tight">
+                        <div id="formula-box-1">\( m - M = 5 \log_{10} d - 5 \)</div>
+                        <div id="formula-box-2" class="mt-0.5">\( \text{백분율 오차} = \frac{\text{실험값} - \text{이론값}}{\text{이론값}} \times 100 \)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중단: 오차가 발생하는 이유 카드 -->
+            <div class="bg-[#0c132c]/95 border border-slate-800 rounded-xl p-3 space-y-2 shrink-0">
+                <div class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                    <span class="inline-block w-1.5 h-3 bg-rose-400 rounded-sm"></span>
+                    <span>오차가 발생하는 이유</span>
+                </div>
+                <div id="error-reason-text" class="text-[11px] text-slate-300 leading-relaxed space-y-2">
+                    <p>• <strong class="text-slate-100">성간 소광(성간 티끌에 의한 흡수·산란):</strong> 우리 은하·모은하 내부와 먼 거리를 이동하며 빛이 어두워지면 겉보기 등급(m)이 크게 측정되어 실제보다 멀게 산출됨</p>
+                    <p>• <strong class="text-slate-100">Ia형 초신성 고유 광도 편차(필립스 관계):</strong> 백색왜성의 질량·조성과 감광 속도 차이에 따라 실제 절대등급(M)이 표준 템플릿과 미세하게 달라짐</p>
+                    <p>• <strong class="text-slate-100">모은하의 적색편이(K-보정) 및 특이속도:</strong> 우주 팽창에 의한 파장 이동과 은하의 고유 운동으로 관측 밝기가 표준 템플릿과 어긋남</p>
+                </div>
+            </div>
+
+            <!-- 하단: 문헌 기준 거리 vs 최종 산출 거리 가로 막대 비교 그래프 -->
+            <div class="canvas-box w-[350px] flex-1 min-h-0">
+                <div class="h-[30px] px-3 bg-[#0a1026] border-b border-slate-800/80 flex justify-between items-center shrink-0">
+                    <span class="text-[11px] font-bold text-slate-200">이론 거리 vs 산출 거리 비교 (Mpc)</span>
+                    <span class="text-[10px] text-slate-400">확대 축척</span>
+                </div>
+                <div id="comp-canvas-wrapper" class="w-full flex-1 relative">
+                    <canvas id="comparison-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 드래그 가능한 플로팅 탐구 문제 창 -->
+    <div id="quiz-window" style="top: 66px; right: 24px;" class="hidden absolute w-[370px] bg-[#0c132c] border border-amber-500/60 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] z-40 flex flex-col overflow-hidden quiz-selectable">
+        <!-- 창 제목 바 (드래그 핸들) -->
+        <div id="quiz-drag-handle" class="px-3.5 py-2.5 bg-[#162044] border-b border-slate-700/80 flex items-center justify-between cursor-move select-none">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-bold text-white">탐구 문제</span>
+                <span id="quiz-stage-badge" class="text-[10px] px-2 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-700/60 font-bold">문제 1 · 기본</span>
+            </div>
+            <button id="btn-close-quiz" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] border border-slate-600 cursor-pointer">
+                닫기
+            </button>
+        </div>
+
+        <!-- 문제 본문 및 보기 영역 -->
+        <div id="quiz-body" class="p-3.5 space-y-2.5 max-h-[430px] overflow-y-auto">
+            <!-- 자바스크립트로 동적 렌더링 -->
+        </div>
+
+        <!-- 하단 버튼 제어 영역 -->
+        <div id="quiz-footer" class="px-3.5 py-2.5 bg-[#090e22] border-t border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+                <button id="btn-quiz-prev" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+                    이전
+                </button>
+                <button id="btn-quiz-next" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+                    다음
+                </button>
+            </div>
+            <button id="btn-quiz-check" class="px-3.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow cursor-pointer">
+                정답 확인
+            </button>
+        </div>
+    </div>
+
+    <!-- 설명 버튼 클릭 시 열리는 설명 패널 모달 -->
+    <div id="help-modal" class="hidden absolute inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center">
+        <div class="w-[620px] max-h-[580px] bg-[#0c132c] border border-slate-700 rounded-xl shadow-[0_25px_50px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#121c3d] border-b border-slate-700/90 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                    <span class="font-bold text-white text-base">시뮬레이션 설명</span>
+                </div>
+                <button id="btn-close-help" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-600 cursor-pointer">
+                    닫기
+                </button>
+            </div>
+            <div class="flex-1 p-5 overflow-y-auto space-y-4 text-sm text-slate-200 leading-relaxed" style="user-select: text;">
+                <!-- 1. 목적 -->
+                <div class="bg-[#080e24] border border-slate-800 rounded-lg p-4 space-y-1.5">
+                    <h3 class="text-sm font-bold text-sky-400 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-sky-400 rounded-sm"></span>
+                        목적
+                    </h3>
+                    <p class="text-slate-200">은하가 가지는 Ia형 초신성의 거리지수를 이용하여 지구에서부터 다른 은하까지의 거리를 확인한다.</p>
+                </div>
+
+                <!-- 2. 원리와 수식 -->
+                <div class="bg-[#080e24] border border-slate-800 rounded-lg p-4 space-y-2.5">
+                    <h3 class="text-sm font-bold text-amber-400 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-amber-400 rounded-sm"></span>
+                        원리와 수식
+                    </h3>
+                    <div class="space-y-1.5 text-slate-200">
+                        <div class="font-bold text-slate-100">1) 수식</div>
+                        <p class="pl-2">거리지수 : \( m - M = 5(\log_{10} d) - 5 \)</p>
+                        <p class="pl-2 text-slate-300">(m: 겉보기 등급, M: 절대등급, d: 거리)</p>
+                        <p class="pl-2">백분율 오차 : \( (\text{백분율 오차}) = \left[\frac{(\text{실험값}) - (\text{이론값})}{(\text{이론값})}\right] \times 100 \)</p>
+                    </div>
+                    <div class="space-y-1.5 text-slate-200 pt-1 border-t border-slate-800/80">
+                        <div class="font-bold text-slate-100">2) 원리</div>
+                        <p class="pl-2">Ia형 초신성은 찬드라세카 한계 질량을 넘으면 폭발하는 특성이 있어 시간에 따른 절대 등급이 항상 일정하다는 특징이 있다. 따라서 Ia형 초신성은 표준 촛불로 활용되는데, 즉 지구에서 Ia형 초신성의 겉보기 등급만 알 수 있다면 Ia형 초신성으로부터 지구까지의 거리를 바로 알 수 있다.</p>
+                    </div>
+                </div>
+
+                <!-- 3. 사용 방법 -->
+                <div class="bg-[#080e24] border border-slate-800 rounded-lg p-4 space-y-1.5">
+                    <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-emerald-400 rounded-sm"></span>
+                        사용 방법
+                    </h3>
+                    <p class="text-slate-200">1. 사용자가 특정 은하를 선택하면, 그 은하가 가지는 Ia형 초신성 중 하나가 표준 템플릿 위에 표시된다.</p>
+                    <p class="text-slate-200">2. 사용자가 표준 템플릿에 절대등급 모음값을 피팅한 후 피팅한 곡선을 클릭하면, 은하까지의 최종 산출 거리와 오차값이 표시된다.</p>
+                </div>
+
+                <!-- 4. 한계점 -->
+                <div class="bg-[#080e24] border border-slate-800 rounded-lg p-4 space-y-1.5">
+                    <h3 class="text-sm font-bold text-rose-400 flex items-center gap-1.5">
+                        <span class="inline-block w-1.5 h-3.5 bg-rose-400 rounded-sm"></span>
+                        한계점
+                    </h3>
+                    <p class="text-slate-200">단순화한 가정 : 성간 소광 등 초신성의 밝기에 영향을 주는 현상 무시</p>
+                    <p class="text-slate-200">=> 초신성의 밝기는 겉보기 등급에 영향을 주는데, 밝기에 영향을 주는 현상을 무시하면 실제 겉보기 등급에 오차가 발생할 수 있고, 이로 인해 거리지수 역시 오차가 발생하여 결과적으로 은하와 지구 사이의 거리에 오차가 발생하게 된다.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /**
+     * [핵심 수식 주석]
+     * 1. 거리지수 공식 (Distance Modulus):
+     *    m - M = 5 * log10(d) - 5
+     *    (m: 겉보기 등급, M: 절대 등급, d: 거리 [단위: pc])
+     *    -> d(pc) = 10 ^ ((m - M + 5) / 5)
+     *    -> d(Mpc) = d(pc) / 1,000,000
+     *
+     * 2. 백분율 오차 (Percentage Error):
+     *    백분율 오차(%) = [ {(실험값) - (이론값)} / (이론값) ] * 100
+     */
+
+    // 표준 Ia형 초신성 광도곡선 템플릿 (극대 광도 기준 경과 일수 day vs 절대등급 M)
+    const templateCurve = [
+        { day: -18, M: -17.35 },
+        { day: -16, M: -18.45 },
+        { day: -14, M: -19.30 },
+        { day: -11, M: -18.88 },
+        { day: -8,  M: -19.05 },
+        { day: -4,  M: -19.24 },
+        { day: 0,   M: -19.30 },
+        { day: 4,   M: -19.16 },
+        { day: 8,   M: -18.88 },
+        { day: 12,  M: -18.52 },
+        { day: 15,  M: -18.25 },
+        { day: 19,  M: -18.06 },
+        { day: 22,  M: -17.95 },
+        { day: 26,  M: -17.82 },
+        { day: 30,  M: -17.64 },
+        { day: 35,  M: -17.38 },
+        { day: 40,  M: -17.12 },
+        { day: 45,  M: -16.85 },
+        { day: 50,  M: -16.60 }
+    ];
+
+    function getTemplateM(day) {
+        if (day <= templateCurve[0].day) return templateCurve[0].M;
+        if (day >= templateCurve[templateCurve.length - 1].day) return templateCurve[templateCurve.length - 1].M;
+        for (let i = 0; i < templateCurve.length - 1; i++) {
+            const p1 = templateCurve[i];
+            const p2 = templateCurve[i + 1];
+            if (day >= p1.day && day <= p2.day) {
+                const ratio = (day - p1.day) / (p2.day - p1.day);
+                return p1.M + ratio * (p2.M - p1.M);
+            }
+        }
+        return -19.30;
+    }
+
+    // 은하별 Ia형 초신성 실제 관측 데이터 세트 및 은하 특징 정보
+    const galaxies = [
+        {
+            id: 'm101',
+            name: '바람개비 은하 (M101)',
+            snName: 'SN 2011fe',
+            desc: '큰곰자리 정상나선은하 · 문헌 이론 거리: 6.40 Mpc',
+            featureType: '정상나선은하 (Sc)',
+            featureTitle: '바람개비 은하 (M101) · 큰곰자리',
+            featureDesc: '지구에서 정면으로 보이는 거대한 정상나선은하로, 나선팔을 따라 별 탄생 영역이 활발하며 2011년 매우 밝은 Ia형 초신성(SN 2011fe)이 관측되었습니다.',
+            theoreticalDist: 6.40,
+            trueMu: 29.04,
+            initialSliderMu: 27.20,
+            points: [
+                { day: -14, m: 9.74,  label: '폭발 직후 (-14일)' },
+                { day: -8,  m: 9.98,  label: '극대 전 (-8일)' },
+                { day: -2,  m: 9.76,  label: '극대 직전 (-2일)' },
+                { day: 4,   m: 9.88,  label: '극대 직후 (+4일)' },
+                { day: 12,  m: 10.52, label: '감광기 초기 (+12일)' },
+                { day: 22,  m: 11.10, label: '2차 어깨기 (+22일)' },
+                { day: 35,  m: 11.66, label: '감광기 후기 (+35일)' }
+            ]
+        },
+        {
+            id: 'ngc4526',
+            name: '처녀자리 은하 (NGC 4526)',
+            snName: 'SN 1994D',
+            desc: '처녀자리 은하단 렌즈형은하 · 문헌 이론 거리: 16.90 Mpc',
+            featureType: '렌즈형은하 (SAB0)',
+            featureTitle: '처녀자리 은하 (NGC 4526) · 처녀자리',
+            featureDesc: '처녀자리 은하단에 속한 렌즈형은하로 중심부 팽대부와 짙은 먼지 원반을 지니고 있으며, 1994년 표준촉매 연구에 활용된 SN 1994D가 폭발했습니다.',
+            theoreticalDist: 16.90,
+            trueMu: 31.14,
+            initialSliderMu: 29.00,
+            points: [
+                { day: -12, m: 12.22, label: '극대 전 (-12일)' },
+                { day: -4,  m: 11.90, label: '극대 직전 (-4일)' },
+                { day: 1,   m: 11.85, label: '극대기 (+1일)' },
+                { day: 9,   m: 12.36, label: '감광기 초기 (+9일)' },
+                { day: 19,  m: 13.08, label: '2차 어깨기 (+19일)' },
+                { day: 28,  m: 13.42, label: '감광기 중기 (+28일)' },
+                { day: 42,  m: 14.12, label: '만기 관측 (+42일)' }
+            ]
+        },
+        {
+            id: 'ngc1365',
+            name: '화로자리 은하 (NGC 1365)',
+            snName: 'SN 2012fr',
+            desc: '화로자리 은하단 막대나선은하 · 문헌 이론 거리: 17.80 Mpc',
+            featureType: '막대나선은하 (SBb)',
+            featureTitle: '화로자리 은하 (NGC 1365) · 화로자리',
+            featureDesc: '뚜렷한 중심 막대 구조와 거대한 두 개의 나선팔을 가진 대표적 막대나선은하로, 세페이드 변광성과 Ia형 초신성 거리 사다리 교정에 중요한 은하입니다.',
+            theoreticalDist: 17.80,
+            trueMu: 31.25,
+            initialSliderMu: 33.40,
+            points: [
+                { day: -14, m: 11.95, label: '폭발 직후 (-14일)' },
+                { day: -6,  m: 12.10, label: '극대 전 (-6일)' },
+                { day: 0,   m: 11.95, label: '극대 밝기 (0일)' },
+                { day: 8,   m: 12.38, label: '감광기 초기 (+8일)' },
+                { day: 18,  m: 13.15, label: '2차 어깨기 (+18일)' },
+                { day: 28,  m: 13.52, label: '감광기 중기 (+28일)' },
+                { day: 40,  m: 14.14, label: '만기 관측 (+40일)' }
+            ]
+        },
+        {
+            id: 'm82',
+            name: '시가 은하 (M82)',
+            snName: 'SN 2014J',
+            desc: '큰곰자리 불규칙은하 · 문헌 이론 거리: 3.53 Mpc',
+            featureType: '폭발적 항성생성 은하',
+            featureTitle: '시가 은하 (M82) · 큰곰자리',
+            featureDesc: '이웃한 M81 은하와의 중력 상호작용으로 폭발적인 별 탄생이 일어나는 불규칙은하이며, 2014년 지구에서 매우 가까운 Ia형 초신성 SN 2014J가 관측되었습니다.',
+            theoreticalDist: 3.53,
+            trueMu: 27.74,
+            initialSliderMu: 30.10,
+            points: [
+                { day: -13, m: 8.62,  label: '폭발 직후 (-13일)' },
+                { day: -5,  m: 8.54,  label: '극대 직전 (-5일)' },
+                { day: 2,   m: 8.48,  label: '극대 직후 (+2일)' },
+                { day: 11,  m: 9.14,  label: '감광기 초기 (+11일)' },
+                { day: 21,  m: 9.76,  label: '2차 어깨기 (+21일)' },
+                { day: 31,  m: 10.16, label: '감광기 중기 (+31일)' },
+                { day: 44,  m: 10.84, label: '만기 관측 (+44일)' }
+            ]
+        },
+        {
+            id: 'ngc5128',
+            name: '센타우루스 A (NGC 5128)',
+            snName: 'SN 1986G',
+            desc: '센타우루스자리 특이은하 · 문헌 이론 거리: 3.80 Mpc',
+            featureType: '전파 특이은하 (S0 pec)',
+            featureTitle: '센타우루스자리 A (NGC 5128) · 센타우루스자리',
+            featureDesc: '거대 타원은하와 나선은하가 병합된 가까운 전파은하로, 은하 중심부를 가로지르는 짙은 먼지 띠 근처에서 Ia형 초신성 SN 1986G가 폭발했습니다.',
+            theoreticalDist: 3.80,
+            trueMu: 27.90,
+            initialSliderMu: 25.80,
+            points: [
+                { day: -12, m: 9.12,  label: '극대 전 (-12일)' },
+                { day: -4,  m: 8.74,  label: '극대 직전 (-4일)' },
+                { day: 1,   m: 8.65,  label: '극대기 (+1일)' },
+                { day: 10,  m: 9.25,  label: '감광기 초기 (+10일)' },
+                { day: 20,  m: 9.94,  label: '2차 어깨기 (+20일)' },
+                { day: 32,  m: 10.42, label: '감광기 중기 (+32일)' },
+                { day: 45,  m: 11.12, label: '만기 관측 (+45일)' }
+            ]
+        },
+        {
+            id: 'ngc4639',
+            name: '머리털자리 은하 (NGC 4639)',
+            snName: 'SN 1990N',
+            desc: '처녀자리 은하단 막대나선은하 · 문헌 이론 거리: 21.90 Mpc',
+            featureType: '막대나선은하 (SBbc)',
+            featureTitle: 'NGC 4639 · 처녀자리',
+            featureDesc: '허블 우주망원경으로 세페이드 변광성이 정밀 관측된 대표 은하로, 극대 광도 도달 약 2주 전부터 초기 스펙트럼이 포착된 SN 1990N의 모은하입니다.',
+            theoreticalDist: 21.90,
+            trueMu: 31.70,
+            initialSliderMu: 33.90,
+            points: [
+                { day: -14, m: 12.42, label: '폭발 직후 (-14일)' },
+                { day: -7,  m: 12.60, label: '극대 전 (-7일)' },
+                { day: 0,   m: 12.40, label: '극대 밝기 (0일)' },
+                { day: 9,   m: 12.90, label: '감광기 초기 (+9일)' },
+                { day: 20,  m: 13.68, label: '2차 어깨기 (+20일)' },
+                { day: 31,  m: 14.08, label: '감광기 중기 (+31일)' },
+                { day: 44,  m: 14.78, label: '만기 관측 (+44일)' }
+            ]
+        },
+        {
+            id: 'ngc5584',
+            name: '처녀자리 나선은하 (NGC 5584)',
+            snName: 'SN 2007af',
+            desc: '처녀자리 정상나선은하 · 문헌 이론 거리: 22.50 Mpc',
+            featureType: '정상나선은하 (SABcd)',
+            featureTitle: 'NGC 5584 · 처녀자리',
+            featureDesc: '허블 상수(H₀) 정밀 측정을 위한 핵심 교정 은하로, 2007년 폭발한 Ia형 초신성 SN 2007af의 정밀 광도곡선이 확보되어 있습니다.',
+            theoreticalDist: 22.50,
+            trueMu: 31.76,
+            initialSliderMu: 29.60,
+            points: [
+                { day: -11, m: 12.86, label: '극대 전 (-11일)' },
+                { day: -3,  m: 12.52, label: '극대 직전 (-3일)' },
+                { day: 2,   m: 12.50, label: '극대 직후 (+2일)' },
+                { day: 11,  m: 13.12, label: '감광기 초기 (+11일)' },
+                { day: 21,  m: 13.76, label: '2차 어깨기 (+21일)' },
+                { day: 33,  m: 14.24, label: '감광기 중기 (+33일)' },
+                { day: 46,  m: 14.94, label: '만기 관측 (+46일)' }
+            ]
+        },
+        {
+            id: 'ngc1309',
+            name: '에리다누스 은하 (NGC 1309)',
+            snName: 'SN 2002fk',
+            desc: '에리다누스자리 정상나선은하 · 문헌 이론 거리: 31.20 Mpc',
+            featureType: '정상나선은하 (SA(s)bc)',
+            featureTitle: 'NGC 1309 · 에리다누스자리',
+            featureDesc: '정면으로 보이는 아름다운 나선팔과 수많은 젊은 산개성단을 지닌 은하로, 표준적인 광도 변화를 보인 SN 2002fk가 관측되었습니다.',
+            theoreticalDist: 31.20,
+            trueMu: 32.47,
+            initialSliderMu: 34.60,
+            points: [
+                { day: -12, m: 13.56, label: '극대 전 (-12일)' },
+                { day: -4,  m: 13.24, label: '극대 직전 (-4일)' },
+                { day: 0,   m: 13.18, label: '극대 밝기 (0일)' },
+                { day: 10,  m: 13.76, label: '감광기 초기 (+10일)' },
+                { day: 21,  m: 14.48, label: '2차 어깨기 (+21일)' },
+                { day: 34,  m: 15.02, label: '감광기 중기 (+34일)' },
+                { day: 47,  m: 15.72, label: '만기 관측 (+47일)' }
+            ]
+        }
+    ];
+
+    // 전역 상태 변수
+    let currentGalaxy = galaxies[0];
+    let sliderMu = currentGalaxy.initialSliderMu;
+    let isFittingComplete = false;
+    let selectedPointIndex = null;
+    let hoveredPointIndex = null;
+    let screenPointCoords = [];
+    let currentAppScale = 1;
+
+    // DOM 요소 참조
+    const appContainer = document.getElementById('app-container');
+    const galaxyListEl = document.getElementById('galaxy-list');
+    const sliderMuEl = document.getElementById('slider-mu');
+    const labelMuEl = document.getElementById('label-mu');
+    const step3GuideTextEl = document.getElementById('step3-guide-text');
+    const legendObsStatusEl = document.getElementById('legend-obs-status');
+
+    const infoGalaxyNameEl = document.getElementById('info-galaxy-name');
+    const infoSnNameEl = document.getElementById('info-sn-name');
+    const infoGalaxyDescEl = document.getElementById('info-galaxy-desc');
+    const fittingStatusEl = document.getElementById('fitting-status');
+
+    const galaxyFeatureTypeEl = document.getElementById('galaxy-feature-type');
+    const galaxyFeatureTitleEl = document.getElementById('galaxy-feature-title');
+    const galaxyFeatureDescEl = document.getElementById('galaxy-feature-desc');
+
+    const selectedEpochBadgeEl = document.getElementById('selected-epoch-badge');
+    const valMEl = document.getElementById('val-m');
+    const valCapMEl = document.getElementById('val-M');
+    const valMuEl = document.getElementById('val-mu');
+    const valDistEl = document.getElementById('val-dist');
+    const valTheoDistEl = document.getElementById('val-theo-dist');
+    const valErrorEl = document.getElementById('val-error');
+    const errorReasonTextEl = document.getElementById('error-reason-text');
+
+    const fittingCanvas = document.getElementById('fitting-canvas');
+    const fittingCtx = fittingCanvas.getContext('2d');
+    const compCanvas = document.getElementById('comparison-canvas');
+    const compCtx = compCanvas.getContext('2d');
+
+    const logicalFittingW = 578;
+    const logicalFittingH = 534;
+    let logicalCompW = 348;
+    let logicalCompH = 140;
+
+    // 1. 고해상도(DPR) 캔버스 스케일링 설정
+    function setupHighDPICanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        fittingCanvas.width = logicalFittingW * dpr;
+        fittingCanvas.height = logicalFittingH * dpr;
+        fittingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const compWrapper = document.getElementById('comp-canvas-wrapper');
+        if (compWrapper && compWrapper.clientWidth > 0 && compWrapper.clientHeight > 0) {
+            logicalCompW = compWrapper.clientWidth;
+            logicalCompH = compWrapper.clientHeight;
+        }
+        compCanvas.width = logicalCompW * dpr;
+        compCanvas.height = logicalCompH * dpr;
+        compCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // 2. 1280x720 고정 비율 자동 스케일링
+    function resizeApp() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        currentAppScale = Math.min(vw / 1280, vh / 720);
+        appContainer.style.transform = `scale(${currentAppScale})`;
+        setupHighDPICanvas();
+        drawAll();
+    }
+
+    // 3. KaTeX 수식 렌더링 유틸리티
+    function renderMath(targetEl = document.body) {
+        if (typeof renderMathInElement === 'function') {
+            renderMathInElement(targetEl, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '\\(', right: '\\)', display: false }
+                ],
+                throwOnError: false
+            });
+        }
+    }
+
+    // 4. 은하 선택 버튼 목록 생성
+    function renderGalaxyButtons() {
+        galaxyListEl.innerHTML = '';
+        galaxies.forEach(g => {
+            const isSelected = g.id === currentGalaxy.id;
+            const shortName = g.name.split('(')[0].trim();
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `w-full text-left px-2 py-1.5 rounded-lg border transition cursor-pointer flex flex-col justify-center ${
+                isSelected
+                    ? 'bg-sky-950/90 border-sky-400 text-white shadow-sm shadow-sky-950'
+                    : 'bg-[#080e24] border-slate-800/90 text-slate-300 hover:bg-slate-800/70'
+            }`;
+            btn.innerHTML = `
+                <div class="flex items-center justify-between w-full gap-1">
+                    <span class="font-bold text-[11px] truncate">${shortName}</span>
+                    <span class="text-[9px] px-1 py-0.2 rounded shrink-0 ${isSelected ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-800 text-slate-400'}">${g.snName}</span>
+                </div>
+            `;
+            btn.addEventListener('click', () => selectGalaxy(g.id));
+            galaxyListEl.appendChild(btn);
+        });
+    }
+
+    // 5. 은하 변경 처리
+    function selectGalaxy(id) {
+        const found = galaxies.find(g => g.id === id);
+        if (!found) return;
+        currentGalaxy = found;
+        sliderMu = currentGalaxy.initialSliderMu;
+        sliderMuEl.value = sliderMu.toFixed(2);
+        isFittingComplete = false;
+        selectedPointIndex = null;
+        hoveredPointIndex = null;
+
+        infoGalaxyNameEl.textContent = currentGalaxy.name;
+        infoSnNameEl.textContent = currentGalaxy.snName;
+        infoGalaxyDescEl.textContent = currentGalaxy.desc;
+        const initFitDist = Math.pow(10, (sliderMu + 5) / 5) / 1e6;
+        valTheoDistEl.textContent = `${initFitDist.toFixed(2)} Mpc`;
+
+        galaxyFeatureTypeEl.textContent = currentGalaxy.featureType;
+        galaxyFeatureTitleEl.textContent = currentGalaxy.featureTitle;
+        galaxyFeatureDescEl.textContent = currentGalaxy.featureDesc;
+
+        renderGalaxyButtons();
+        updateCalculations();
+        drawAll();
+    }
+
+    // 6. 수치 계산, 피팅 잠금 상태 및 결과 패널 업데이트
+    function updateCalculations() {
+        labelMuEl.textContent = sliderMu.toFixed(2);
+        const fitDistMpc = Math.pow(10, (sliderMu + 5) / 5) / 1e6;
+        valTheoDistEl.textContent = `${fitDistMpc.toFixed(2)} Mpc`;
+
+        let sumSqDiff = 0;
+        currentGalaxy.points.forEach(pt => {
+            const templateM = getTemplateM(pt.day);
+            const expectedApparentM = templateM + sliderMu;
+            sumSqDiff += Math.pow(pt.m - expectedApparentM, 2);
+        });
+        const rmsError = Math.sqrt(sumSqDiff / currentGalaxy.points.length);
+
+        const wasFittingComplete = isFittingComplete;
+        isFittingComplete = rmsError <= 0.25;
+
+        if (!isFittingComplete && wasFittingComplete) {
+            selectedPointIndex = null;
+            hoveredPointIndex = null;
+        }
+
+        if (isFittingComplete) {
+            fittingStatusEl.textContent = '피팅 완료 (점 클릭 가능)';
+            fittingStatusEl.className = 'text-xs font-bold text-emerald-400';
+            step3GuideTextEl.className = 'text-[11px] text-slate-300 leading-snug bg-emerald-950/30 border border-emerald-800/40 p-2.5 rounded-lg';
+            step3GuideTextEl.innerHTML = '피팅이 완료되었습니다! 가운데 그래프에서 <strong class="text-amber-300">노란색 관측 점</strong>을 클릭하세요.';
+            legendObsStatusEl.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 관측 모음값 (클릭 가능)';
+            fittingCanvas.style.cursor = hoveredPointIndex !== null ? 'pointer' : 'crosshair';
+        } else {
+            fittingStatusEl.textContent = '피팅 미완료 (클릭 잠금)';
+            fittingStatusEl.className = 'text-xs font-bold text-amber-400';
+            step3GuideTextEl.className = 'text-[11px] text-slate-300 leading-snug bg-amber-950/30 border border-amber-800/40 p-2.5 rounded-lg';
+            step3GuideTextEl.innerHTML = '먼저 위 슬라이더로 <strong class="text-sky-300">표준 광도곡선 피팅을 완료</strong>해야 노란색 점을 클릭할 수 있습니다.';
+            legendObsStatusEl.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400/60 inline-block"></span> 관측 모음값 (피팅 후 클릭)';
+            fittingCanvas.style.cursor = 'not-allowed';
+        }
+
+        const baseErrorReasons = `
+            <p>• <strong class="text-slate-100">성간 소광(성간 티끌에 의한 흡수·산란):</strong> 우리 은하·모은하 내부와 먼 거리를 이동하며 빛이 어두워지면 겉보기 등급(m)이 크게 측정되어 실제보다 멀게 산출됨</p>
+            <p>• <strong class="text-slate-100">Ia형 초신성 고유 광도 편차(필립스 관계):</strong> 백색왜성의 질량·조성과 감광 속도 차이에 따라 실제 절대등급(M)이 표준 템플릿과 미세하게 달라짐</p>
+            <p>• <strong class="text-slate-100">모은하의 적색편이(K-보정) 및 특이속도:</strong> 우주 팽창에 의한 파장 이동과 은하의 고유 운동으로 관측 밝기가 표준 템플릿과 어긋남</p>
+        `;
+
+        if (!isFittingComplete || selectedPointIndex === null) {
+            selectedEpochBadgeEl.textContent = isFittingComplete
+                ? '그래프에서 노란색 점을 클릭하세요'
+                : '먼저 표준 광도곡선 피팅을 완료해 주세요';
+            selectedEpochBadgeEl.className = isFittingComplete
+                ? 'text-[10px] px-2 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-800/60'
+                : 'text-[10px] px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-800/50';
+            valMEl.textContent = '-';
+            valCapMEl.textContent = '-';
+            valMuEl.textContent = sliderMu.toFixed(2);
+            valDistEl.textContent = '-';
+            valErrorEl.textContent = '- %';
+            valErrorEl.className = 'text-base font-black text-slate-400';
+            errorReasonTextEl.innerHTML = baseErrorReasons;
+            return;
+        }
+
+        const pt = currentGalaxy.points[selectedPointIndex];
+        const m = pt.m;
+        const M = getTemplateM(pt.day);
+        const appliedMu = m - M;
+        const distPc = Math.pow(10, (appliedMu + 5) / 5);
+        const distMpc = distPc / 1e6;
+
+        // 화면에 반올림되어 표시되는 수치(소수점 둘째 자리) 기준으로 백분율 오차를 계산하여 표기 일관성 확보
+        const dispExpDist = Number(distMpc.toFixed(2));
+        const dispTheoDist = Number(fitDistMpc.toFixed(2));
+        const pctError = ((dispExpDist - dispTheoDist) / dispTheoDist) * 100;
+
+        selectedEpochBadgeEl.textContent = pt.label;
+        selectedEpochBadgeEl.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/60';
+        valMEl.textContent = m.toFixed(2);
+        valCapMEl.textContent = M.toFixed(2);
+        valMuEl.textContent = appliedMu.toFixed(2);
+        valDistEl.textContent = dispExpDist.toFixed(2);
+
+        const sign = pctError > 0 ? '+' : '';
+        valErrorEl.textContent = `${sign}${pctError.toFixed(2)} %`;
+        valErrorEl.className = Math.abs(pctError) <= 3.0
+            ? 'text-base font-black text-emerald-400'
+            : 'text-base font-black text-amber-400';
+
+        errorReasonTextEl.innerHTML = baseErrorReasons;
+    }
+
+    // 7. 전체 캔버스 그리기
+    function drawAll() {
+        drawFittingCanvas();
+        drawComparisonCanvas();
+    }
+
+    // 8. 가운데 광도곡선 피팅 그래프 그리기 (표준 템플릿 고정, 관측 모음값 상하 이동)
+    function drawFittingCanvas() {
+        const w = logicalFittingW;
+        const h = logicalFittingH;
+        fittingCtx.clearRect(0, 0, w, h);
+
+        const padL = 56;
+        const padR = 24;
+        const padT = 24;
+        const padB = 46;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const minDay = -20;
+        const maxDay = 55;
+
+        // Y축을 절대등급(M) 기준으로 고정 (-21.0 ~ -15.0 등급)
+        const minMag = -21.0;
+        const maxMag = -15.0;
+
+        const xToPx = (day) => padL + ((day - minDay) / (maxDay - minDay)) * plotW;
+        const yToPx = (mag) => padT + ((mag - minMag) / (maxMag - minMag)) * plotH;
+
+        fittingCtx.fillStyle = '#080e24';
+        fittingCtx.fillRect(padL, padT, plotW, plotH);
+
+        fittingCtx.strokeStyle = '#162247';
+        fittingCtx.lineWidth = 1;
+        fittingCtx.font = '11px "Noto Sans KR", sans-serif';
+        fittingCtx.fillStyle = '#94a3b8';
+
+        // Y축 눈금 (절대등급 M)
+        fittingCtx.textAlign = 'right';
+        fittingCtx.textBaseline = 'middle';
+        for (let m = minMag; m <= maxMag; m += 1) {
+            const y = yToPx(m);
+            fittingCtx.beginPath();
+            fittingCtx.moveTo(padL, y);
+            fittingCtx.lineTo(padL + plotW, y);
+            fittingCtx.stroke();
+            fittingCtx.fillText(`${m.toFixed(0)}`, padL - 8, y);
+        }
+
+        // X축 눈금 (경과 시간)
+        fittingCtx.textAlign = 'center';
+        fittingCtx.textBaseline = 'top';
+        for (let d = -20; d <= 50; d += 10) {
+            const x = xToPx(d);
+            fittingCtx.beginPath();
+            fittingCtx.moveTo(x, padT);
+            fittingCtx.lineTo(x, padT + plotH);
+            fittingCtx.stroke();
+            const label = d === 0 ? '0일' : (d > 0 ? `+${d}일` : `${d}일`);
+            fittingCtx.fillText(label, x, padT + plotH + 8);
+        }
+
+        fittingCtx.strokeStyle = '#283868';
+        fittingCtx.lineWidth = 1.2;
+        fittingCtx.strokeRect(padL, padT, plotW, plotH);
+
+        fittingCtx.fillStyle = '#cbd5e1';
+        fittingCtx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        fittingCtx.textAlign = 'center';
+        fittingCtx.fillText('극대 광도 기준 경과 시간 (일)', padL + plotW / 2, h - 16);
+
+        fittingCtx.save();
+        fittingCtx.translate(16, padT + plotH / 2);
+        fittingCtx.rotate(-Math.PI / 2);
+        fittingCtx.fillText('절대 등급 (M)  ← 밝음', 0, 0);
+        fittingCtx.restore();
+
+        fittingCtx.save();
+        fittingCtx.beginPath();
+        fittingCtx.rect(padL, padT, plotW, plotH);
+        fittingCtx.clip();
+
+        // 1) 고정된 표준 템플릿 곡선 그리기 (절대등급 M 그대로 사용)
+        fittingCtx.strokeStyle = '#38bdf8';
+        fittingCtx.lineWidth = 3;
+        fittingCtx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+        fittingCtx.shadowBlur = 8;
+        fittingCtx.beginPath();
+        templateCurve.forEach((pt, idx) => {
+            const px = xToPx(pt.day);
+            const py = yToPx(pt.M);
+            if (idx === 0) fittingCtx.moveTo(px, py);
+            else fittingCtx.lineTo(px, py);
+        });
+        fittingCtx.stroke();
+        fittingCtx.shadowBlur = 0;
+
+        // 2) 관측 점(M_shifted = m - sliderMu)과 고정 템플릿 곡선 사이의 잔차 점선
+        currentGalaxy.points.forEach((pt, idx) => {
+            const px = xToPx(pt.day);
+            const shiftedObsM = pt.m - sliderMu;
+            const pyObs = yToPx(shiftedObsM);
+            const pyTpl = yToPx(getTemplateM(pt.day));
+            fittingCtx.strokeStyle = idx === selectedPointIndex ? 'rgba(52, 211, 153, 0.7)' : 'rgba(251, 191, 36, 0.28)';
+            fittingCtx.setLineDash([3, 3]);
+            fittingCtx.lineWidth = 1.2;
+            fittingCtx.beginPath();
+            fittingCtx.moveTo(px, pyObs);
+            fittingCtx.lineTo(px, pyTpl);
+            fittingCtx.stroke();
+            fittingCtx.setLineDash([]);
+        });
+
+        fittingCtx.restore();
+
+        // 3) 슬라이더 거리지수(m - M)에 따라 상하 이동하는 관측 모음값 점 그리기
+        screenPointCoords = [];
+        currentGalaxy.points.forEach((pt, idx) => {
+            const px = xToPx(pt.day);
+            const shiftedObsM = pt.m - sliderMu;
+            const py = yToPx(shiftedObsM);
+
+            if (py >= padT - 10 && py <= padT + plotH + 10) {
+                screenPointCoords.push({ x: px, y: py, index: idx });
+            }
+
+            fittingCtx.save();
+            fittingCtx.beginPath();
+            fittingCtx.rect(padL, padT, plotW, plotH);
+            fittingCtx.clip();
+
+            const isSelected = idx === selectedPointIndex;
+            const isHovered = isFittingComplete && idx === hoveredPointIndex;
+
+            if (isSelected || isHovered) {
+                fittingCtx.beginPath();
+                fittingCtx.arc(px, py, isSelected ? 12 : 10, 0, Math.PI * 2);
+                fittingCtx.fillStyle = isSelected ? 'rgba(16, 185, 129, 0.25)' : 'rgba(251, 191, 36, 0.25)';
+                fittingCtx.fill();
+            }
+
+            fittingCtx.beginPath();
+            fittingCtx.arc(px, py, isSelected ? 6.5 : (isHovered ? 6 : 5), 0, Math.PI * 2);
+            fittingCtx.fillStyle = isSelected
+                ? '#10b981'
+                : (isFittingComplete ? '#fbbf24' : 'rgba(251, 191, 36, 0.65)');
+            fittingCtx.fill();
+            fittingCtx.strokeStyle = '#060a19';
+            fittingCtx.lineWidth = 1.5;
+            fittingCtx.stroke();
+
+            fittingCtx.font = isSelected ? 'bold 11px "Noto Sans KR", sans-serif' : '10px "Noto Sans KR", sans-serif';
+            fittingCtx.fillStyle = isSelected ? '#6ee7b7' : '#fde68a';
+            fittingCtx.textAlign = 'left';
+            fittingCtx.textBaseline = 'middle';
+            const offsetY = (idx % 2 === 0) ? -12 : 12;
+            const offsetX = (pt.day > 38) ? -48 : 8;
+            fittingCtx.fillText(`m=${pt.m.toFixed(2)}`, px + offsetX, py + offsetY);
+
+            fittingCtx.restore();
+        });
+    }
+
+    // 9. 오른쪽 이론 거리 vs 산출 거리 비교 그래프 그리기
+    function drawComparisonCanvas() {
+        const w = logicalCompW;
+        const h = logicalCompH;
+        compCtx.clearRect(0, 0, w, h);
+
+        const padL = 74;
+        const padR = 24;
+        const padT = 16;
+        const padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const theoDist = Math.pow(10, (sliderMu + 5) / 5) / 1e6;
+        let expDist = null;
+        if (isFittingComplete && selectedPointIndex !== null) {
+            const pt = currentGalaxy.points[selectedPointIndex];
+            const appliedMu = pt.m - getTemplateM(pt.day);
+            expDist = Math.pow(10, (appliedMu + 5) / 5) / 1e6;
+        }
+
+        const diff = expDist !== null ? Math.abs(expDist - theoDist) : 0;
+        const halfSpan = Math.max(theoDist * 0.10, diff * 1.45);
+        const minVal = Math.max(0, theoDist - halfSpan);
+        const maxVal = theoDist + halfSpan;
+        const span = maxVal - minVal || 1;
+
+        const valToX = (v) => padL + ((v - minVal) / span) * plotW;
+
+        compCtx.strokeStyle = '#162247';
+        compCtx.lineWidth = 1;
+        compCtx.font = '10px "Noto Sans KR", sans-serif';
+        compCtx.fillStyle = '#94a3b8';
+        compCtx.textAlign = 'center';
+        compCtx.textBaseline = 'top';
+
+        const steps = 4;
+        for (let i = 0; i <= steps; i++) {
+            const val = minVal + (span / steps) * i;
+            const x = valToX(val);
+            compCtx.beginPath();
+            compCtx.moveTo(x, padT);
+            compCtx.lineTo(x, padT + plotH);
+            compCtx.stroke();
+            compCtx.fillText(val.toFixed(2), x, padT + plotH + 6);
+        }
+
+        compCtx.strokeStyle = '#283868';
+        compCtx.strokeRect(padL, padT, plotW, plotH);
+
+        const barH = 22;
+        const y1 = padT + plotH * 0.28 - barH / 2;
+        const y2 = padT + plotH * 0.72 - barH / 2;
+
+        compCtx.fillStyle = '#cbd5e1';
+        compCtx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        compCtx.textAlign = 'right';
+        compCtx.textBaseline = 'middle';
+        compCtx.fillText('이론 (문헌)', padL - 8, y1 + barH / 2);
+        compCtx.fillText('산출 (실험)', padL - 8, y2 + barH / 2);
+
+        const x1 = valToX(theoDist);
+        const grad1 = compCtx.createLinearGradient(padL, 0, x1, 0);
+        grad1.addColorStop(0, '#0284c7');
+        grad1.addColorStop(1, '#38bdf8');
+        compCtx.fillStyle = grad1;
+        compCtx.fillRect(padL, y1, Math.max(4, x1 - padL), barH);
+
+        compCtx.strokeStyle = '#38bdf8';
+        compCtx.lineWidth = 1.5;
+        compCtx.setLineDash([3, 3]);
+        compCtx.beginPath();
+        compCtx.moveTo(x1, padT);
+        compCtx.lineTo(x1, padT + plotH);
+        compCtx.stroke();
+        compCtx.setLineDash([]);
+
+        compCtx.fillStyle = '#e0f2fe';
+        compCtx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        compCtx.textAlign = 'right';
+        compCtx.fillText(`${theoDist.toFixed(2)} Mpc`, x1 - 6, y1 + barH / 2);
+
+        if (expDist !== null) {
+            const x2 = valToX(expDist);
+            const isOver = expDist >= theoDist;
+            const grad2 = compCtx.createLinearGradient(padL, 0, x2, 0);
+            grad2.addColorStop(0, '#059669');
+            grad2.addColorStop(1, '#34d399');
+            compCtx.fillStyle = grad2;
+            compCtx.fillRect(padL, y2, Math.max(4, x2 - padL), barH);
+
+            if (Math.abs(x2 - x1) > 1) {
+                compCtx.fillStyle = isOver ? 'rgba(251, 113, 133, 0.35)' : 'rgba(251, 191, 36, 0.35)';
+                compCtx.fillRect(Math.min(x1, x2), y2, Math.abs(x2 - x1), barH);
+            }
+
+            compCtx.fillStyle = '#d1fae5';
+            if (x2 - padL > 72) {
+                compCtx.textAlign = 'right';
+                compCtx.fillText(`${expDist.toFixed(2)} Mpc`, x2 - 6, y2 + barH / 2);
+            } else {
+                compCtx.textAlign = 'left';
+                compCtx.fillText(`${expDist.toFixed(2)} Mpc`, x2 + 6, y2 + barH / 2);
+            }
+        } else {
+            compCtx.fillStyle = '#64748b';
+            compCtx.font = '11px "Noto Sans KR", sans-serif';
+            compCtx.textAlign = 'left';
+            compCtx.fillText(isFittingComplete ? '노란색 점을 클릭하세요' : '피팅 완료 후 표시됩니다', padL + 8, y2 + barH / 2);
+        }
+    }
+
+    // 10. 캔버스 마우스 이동 및 클릭 이벤트
+    function getLogicalCanvasPos(evt) {
+        const rect = fittingCanvas.getBoundingClientRect();
+        const scaleX = logicalFittingW / rect.width;
+        const scaleY = logicalFittingH / rect.height;
+        return {
+            x: (evt.clientX - rect.left) * scaleX,
+            y: (evt.clientY - rect.top) * scaleY
+        };
+    }
+
+    fittingCanvas.addEventListener('mousemove', (e) => {
+        if (!isFittingComplete) {
+            hoveredPointIndex = null;
+            fittingCanvas.style.cursor = 'not-allowed';
+            return;
+        }
+        const pos = getLogicalCanvasPos(e);
+        let found = null;
+        for (const item of screenPointCoords) {
+            const dist = Math.hypot(pos.x - item.x, pos.y - item.y);
+            if (dist <= 15) {
+                found = item.index;
+                break;
+            }
+        }
+        if (found !== hoveredPointIndex) {
+            hoveredPointIndex = found;
+            fittingCanvas.style.cursor = hoveredPointIndex !== null ? 'pointer' : 'crosshair';
+            drawFittingCanvas();
+        }
+    });
+
+    fittingCanvas.addEventListener('click', (e) => {
+        if (!isFittingComplete) return;
+        const pos = getLogicalCanvasPos(e);
+        for (const item of screenPointCoords) {
+            const dist = Math.hypot(pos.x - item.x, pos.y - item.y);
+            if (dist <= 15) {
+                selectedPointIndex = item.index;
+                updateCalculations();
+                drawAll();
+                break;
+            }
+        }
+    });
+
+    // 11. 슬라이더, 초기화, 설명, 전체화면 이벤트 리스너
+    sliderMuEl.addEventListener('input', (e) => {
+        sliderMu = parseFloat(e.target.value);
+        updateCalculations();
+        drawAll();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        selectGalaxy(currentGalaxy.id);
+    });
+
+    const helpModal = document.getElementById('help-modal');
+    document.getElementById('btn-help').addEventListener('click', () => {
+        helpModal.classList.remove('hidden');
+        renderMath(helpModal);
+    });
+    document.getElementById('btn-close-help').addEventListener('click', () => {
+        helpModal.classList.add('hidden');
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        try {
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+        } catch (err) {
+            // 미리보기 창 등 전체화면 미지원 환경에서는 오류 없이 무시
+        }
+    });
+
+    // =========================================================================
+    // 12. 탐구 문제 기능 (사용자 원문 100% 보존 + 수식 KaTeX 렌더링 + 드래그 이동)
+    // =========================================================================
+    const quizData = [
+        {
+            number: 1,
+            stage: '기본',
+            question: '처녀자리 은하 초신성의 겉보기 등급이 11.85등급일 때, 지구에서 시가 은하까지의 거리는 얼마인가?',
+            options: [
+                '1) 16.90Mpc',
+                '2) 16.71pc',
+                '3) 16.71Mpc',
+                '4) 31.12Mpc'
+            ],
+            correctIndex: 2,
+            explanation: '처녀자리 은하 초신성의 겉보기 등급이 11.85등급일 때, 초신성의 절대 등급은 -19.27등급이다. 따라서 거리 지수 공식(\\(m-M=5\\log r-5\\))를 이용하면 16.71Mpc이 나온다.'
+        },
+        {
+            number: 2,
+            stage: '변화',
+            question: '화로자리 은하에서 초신성 발생 직후(0일)과 발생 후 40일 후에서 밝기는 몇 감소했는가?',
+            options: [
+                '1) \\(10^{4.3}\\)배',
+                '2) \\(10^{-7}\\)배',
+                '3) \\(5^{-3.25}\\)배',
+                '4) \\(10^{-2.18}\\)배'
+            ],
+            correctIndex: 3,
+            explanation: '0일에서 초신성의 절대 등급은 -19.30등급이고, 40일에서 초신성의 절대 등급은 -17.12등급이다. 따라서 (0일에서 절대 등급)-(40일에서 절대 등급)=-2.18이다. 이때 이 차는 10의 지수와 같으므로 답은 \\(10^{-2.18}\\)배이다.'
+        },
+        {
+            number: 3,
+            stage: '적용',
+            question: '바람개비 은하와 시가 은하 사이의 거리는 얼마인가?(단, 두 은하는 같은 시선 방향에 있다고 가정한다.)',
+            options: [
+                '1) 8.45Mpc',
+                '2) 2.92Mpc',
+                '3) 6.32Mpc',
+                '4) 99999Mpc'
+            ],
+            correctIndex: 1,
+            explanation: '바람개비 은하에서 초신성 겉보기 등급 9.76, 절대 등급 -19.27등급과, 거리지수 공식(\\(m-M=5\\log r-5\\))을 이용하면 지구에서 바람개비 은하까지의 러기는 약 6.40Mpc으로 나타난다. 또한 시가 은하에서 겉보기 등급 8.48, 절대 등급 -19.23 등급과 거리지수 공식을 이용하면 지구에서 시가 은하까지의 거리는 약 3.48Mpc으로 나타난다. 이때 두 은하는 같은 시선 방향에 있다고 가정되었으므로 각 은하에서 지구까지 거리를 뺀 2.92Mpc이 답이다.'
+        }
+    ];
+
+    let currentQuizIdx = 0;
+    let userSelections = [null, null, null];
+    let isCheckedList = [false, false, false];
+    let isSummaryMode = false;
+
+    const quizWindow = document.getElementById('quiz-window');
+    const quizDragHandle = document.getElementById('quiz-drag-handle');
+    const quizStageBadge = document.getElementById('quiz-stage-badge');
+    const quizBody = document.getElementById('quiz-body');
+    const quizFooter = document.getElementById('quiz-footer');
+    const btnQuizPrev = document.getElementById('btn-quiz-prev');
+    const btnQuizNext = document.getElementById('btn-quiz-next');
+    const btnQuizCheck = document.getElementById('btn-quiz-check');
+
+    function renderQuizUI() {
+        if (isSummaryMode) {
+            quizStageBadge.textContent = '결과 요약';
+            let correctCount = 0;
+            quizData.forEach((q, idx) => {
+                if (userSelections[idx] === q.correctIndex) correctCount++;
+            });
+
+            quizBody.innerHTML = `
+                <div class="bg-[#080e24] border border-slate-700/80 rounded-lg p-4 text-center space-y-2">
+                    <div class="text-xs text-slate-400">탐구 문제 채점 결과</div>
+                    <div class="text-2xl font-black text-emerald-400">총 ${quizData.length}문제 중 ${correctCount}문제 정답</div>
+                    <div class="space-y-1.5 pt-2 text-left">
+                        ${quizData.map((q, idx) => {
+                            const ok = userSelections[idx] === q.correctIndex;
+                            return `
+                                <div class="flex items-center justify-between px-3 py-1.5 rounded bg-slate-900/90 border border-slate-800 text-xs">
+                                    <span class="text-slate-200 font-medium">문제 ${q.number} (${q.stage})</span>
+                                    <span class="font-bold ${ok ? 'text-emerald-400' : 'text-rose-400'}">${ok ? '맞음' : '틀림'}</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            quizFooter.innerHTML = `
+                <button id="btn-quiz-review" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+                    문제 다시 보기
+                </button>
+                <button id="btn-quiz-retry" class="px-3.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow cursor-pointer">
+                    다시 풀기
+                </button>
+            `;
+
+            document.getElementById('btn-quiz-review').addEventListener('click', () => {
+                isSummaryMode = false;
+                currentQuizIdx = 0;
+                restoreNormalQuizFooter();
+                renderQuizUI();
+            });
+
+            document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+                currentQuizIdx = 0;
+                userSelections = [null, null, null];
+                isCheckedList = [false, false, false];
+                isSummaryMode = false;
+                restoreNormalQuizFooter();
+                renderQuizUI();
+            });
+
+            renderMath(quizWindow);
+            return;
+        }
+
+        const q = quizData[currentQuizIdx];
+        const selectedOpt = userSelections[currentQuizIdx];
+        const isChecked = isCheckedList[currentQuizIdx];
+
+        quizStageBadge.textContent = `문제 ${q.number} · ${q.stage}`;
+
+        let optionsHtml = q.options.map((optText, idx) => {
+            const isPicked = selectedOpt === idx;
+            let btnStyle = 'bg-[#080e24] border-slate-800 text-slate-200 hover:bg-slate-800/70';
+
+            if (isChecked) {
+                if (idx === q.correctIndex) {
+                    btnStyle = 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold';
+                } else if (isPicked && idx !== q.correctIndex) {
+                    btnStyle = 'bg-rose-950/80 border-rose-500 text-rose-200';
+                } else {
+                    btnStyle = 'bg-[#080e24]/60 border-slate-800/60 text-slate-400';
+                }
+            } else if (isPicked) {
+                btnStyle = 'bg-sky-950/90 border-sky-400 text-white font-bold';
+            }
+
+            return `
+                <button type="button" data-opt-idx="${idx}" class="quiz-opt-btn w-full text-left px-3 py-2 rounded-lg border text-xs transition cursor-pointer ${btnStyle}">
+                    ${optText}
+                </button>
+            `;
+        }).join('');
+
+        let feedbackHtml = '';
+        if (isChecked) {
+            const isCorrect = selectedOpt === q.correctIndex;
+            const formattedExplanation = q.explanation.replace(/\n/g, '<br>');
+            feedbackHtml = `
+                <div class="mt-2 p-3 rounded-lg border ${isCorrect ? 'bg-emerald-950/40 border-emerald-700/70' : 'bg-rose-950/40 border-rose-700/70'} space-y-1.5">
+                    <div class="text-xs font-black ${isCorrect ? 'text-emerald-400' : 'text-rose-400'}">
+                        ${isCorrect ? '정답입니다!' : '틀렸습니다.'} (정답: ${q.options[q.correctIndex]})
+                    </div>
+                    <div class="text-[11px] text-slate-200 leading-relaxed">
+                        <strong class="text-slate-100">해설:</strong> ${formattedExplanation}
+                    </div>
+                </div>
+            `;
+        }
+
+        quizBody.innerHTML = `
+            <div class="bg-[#080e24] border border-slate-800/90 rounded-lg p-3">
+                <div class="text-[11px] font-bold text-amber-300 mb-1">[문제 ${q.number}. ${q.stage}]</div>
+                <p class="text-xs text-white leading-relaxed font-medium">${q.question.replace(/\n/g, '<br>')}</p>
+            </div>
+            <div class="space-y-1.5">
+                ${optionsHtml}
+            </div>
+            ${feedbackHtml}
+        `;
+
+        // 보기 클릭 이벤트
+        quizBody.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isCheckedList[currentQuizIdx]) return;
+                userSelections[currentQuizIdx] = parseInt(btn.getAttribute('data-opt-idx'), 10);
+                renderQuizUI();
+            });
+        });
+
+        // 이전/다음/정답확인 버튼 상태 갱신
+        const prevBtn = document.getElementById('btn-quiz-prev');
+        const nextBtn = document.getElementById('btn-quiz-next');
+        const checkBtn = document.getElementById('btn-quiz-check');
+
+        if (prevBtn) prevBtn.disabled = currentQuizIdx === 0;
+        if (nextBtn) {
+            const allChecked = isCheckedList.every(Boolean);
+            if (currentQuizIdx === quizData.length - 1 && allChecked) {
+                nextBtn.textContent = '결과 보기';
+            } else {
+                nextBtn.textContent = '다음';
+            }
+            nextBtn.disabled = (currentQuizIdx === quizData.length - 1 && !allChecked);
+        }
+        if (checkBtn) {
+            checkBtn.disabled = isChecked;
+            checkBtn.className = isChecked
+                ? 'px-3.5 py-1 rounded bg-slate-700 text-slate-400 text-xs font-bold cursor-not-allowed'
+                : 'px-3.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow cursor-pointer';
+        }
+
+        renderMath(quizWindow);
+    }
+
+    function restoreNormalQuizFooter() {
+        quizFooter.innerHTML = `
+            <div class="flex items-center gap-1.5">
+                <button id="btn-quiz-prev" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+                    이전
+                </button>
+                <button id="btn-quiz-next" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+                    다음
+                </button>
+            </div>
+            <button id="btn-quiz-check" class="px-3.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow cursor-pointer">
+                정답 확인
+            </button>
+        `;
+        bindQuizFooterEvents();
+    }
+
+    function bindQuizFooterEvents() {
+        const prevBtn = document.getElementById('btn-quiz-prev');
+        const nextBtn = document.getElementById('btn-quiz-next');
+        const checkBtn = document.getElementById('btn-quiz-check');
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+                if (currentQuizIdx > 0) {
+                    currentQuizIdx--;
+                    renderQuizUI();
+                }
+            });
+        }
+
+        if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+                if (currentQuizIdx < quizData.length - 1) {
+                    currentQuizIdx++;
+                    renderQuizUI();
+                } else if (isCheckedList.every(Boolean)) {
+                    isSummaryMode = true;
+                    renderQuizUI();
+                }
+            });
+        }
+
+        if (checkBtn) {
+            checkBtn.addEventListener('click', () => {
+                if (userSelections[currentQuizIdx] === null) {
+                    return;
+                }
+                isCheckedList[currentQuizIdx] = true;
+                renderQuizUI();
+            });
+        }
+    }
+
+    bindQuizFooterEvents();
+
+    // 탐구 문제 창 열기/닫기
+    document.getElementById('btn-quiz').addEventListener('click', () => {
+        quizWindow.classList.toggle('hidden');
+        if (!quizWindow.classList.contains('hidden')) {
+            renderQuizUI();
+        }
+    });
+
+    document.getElementById('btn-close-quiz').addEventListener('click', () => {
+        quizWindow.classList.add('hidden');
+    });
+
+    // 탐구 문제 창 드래그 이동 기능 (1280x720 스케일 보정 포함)
+    let isDraggingQuiz = false;
+    let dragStartMouseX = 0;
+    let dragStartMouseY = 0;
+    let dragStartLeft = 0;
+    let dragStartTop = 0;
+
+    quizDragHandle.addEventListener('mousedown', (e) => {
+        if (e.target.id === 'btn-close-quiz') return;
+        isDraggingQuiz = true;
+        dragStartMouseX = e.clientX;
+        dragStartMouseY = e.clientY;
+        dragStartLeft = quizWindow.offsetLeft;
+        dragStartTop = quizWindow.offsetTop;
+        e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDraggingQuiz) return;
+        const dx = (e.clientX - dragStartMouseX) / currentAppScale;
+        const dy = (e.clientY - dragStartMouseY) / currentAppScale;
+
+        let newLeft = dragStartLeft + dx;
+        let newTop = dragStartTop + dy;
+
+        const maxLeft = 1280 - quizWindow.offsetWidth - 8;
+        const maxTop = 720 - quizWindow.offsetHeight - 8;
+        newLeft = Math.max(8, Math.min(maxLeft, newLeft));
+        newTop = Math.max(58, Math.min(maxTop, newTop));
+
+        quizWindow.style.left = `${newLeft}px`;
+        quizWindow.style.top = `${newTop}px`;
+        quizWindow.style.right = 'auto';
+    });
+
+    window.addEventListener('mouseup', () => {
+        isDraggingQuiz = false;
+    });
+
+    window.addEventListener('resize', resizeApp);
+
+    // 초기화 실행
+    window.addEventListener('DOMContentLoaded', () => {
+        selectGalaxy(galaxies[0].id);
+        resizeApp();
+        renderMath();
+    });
+</script>
+</body>
+</html>

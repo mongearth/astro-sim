@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>태양 표면 관측 시뮬레이션</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #030712;
+            color: #f3f4f6;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+        input[type=range] {
+            accent-color: #f59e0b;
+        }
+        /* Glassmorphism panel styling */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- 16:9 Viewport Scaling Frame (1280x720) -->
+    <div id="viewport-frame" class="w-[1280px] h-[720px] relative bg-slate-950 text-slate-100 flex flex-col overflow-hidden shadow-2xl rounded-lg border border-slate-800">
+        
+        <!-- Header -->
+        <header class="h-16 border-b border-slate-800 px-6 flex items-center justify-between bg-slate-900/90 shrink-0">
+            <div class="flex items-center space-x-4">
+                <div class="bg-amber-500/20 text-amber-400 p-2 rounded-lg font-bold text-xl">
+                    ☀️
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-white tracking-wide">태양 표면 활동 관측 시뮬레이션</h1>
+                    <p class="text-xs text-slate-400">행성우주과학: 빈의 변위 법칙 및 태양 극대기/극소기 활동성 분석</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <button id="btn-quiz" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded transition shadow">
+                    탐구 문제
+                </button>
+                <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded border border-slate-700 transition">
+                    설명
+                </button>
+                <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded border border-slate-700 transition">
+                    초기화
+                </button>
+                <button id="btn-fullscreen" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs rounded transition shadow">
+                    전체화면
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Body Grid Layout -->
+        <main class="flex-1 grid grid-cols-12 gap-4 p-4 min-h-0 overflow-hidden">
+            
+            <!-- Left Control Panel (3 cols) -->
+            <section class="col-span-3 glass-panel p-4 rounded-xl flex flex-col space-y-4 overflow-y-auto">
+                <h2 class="text-sm font-bold text-amber-400 uppercase tracking-wider border-b border-slate-700 pb-2">관측 조건 설정</h2>
+                
+                <!-- Wavelength Slider -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="wavelength" class="font-medium text-slate-300">관측 파장 (λ)</label>
+                        <span id="wavelength-val" class="text-amber-400 font-mono font-bold">30.4 nm</span>
+                    </div>
+                    <input type="range" id="wavelength" min="30.4" max="780" step="0.1" value="30.4" class="w-full cursor-pointer h-2 bg-slate-800 rounded-lg">
+                    
+                    <!-- Quick Presets -->
+                    <div class="grid grid-cols-2 gap-1.5 pt-1">
+                        <button class="preset-btn text-[11px] bg-slate-800 hover:bg-slate-700 py-1 px-2 rounded border border-slate-700 text-slate-300 transition" data-wave="30.4">
+                            30.4 nm (EUV/홍염)
+                        </button>
+                        <button class="preset-btn text-[11px] bg-slate-800 hover:bg-slate-700 py-1 px-2 rounded border border-slate-700 text-slate-300 transition" data-wave="195">
+                            195 nm (UV/코로나)
+                        </button>
+                        <button class="preset-btn text-[11px] bg-slate-800 hover:bg-slate-700 py-1 px-2 rounded border border-slate-700 text-slate-300 transition" data-wave="500">
+                            500 nm (가시광선)
+                        </button>
+                        <button class="preset-btn text-[11px] bg-slate-800 hover:bg-slate-700 py-1 px-2 rounded border border-slate-700 text-slate-300 transition" data-wave="656.3">
+                            656.3 nm (H-α)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sunspot Cycle Slider -->
+                <div class="space-y-2 pt-2 border-t border-slate-800">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="cycle" class="font-medium text-slate-300">태양 주기 (활동성)</label>
+                        <span id="cycle-val" class="text-amber-400 font-bold">극대기 (80%)</span>
+                    </div>
+                    <input type="range" id="cycle" min="0" max="100" value="80" class="w-full cursor-pointer h-2 bg-slate-800 rounded-lg">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>극소기</span>
+                        <span>중립기</span>
+                        <span>극대기</span>
+                    </div>
+                </div>
+
+                <!-- Observation Angle Slider -->
+                <div class="space-y-2 pt-2 border-t border-slate-800">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="angle" class="font-medium text-slate-300">관측 시선 각도</label>
+                        <span id="angle-val" class="text-amber-400 font-mono font-bold">0°</span>
+                    </div>
+                    <input type="range" id="angle" min="0" max="360" value="0" class="w-full cursor-pointer h-2 bg-slate-800 rounded-lg">
+                    <p class="text-[11px] text-slate-400 italic">💡 Canvas 위에서 직접 마우스로 드래그하여 각도를 조절할 수도 있습니다.</p>
+                </div>
+
+                <!-- Info Box -->
+                <div class="mt-auto bg-slate-900/80 p-3 rounded-lg border border-slate-800 text-xs space-y-1">
+                    <div class="text-slate-400">핵심 관측 특성:</div>
+                    <div id="observation-summary" class="text-amber-300 font-medium">
+                        극자외선(30.4nm) 파장 관측 중: 크로모스피어 및 홍염, 플레어 활동 감지.
+                    </div>
+                </div>
+            </section>
+
+            <!-- Middle Canvas Simulation Viewport (6 cols) -->
+            <section class="col-span-6 glass-panel rounded-xl relative overflow-hidden flex flex-col items-center justify-center p-2">
+                <canvas id="sun-canvas" class="w-full h-full cursor-grab active:cursor-grabbing rounded-lg"></canvas>
+                
+                <!-- HUD Overlay (Top-left of canvas, Timer removed) -->
+                <div class="absolute top-4 left-4 bg-slate-900/80 backdrop-blur-md px-3 py-2 rounded-lg border border-slate-800 text-xs space-y-1">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span class="text-slate-300 font-semibold">실시간 관측 뷰</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400">시선 방향: <span id="hud-angle" class="text-white">0°</span></div>
+                </div>
+            </section>
+
+            <!-- Right Telemetry & Scientific Formula Display (3 cols) -->
+            <section class="col-span-3 glass-panel p-4 rounded-xl flex flex-col space-y-4 overflow-y-auto">
+                <h2 class="text-sm font-bold text-amber-400 uppercase tracking-wider border-b border-slate-700 pb-2">수치 및 수식 정보</h2>
+                
+                <!-- Formula Container (KaTeX Rendered) -->
+                <div class="bg-slate-900/90 p-3 rounded-lg border border-slate-800">
+                    <div class="text-[11px] text-slate-400 mb-2 font-semibold">핵심 수식: 빈의 변위 법칙</div>
+                    <div id="katex-formula" class="text-center py-2 text-amber-300 text-sm overflow-x-auto"></div>
+                    <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                        최대 복사 파장은 표면 플라스마의 절대 온도에 반비례합니다.
+                    </p>
+                </div>
+
+                <!-- Live Metrics -->
+                <div class="space-y-2">
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">관측 파장</span>
+                        <span id="metric-wavelength" class="font-mono font-bold text-amber-400 text-sm">30.4 nm (304 Å)</span>
+                    </div>
+
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">추정 플라스마 온도</span>
+                        <span id="metric-temp" class="font-mono font-bold text-sky-400 text-sm">95,329 K</span>
+                    </div>
+
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">분광형 (Spectral Class)</span>
+                        <span id="metric-spectral" class="font-mono font-bold text-indigo-400 text-sm">O형 (플라스마)</span>
+                    </div>
+
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">태양 반경 기준</span>
+                        <span class="font-mono font-bold text-slate-200 text-sm">1.00 R☉</span>
+                    </div>
+                    
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">태양 질량 기준</span>
+                        <span class="font-mono font-bold text-slate-200 text-sm">1.00 M☉</span>
+                    </div>
+                </div>
+
+                <!-- Latitude Distribution Legend -->
+                <div class="bg-slate-900/40 p-3 rounded-lg border border-slate-800 text-xs space-y-1">
+                    <div class="font-semibold text-slate-300">홍염 발생 물리 조건</div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        홍염은 표면에 실재하는 <b class="text-slate-200">흑점 군집의 발생 위도(-35° ~ +35°)</b>와 정확히 일치하는 자기력선을 따라 가장자리(Limb) 부근에 형성됩니다.
+                    </p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Info Modal Window -->
+    <div id="info-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-slate-950/95 p-6 rounded-xl max-w-xl w-full m-4 border border-slate-700/80 shadow-2xl flex flex-col max-h-[85vh] text-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+                <h3 class="text-lg font-bold text-amber-400">시뮬레이션 설명</h3>
+                <button id="btn-close-modal-top" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded hover:bg-slate-800 transition">
+                    ✕
+                </button>
+            </div>
+            
+            <div class="overflow-y-auto pr-2 my-4 space-y-5 text-sm leading-relaxed text-slate-200">
+                <!-- 목적 -->
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-amber-300 border-l-4 border-amber-500 pl-2.5">목적</h4>
+                    <p class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800/80 whitespace-pre-line">해당 태양 표면관측 시뮬레이션은 사용자가 입력값을 조정할 수 있는 슬라이드를 직접 움직여 보며 관측 파장대와 태양활동의 세기 정도에 따라 태양에 나타나는 현상과 그 현상들의 관측 유무를 직관적인 체험활동 형식으로 학습할 수 있게 유도하는 것에 그 목적이 있다.</p>
+                </section>
+
+                <!-- 원리와 수식 -->
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-amber-300 border-l-4 border-amber-500 pl-2.5">원리와 수식</h4>
+                    <div id="info-principle-content" class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800/80 space-y-2">
+                        <p>관측 파장을 달리 하여 태양 표면과 대기를 관측했을 때, 관측되는 표면의 색상은 빈의 변위 법칙에 따른 분광형으로 해석할 수 있다. 빈의 변위법칙의 수식은 다음과 같다. <span id="info-katex-eq" class="inline-block px-1 text-amber-300"></span></p>
+                        <div class="space-y-1 text-slate-300 pt-1">
+                            <div><span id="info-katex-lambda"></span>: 복사 에너지의 세기가 최대인 파장</div>
+                            <div>T: 물체의 절대온도(K)</div>
+                            <div>b:빈 변위 상수(2.898 × 10⁻³ m⋅K)</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 사용 방법 -->
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-amber-300 border-l-4 border-amber-500 pl-2.5">사용 방법</h4>
+                    <p class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800/80 whitespace-pre-line">슬라이드를 좌우로 움직여 관측 파장대, 태양의 활동성, 관측시선 각도를 조정할 수 있다. 관측파장 슬라이드 바로 하단부에는 태양의 특정 활동이 가장 잘 관측되는 대표적인 4가지의 관측 파장대를 선택할 수 있는 버튼이 있다. 좌상단에 있는 버튼들 중 '탐구문제'라고 적힌 버튼을 클릭하면, 태양의 활동과 태양 표면, 대기에 대한 3가지 문제를 풀 수 있다. '초기화'라고 적힌 버튼을 클릭하여 기본값으로 되돌릴 수 있다.</p>
+                </section>
+
+                <!-- 한계점 -->
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-amber-300 border-l-4 border-amber-500 pl-2.5">한계점</h4>
+                    <p class="bg-slate-900/80 p-3.5 rounded-lg border border-slate-800/80 whitespace-pre-line">해당 시뮬레이션은 어디까지나 태양 표면과 대기에서 일어나는 현상들이 태양의 활동성과 관측 파장에 따라 달라지는 경향을 보기 위한 것이므로, 실제의 태양활동 빈도와는 다소 거리가 있다. 그리고, 실제 이미지로 구성한 것이 아니기 때문에 시뮬레이션에 나타나는 이미지는 실제 태양 관측시 이미지와 차이가 있다. 태양의 차등자전이 없다 가정 하였으므로, 플레어의 발생기작을 정확하게 설명하지 못해 플레어의 발생 지점을 정확하게 특정하지 못한다는 한계점도 존재한다.</p>
+                </section>
+            </div>
+
+            <div class="text-right pt-3 border-t border-slate-800 shrink-0">
+                <button id="btn-close-modal" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded text-xs font-semibold transition">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Draggable Inquiry Quiz Floating Window -->
+    <div id="quiz-window" class="fixed top-20 right-6 w-[350px] glass-panel rounded-xl border border-indigo-500/40 shadow-2xl z-40 hidden flex flex-col overflow-hidden text-slate-100">
+        <!-- Draggable Header -->
+        <div id="quiz-header" class="bg-slate-900/95 px-4 py-2.5 border-b border-slate-700 flex items-center justify-between cursor-move select-none">
+            <div class="flex items-center space-x-2">
+                <span class="text-indigo-400 text-sm">📝</span>
+                <span class="text-xs font-bold text-white tracking-wide">탐구 문제</span>
+                <span id="quiz-badge" class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">문제 1. 기본</span>
+            </div>
+            <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-800 transition">
+                닫기
+            </button>
+        </div>
+
+        <!-- Quiz Body -->
+        <div id="quiz-body" class="p-4 space-y-3 max-h-[520px] overflow-y-auto text-xs">
+            <div id="quiz-question" class="text-slate-200 font-medium leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800"></div>
+            
+            <!-- Options Container -->
+            <div id="quiz-options" class="space-y-1.5"></div>
+
+            <!-- Check Answer Button -->
+            <div class="pt-1 flex justify-end">
+                <button id="btn-check-answer" class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded text-xs transition shadow" disabled>
+                    정답 확인
+                </button>
+            </div>
+
+            <!-- Feedback & Explanation (Hidden until checked) -->
+            <div id="quiz-feedback" class="hidden p-3 rounded-lg border space-y-1.5 leading-relaxed">
+                <div id="quiz-result-text" class="font-bold text-xs"></div>
+                <div id="quiz-explanation" class="text-[11px] text-slate-300"></div>
+            </div>
+
+            <!-- Final Summary Banner (Shown when all 3 answered) -->
+            <div id="quiz-summary" class="hidden p-3 rounded-lg bg-indigo-950/70 border border-indigo-500/40 flex items-center justify-between">
+                <span id="quiz-score-text" class="font-bold text-indigo-200 text-xs"></span>
+                <button id="btn-retry-quiz" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[11px] font-semibold transition">
+                    다시 풀기
+                </button>
+            </div>
+        </div>
+
+        <!-- Quiz Navigation Footer -->
+        <div class="bg-slate-900/90 px-4 py-2 border-t border-slate-800 flex items-center justify-between text-xs">
+            <button id="btn-prev-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 rounded border border-slate-700 transition">
+                이전
+            </button>
+            <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+            <button id="btn-next-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 rounded border border-slate-700 transition">
+                다음
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript Application Engine -->
+    <script>
+        // State Management Container
+        const state = {
+            wavelength: 30.4,       // nm
+            cycle: 80,              // % (0: Min, 100: Max)
+            angle: 0,               // degrees (0 - 360)
+            sunspotCount: 0,
+            temperature: 5778,       // K
+            spectralType: 'G',
+            cmeInterval: 10,        // seconds
+            cmeTimer: 3.2,          // Start near first burst so user can observe promptly
+            lastCmeTime: performance.now(),
+            cmeEvents: [],          // Active CME particle bursts
+            sunspots: [],           // Generated 3D sunspots
+            granules: [],           // Dynamic surface granules
+            isDragging: false,
+            previousMouseX: 0
+        };
+
+        // DOM Element Cache
+        const dom = {};
+
+        // Canvas Context
+        let canvas, ctx;
+
+        // Initialize Scaling Responsiveness (Fit 1280x720 to Viewport)
+        function initAutoScaling() {
+            const frame = document.getElementById('viewport-frame') || document.body.firstElementChild;
+            if (!frame) return;
+
+            function resize() {
+                const targetWidth = 1280;
+                const targetHeight = 720;
+                const windowWidth = window.innerWidth;
+                const windowHeight = window.innerHeight;
+
+                const scale = Math.min(windowWidth / targetWidth, windowHeight / targetHeight);
+                frame.style.transform = `scale(${scale})`;
+                frame.style.transformOrigin = 'center center';
+            }
+
+            window.addEventListener('resize', resize);
+            document.addEventListener('fullscreenchange', resize);
+            document.addEventListener('webkitfullscreenchange', resize);
+            resize();
+        }
+
+        // KaTeX Formula Renderer
+        function renderKaTeX() {
+            if (dom.katexFormula) {
+                if (typeof katex !== 'undefined') {
+                    katex.render("\\lambda_{\\text{max}} \\cdot T = b \\quad \\left(b \\approx 2.898 \\times 10^{-3} \\text{ m}\\cdot\\text{K}\\right)", dom.katexFormula, {
+                        throwOnError: false,
+                        displayMode: false
+                    });
+                } else {
+                    dom.katexFormula.innerHTML = 'λ_max × T = b (2.898 × 10^-3 m·K)';
+                }
+            }
+
+            const infoEq = document.getElementById('info-katex-eq');
+            const infoLambda = document.getElementById('info-katex-lambda');
+            if (typeof katex !== 'undefined') {
+                if (infoEq) {
+                    katex.render("\\lambda_{\\max} \\cdot T = b", infoEq, { throwOnError: false, displayMode: false });
+                }
+                if (infoLambda) {
+                    katex.render("\\lambda", infoLambda, { throwOnError: false, displayMode: false });
+                }
+            } else {
+                if (infoEq) infoEq.textContent = 'λ_max · T = b';
+                if (infoLambda) infoLambda.textContent = 'λ';
+            }
+        }
+
+        // Calculate Physics Parameters
+        function calculatePhysics() {
+            const b = 2897771.9; // nm*K
+            state.temperature = Math.round(b / state.wavelength);
+
+            const T = state.temperature;
+            if (T >= 30000) state.spectralType = 'O형 (극고온 플라스마)';
+            else if (T >= 10000) state.spectralType = 'B형 (고온 플라스마)';
+            else if (T >= 7500) state.spectralType = 'A형';
+            else if (T >= 6000) state.spectralType = 'F형';
+            else if (T >= 5200) state.spectralType = 'G형 (태양 광구)';
+            else if (T >= 3700) state.spectralType = 'K형';
+            else state.spectralType = 'M형 (저온 플라스마)';
+
+            // Sunspot Count proportional to Cycle
+            state.sunspotCount = Math.round((state.cycle / 100) * 150);
+
+            // CME Interval Calculation: 10 seconds default, decreased by 0.05s per sunspot
+            state.cmeInterval = Math.max(0.5, 10 - (state.sunspotCount * 0.05));
+        }
+
+        // Generate dynamic granules distributed over full solar sphere
+        function generateGranules() {
+            state.granules = [];
+            const count = 1200; // Increased density for realistic photometrical coverage
+            for (let i = 0; i < count; i++) {
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * 2.0 * Math.PI; // Longitude
+                const phi = Math.acos(2.0 * v - 1.0); // Colatitude (full sphere)
+                
+                state.granules.push({
+                    theta: theta,
+                    phi: phi,
+                    radius: 0.012 + Math.random() * 0.018, // Finer individual cell radius for higher count
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.8 + Math.random() * 1.5 // Lifespan cycle speed
+                });
+            }
+        }
+
+        // Get RGB Color based on Wavelength and Temperature Spectral mapping
+        function getPlasmaColor(wavelength, temp) {
+            if (wavelength < 50) {
+                return { r: 160, g: 30, b: 240, glow: 'rgba(192, 38, 211, 0.6)' }; // EUV Purplish Violet
+            } else if (wavelength < 100) {
+                return { r: 50, g: 180, b: 255, glow: 'rgba(56, 189, 248, 0.6)' }; // Deep UV Cyan
+            } else if (wavelength < 400) {
+                return { r: 90, g: 120, b: 255, glow: 'rgba(99, 102, 241, 0.5)' }; // UV Blue
+            } else if (wavelength <= 600) {
+                return { r: 252, g: 211, b: 77, glow: 'rgba(245, 158, 11, 0.5)' }; // Bright Yellow
+            } else if (wavelength <= 700) {
+                return { r: 239, g: 68, b: 68, glow: 'rgba(225, 29, 72, 0.6)' }; // H-alpha Red
+            } else {
+                return { r: 180, g: 50, b: 50, glow: 'rgba(153, 27, 27, 0.4)' }; // Infrared Red
+            }
+        }
+
+        // Generate Sunspots inside Sunspot Latitudes (-35° ~ +35°)
+        function generateSunspots() {
+            state.sunspots = [];
+            const count = state.sunspotCount;
+
+            for (let i = 0; i < count; i++) {
+                const hemisphere = Math.random() > 0.5 ? 1 : -1;
+                const latDeg = hemisphere * (5 + Math.random() * 30); // 5 to 35 deg
+                const lonDeg = Math.random() * 360;
+
+                state.sunspots.push({
+                    lat: (latDeg * Math.PI) / 180,
+                    lon: (lonDeg * Math.PI) / 180,
+                    radius: 0.02 + Math.random() * 0.045,
+                    latDeg: latDeg
+                });
+            }
+        }
+
+        // Update UI displays
+        function updateUI() {
+            calculatePhysics();
+
+            dom.wavelengthVal.innerText = `${state.wavelength.toFixed(1)} nm`;
+            
+            // Cycle Status: 극소기 (0-25%), 중립기 (26-65%), 극대기 (66-100%)
+            let cycleStateText = "";
+            if (state.cycle <= 25) {
+                cycleStateText = `극소기 (${state.cycle}%)`;
+            } else if (state.cycle <= 65) {
+                cycleStateText = `중립기 (${state.cycle}%)`;
+            } else {
+                cycleStateText = `극대기 (${state.cycle}%)`;
+            }
+            dom.cycleVal.innerText = cycleStateText;
+            dom.angleVal.innerText = `${Math.round(state.angle)}°`;
+            dom.hudAngle.innerText = `${Math.round(state.angle)}°`;
+
+            const angstrom = (state.wavelength * 10).toFixed(0);
+            dom.metricWavelength.innerText = `${state.wavelength.toFixed(1)} nm (${angstrom} Å)`;
+            dom.metricTemp.innerText = `${state.temperature.toLocaleString()} K`;
+            dom.metricSpectral.innerText = state.spectralType;
+
+            if (state.wavelength <= 40) {
+                dom.obsSummary.innerText = `극자외선(${state.wavelength}nm) 관측: 상부 크로모스피어 및 고온 코로나 영역. 흑점 위도와 연동된 홍염과 플레어가 선명하게 관측됩니다.`;
+            } else if (state.wavelength >= 450 && state.wavelength <= 550) {
+                dom.obsSummary.innerText = `가시광선(${state.wavelength}nm) 관측: 광구 전체에 퍼져 동적으로 생성·소멸하는 쌀알무늬(Granulation) 및 흑점 구조 관측에 적합합니다.`;
+            } else if (Math.abs(state.wavelength - 656.3) < 10) {
+                dom.obsSummary.innerText = `수소 알파(H-α 656.3nm) 관측: 채층의 차가운 플라스마 구조 및 홍염/플라주 관측에 적합합니다.`;
+            } else {
+                dom.obsSummary.innerText = `자외선/적외선 파장대 관측 중: 표면 플라스마의 방출 파장에 맞추어 대역별 관측 시상 렌더링이 변경됩니다.`;
+            }
+        }
+
+        // Trigger Coronal Mass Ejection (CME) Burst
+        function triggerCME() {
+            const cmeAngle = Math.random() * Math.PI * 2;
+            const particleCount = 55 + Math.floor(Math.random() * 35);
+            const particles = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                const speed = 1.6 + Math.random() * 3.8;
+                const spread = (Math.random() - 0.5) * 0.65;
+                particles.push({
+                    x: 0,
+                    y: 0,
+                    vx: Math.cos(cmeAngle + spread) * speed,
+                    vy: Math.sin(cmeAngle + spread) * speed,
+                    size: 2.2 + Math.random() * 4.2,
+                    life: 1.0,
+                    decay: 0.008 + Math.random() * 0.012
+                });
+            }
+
+            state.cmeEvents.push({
+                angle: cmeAngle,
+                startTime: performance.now(),
+                particles: particles
+            });
+        }
+
+        // Compute local corona visibility factor at angle theta (0 = vanished due to CME, 1 = fully recovered after 2.0s)
+        function getCoronaRetentionAtAngle(theta, timestamp) {
+            if (state.cmeEvents.length === 0) return 1.0;
+            let retention = 1.0;
+            for (let c = 0; c < state.cmeEvents.length; c++) {
+                const cme = state.cmeEvents[c];
+                const elapsed = (timestamp - (cme.startTime || timestamp)) / 1000;
+                if (elapsed >= 0 && elapsed < 2.0) {
+                    let diff = Math.abs(theta - cme.angle) % (Math.PI * 2);
+                    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+                    const affectedRadius = 0.52;
+                    if (diff < affectedRadius) {
+                        // Flat core so the corona in the CME sector completely vanishes at t=0, then recovers linearly over 2.0s
+                        const edgeRatio = Math.max(0, (diff - affectedRadius * 0.35) / (affectedRadius * 0.65));
+                        const spatialWeight = Math.cos(edgeRatio * (Math.PI / 2));
+                        const recoveryProgress = elapsed / 2.0;
+                        const localRetention = 1.0 - spatialWeight * (1.0 - recoveryProgress);
+                        retention = Math.min(retention, localRetention);
+                    }
+                }
+            }
+            return Math.max(0, retention);
+        }
+
+        // Main Canvas Simulation Render Loop
+        function renderCanvas(timestamp) {
+            if (!canvas || !ctx) return;
+
+            // Handle CME Timer logic internally without displaying on screen
+            const deltaSec = (timestamp - state.lastCmeTime) / 1000;
+            state.cmeTimer += deltaSec;
+            state.lastCmeTime = timestamp;
+
+            // Trigger CME when timer expires (only if cycle >= 25%)
+            if (state.cmeTimer >= state.cmeInterval) {
+                state.cmeTimer = 0;
+                if (state.cycle >= 25) {
+                    triggerCME();
+                }
+            }
+
+            const width = canvas.width;
+            const height = canvas.height;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) * 0.32;
+
+            // Clear Background
+            ctx.fillStyle = '#030712';
+            ctx.fillRect(0, 0, width, height);
+
+            const color = getPlasmaColor(state.wavelength, state.temperature);
+            const radAngle = (state.angle * Math.PI) / 180;
+            const isCmeWave = state.wavelength >= 30.4 && state.wavelength <= 121;
+            const isCoronaWave = state.wavelength >= 30.4 && state.wavelength <= 400;
+
+            // 1. Draw Coronal Mass Ejections (CME) in Background / Edge Limb (30.4nm ~ 121nm only)
+            for (let i = state.cmeEvents.length - 1; i >= 0; i--) {
+                const cme = state.cmeEvents[i];
+                const elapsedSec = (timestamp - (cme.startTime || timestamp)) / 1000;
+                let activeParticles = 0;
+
+                if (isCmeWave) {
+                    ctx.save();
+                    ctx.translate(centerX, centerY);
+
+                    // Expanding CME magnetic plasma bubble / shockfront (visible for ~1.6s)
+                    if (elapsedSec < 1.6) {
+                        const burstProgress = elapsedSec / 1.6;
+                        const bubbleDist = radius * (1.02 + burstProgress * 0.85);
+                        const bubbleAlpha = Math.max(0, (1 - burstProgress) * 0.65);
+
+                        ctx.save();
+                        ctx.rotate(cme.angle);
+                        const cmeGrad = ctx.createRadialGradient(
+                            radius * 0.95, 0, radius * 0.05,
+                            bubbleDist, 0, radius * (0.35 + burstProgress * 0.45)
+                        );
+                        cmeGrad.addColorStop(0, `rgba(${Math.min(255, color.r + 80)}, ${Math.min(255, color.g + 90)}, ${Math.min(255, color.b + 100)}, ${bubbleAlpha})`);
+                        cmeGrad.addColorStop(0.55, `rgba(${color.r}, ${Math.min(255, color.g + 40)}, ${Math.min(255, color.b + 80)}, ${bubbleAlpha * 0.55})`);
+                        cmeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                        ctx.fillStyle = cmeGrad;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.arc(0, 0, bubbleDist + radius * 0.45, -0.42, 0.42);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+
+                cme.particles.forEach(p => {
+                    if (p.life > 0) {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.life -= p.decay;
+                        activeParticles++;
+
+                        if (isCmeWave) {
+                            const startRadius = radius;
+                            const drawX = Math.cos(cme.angle) * startRadius + p.x;
+                            const drawY = Math.sin(cme.angle) * startRadius + p.y;
+
+                            ctx.beginPath();
+                            ctx.arc(drawX, drawY, p.size, 0, Math.PI * 2);
+                            ctx.fillStyle = `rgba(${Math.min(255, color.r + 40)}, ${Math.min(255, color.g + 70)}, ${Math.min(255, color.b + 100)}, ${p.life})`;
+                            ctx.fill();
+                        }
+                    }
+                });
+
+                if (isCmeWave) {
+                    ctx.restore();
+                }
+
+                // Keep event active for at least 2.0 seconds so corona depletion & recovery completes smoothly
+                if (activeParticles === 0 && elapsedSec >= 2.0) {
+                    state.cmeEvents.splice(i, 1);
+                }
+            }
+
+            // 2. Draw Prominences (홍염) Matched Exactly to Sunspot Latitudes on Solar Limb (Only if cycle >= 25%)
+            if (state.cycle >= 25 && state.sunspots.length > 0) {
+                ctx.save();
+                ctx.translate(centerX, centerY);
+
+                // Scale prominence count dramatically with solar cycle activity (from 1 near minimum to up to 24 at solar maximum)
+                const activityRatio = (state.cycle - 25) / 75;
+                const maxProminences = Math.max(1, Math.round(1 + Math.pow(activityRatio, 1.6) * 23));
+                const sampledSpots = state.sunspots.slice(0, maxProminences);
+
+                sampledSpots.forEach((spot, idx) => {
+                    // Match prominence latitude with spot's exact latitude
+                    const limbBaseAngle = (idx % 2 === 0 ? 0 : Math.PI) - spot.lat;
+
+                    ctx.save();
+                    ctx.rotate(limbBaseAngle);
+
+                    const promHeight = radius * (0.12 + Math.sin(timestamp * 0.003 + idx) * 0.04);
+
+                    ctx.beginPath();
+                    ctx.moveTo(radius, -10);
+                    ctx.bezierCurveTo(
+                        radius + promHeight * 1.2, -20 + Math.sin(timestamp * 0.005 + idx) * 8,
+                        radius + promHeight * 1.2, 20 + Math.cos(timestamp * 0.005 + idx) * 8,
+                        radius, 10
+                    );
+                    ctx.strokeStyle = `rgba(${color.r + 40}, ${color.g}, ${color.b}, 0.8)`;
+                    ctx.lineWidth = 3.5;
+                    ctx.shadowColor = color.glow;
+                    ctx.shadowBlur = 10;
+                    ctx.stroke();
+
+                    ctx.restore();
+                });
+
+                ctx.restore();
+            }
+
+            // 3. Corona Outer Atmospheric Glow (Sector-aware so CME regions vanish and recover over 2.0s)
+            if (isCoronaWave) {
+                const glowSectors = 60;
+                const glowStep = (Math.PI * 2) / glowSectors;
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                for (let gs = 0; gs < glowSectors; gs++) {
+                    const gAngle = gs * glowStep;
+                    const retention = getCoronaRetentionAtAngle(gAngle + glowStep * 0.5, timestamp);
+                    if (retention <= 0.01) continue;
+
+                    const sectorGlow = ctx.createRadialGradient(0, 0, radius * 0.96, 0, 0, radius * 1.55);
+                    sectorGlow.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, ${0.55 * retention})`);
+                    sectorGlow.addColorStop(0.5, `rgba(${color.r}, ${color.g}, ${color.b}, ${0.15 * retention})`);
+                    sectorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                    ctx.fillStyle = sectorGlow;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, radius * 1.6, gAngle - 0.012, gAngle + glowStep + 0.012);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            } else {
+                const coronaGlow = ctx.createRadialGradient(centerX, centerY, radius * 0.95, centerX, centerY, radius * 1.35);
+                coronaGlow.addColorStop(0, color.glow);
+                coronaGlow.addColorStop(0.5, `rgba(${color.r}, ${color.g}, ${color.b}, 0.1)`);
+                coronaGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                ctx.fillStyle = coronaGlow;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius * 1.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 3-1. Faint Solar Corona Streamers & Atmospheric Halo (30.4nm ~ 400nm)
+            if (isCoronaWave) {
+                // Fade out smoothly near 400nm boundary
+                const uvFactor = 1.0 - Math.max(0, (state.wavelength - 320) / 80);
+                const activityBoost = 0.7 + (state.cycle / 100) * 0.6;
+                const baseAlpha = 0.24 * uvFactor;
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+
+                // Soft extended coronal halo drawn in angular sectors so CME regions dim & recover over 2s
+                const haloSectors = 60;
+                const sectorStep = (Math.PI * 2) / haloSectors;
+                for (let hs = 0; hs < haloSectors; hs++) {
+                    const sAngle = hs * sectorStep;
+                    const retention = getCoronaRetentionAtAngle(sAngle + sectorStep * 0.5, timestamp);
+                    if (retention <= 0.01) continue;
+
+                    const extCorona = ctx.createRadialGradient(0, 0, radius * 0.98, 0, 0, radius * 1.95);
+                    extCorona.addColorStop(0, `rgba(${Math.min(255, color.r + 40)}, ${Math.min(255, color.g + 60)}, ${Math.min(255, color.b + 80)}, ${baseAlpha * 1.15 * retention})`);
+                    extCorona.addColorStop(0.45, `rgba(${color.r}, ${color.g}, ${color.b}, ${baseAlpha * 0.55 * retention})`);
+                    extCorona.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                    ctx.fillStyle = extCorona;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, radius * 1.95, sAngle - 0.012, sAngle + sectorStep + 0.012);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Faint radial coronal streamers / magnetic loops
+                const streamerCount = 24;
+                for (let s = 0; s < streamerCount; s++) {
+                    const baseAngle = (s / streamerCount) * Math.PI * 2 + radAngle * 0.15;
+                    const retention = getCoronaRetentionAtAngle(baseAngle, timestamp);
+                    if (retention <= 0.01) continue;
+
+                    const wave = Math.sin(timestamp * 0.001 + s * 1.7) * 0.04;
+                    const streamerLen = radius * (1.35 + (s % 3) * 0.18 * activityBoost + wave);
+                    const spreadWidth = 0.09 + (s % 2) * 0.04;
+
+                    const grad = ctx.createLinearGradient(
+                        Math.cos(baseAngle) * radius,
+                        Math.sin(baseAngle) * radius,
+                        Math.cos(baseAngle) * streamerLen,
+                        Math.sin(baseAngle) * streamerLen
+                    );
+                    grad.addColorStop(0, `rgba(${Math.min(255, color.r + 70)}, ${Math.min(255, color.g + 70)}, ${Math.min(255, color.b + 90)}, ${baseAlpha * 0.9 * retention})`);
+                    grad.addColorStop(0.6, `rgba(${color.r}, ${color.g}, ${color.b}, ${baseAlpha * 0.35 * retention})`);
+                    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(baseAngle - spreadWidth) * (radius * 0.98), Math.sin(baseAngle - spreadWidth) * (radius * 0.98));
+                    ctx.quadraticCurveTo(
+                        Math.cos(baseAngle + wave) * (streamerLen * 0.85),
+                        Math.sin(baseAngle + wave) * (streamerLen * 0.85),
+                        Math.cos(baseAngle) * streamerLen,
+                        Math.sin(baseAngle) * streamerLen
+                    );
+                    ctx.quadraticCurveTo(
+                        Math.cos(baseAngle - wave) * (streamerLen * 0.85),
+                        Math.sin(baseAngle - wave) * (streamerLen * 0.85),
+                        Math.cos(baseAngle + spreadWidth) * (radius * 0.98),
+                        Math.sin(baseAngle + spreadWidth) * (radius * 0.98)
+                    );
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            // 4. Main Solar Sphere Body
+            const sunBody = ctx.createRadialGradient(
+                centerX - radius * 0.25,
+                centerY - radius * 0.25,
+                radius * 0.1,
+                centerX,
+                centerY,
+                radius
+            );
+            sunBody.addColorStop(0, `rgb(${Math.min(255, color.r + 60)}, ${Math.min(255, color.g + 60)}, ${Math.min(255, color.b + 60)})`);
+            sunBody.addColorStop(0.7, `rgb(${color.r}, ${color.g}, ${color.b})`);
+            sunBody.addColorStop(1, `rgb(${Math.max(0, color.r - 80)}, ${Math.max(0, color.g - 80)}, ${Math.max(0, color.b - 80)})`);
+
+            ctx.fillStyle = sunBody;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 5. Dynamic Granulation (쌀알무늬) across entire Photosphere (Visible light wavelengths: 400nm ~ 780nm)
+            if (state.wavelength >= 400 && state.wavelength <= 780) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.clip();
+
+                const timeSec = timestamp * 0.001;
+                state.granules.forEach(g => {
+                    const effectiveTheta = g.theta + radAngle;
+                    const x3d = Math.sin(g.phi) * Math.sin(effectiveTheta);
+                    const y3d = Math.cos(g.phi);
+                    const z3d = Math.sin(g.phi) * Math.cos(effectiveTheta);
+
+                    if (z3d > 0) {
+                        const cycleVal = Math.sin(timeSec * g.speed + g.phase);
+                        if (cycleVal > -0.2) {
+                            const opacity = Math.max(0, (cycleVal + 0.2) / 1.2) * 0.35 * z3d;
+                            const gx = centerX + x3d * radius;
+                            const gy = centerY - y3d * radius;
+                            const gSize = g.radius * radius * (0.6 + z3d * 0.4) * (0.8 + cycleVal * 0.2);
+
+                            // Bright convective cell center
+                            ctx.beginPath();
+                            ctx.arc(gx, gy, gSize, 0, Math.PI * 2);
+                            ctx.fillStyle = `rgba(${Math.min(255, color.r + 75)}, ${Math.min(255, color.g + 75)}, ${Math.min(255, color.b + 75)}, ${opacity})`;
+                            ctx.fill();
+
+                            // Cooler granule boundary
+                            ctx.beginPath();
+                            ctx.arc(gx, gy, gSize * 1.2, 0, Math.PI * 2);
+                            ctx.fillStyle = `rgba(${Math.max(0, color.r - 90)}, ${Math.max(0, color.g - 90)}, ${Math.max(0, color.b - 90)}, ${opacity * 0.8})`;
+                            ctx.fill();
+                        }
+                    }
+                });
+                ctx.restore();
+            }
+
+            // 6. Sunspots Rendered on 3D Projected Rotating Sphere
+            state.sunspots.forEach(spot => {
+                const effectiveLon = spot.lon + radAngle;
+
+                const x3d = Math.cos(spot.lat) * Math.sin(effectiveLon);
+                const y3d = Math.sin(spot.lat);
+                const z3d = Math.cos(spot.lat) * Math.cos(effectiveLon);
+
+                if (z3d > 0) {
+                    const spotX = centerX + x3d * radius;
+                    const spotY = centerY - y3d * radius;
+                    const spotR = spot.radius * radius * (0.6 + z3d * 0.4);
+
+                    ctx.beginPath();
+                    ctx.arc(spotX, spotY, spotR, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${Math.max(0, color.r - 120)}, ${Math.max(0, color.g - 120)}, ${Math.max(0, color.b - 120)}, 0.85)`;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(spotX, spotY, spotR * 0.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#0a0a0c';
+                    ctx.fill();
+                }
+            });
+
+            requestAnimationFrame(renderCanvas);
+        }
+
+        // Setup Resize Listener for Canvas HTML Element
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        // Initialize Application
+        window.addEventListener('load', () => {
+            initAutoScaling();
+
+            canvas = document.getElementById('sun-canvas');
+            ctx = canvas ? canvas.getContext('2d') : null;
+
+            dom.wavelength = document.getElementById('wavelength');
+            dom.wavelengthVal = document.getElementById('wavelength-val');
+            dom.cycle = document.getElementById('cycle');
+            dom.cycleVal = document.getElementById('cycle-val');
+            dom.angle = document.getElementById('angle');
+            dom.angleVal = document.getElementById('angle-val');
+            dom.hudAngle = document.getElementById('hud-angle');
+
+            dom.metricWavelength = document.getElementById('metric-wavelength');
+            dom.metricTemp = document.getElementById('metric-temp');
+            dom.metricSpectral = document.getElementById('metric-spectral');
+            dom.obsSummary = document.getElementById('observation-summary');
+            dom.katexFormula = document.getElementById('katex-formula');
+
+            renderKaTeX();
+
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            calculatePhysics();
+            generateSunspots();
+            generateGranules();
+            updateUI();
+
+            dom.wavelength.addEventListener('input', (e) => {
+                state.wavelength = parseFloat(e.target.value);
+                updateUI();
+            });
+
+            dom.cycle.addEventListener('input', (e) => {
+                state.cycle = parseInt(e.target.value, 10);
+                generateSunspots();
+                updateUI();
+            });
+
+            // Observation Angle Slider
+            dom.angle.addEventListener('input', (e) => {
+                state.angle = parseFloat(e.target.value);
+                updateUI();
+            });
+
+            // Canvas Mouse & Touch Drag for Observation Angle
+            if (canvas) {
+                canvas.addEventListener('mousedown', (e) => {
+                    state.isDragging = true;
+                    state.previousMouseX = e.clientX;
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!state.isDragging) return;
+                    const dx = e.clientX - state.previousMouseX;
+                    state.previousMouseX = e.clientX;
+                    state.angle = (state.angle + dx * 0.5 + 360) % 360;
+                    dom.angle.value = Math.round(state.angle);
+                    updateUI();
+                });
+
+                window.addEventListener('mouseup', () => {
+                    state.isDragging = false;
+                });
+
+                canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length > 0) {
+                        state.isDragging = true;
+                        state.previousMouseX = e.touches[0].clientX;
+                    }
+                }, { passive: true });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (!state.isDragging || e.touches.length === 0) return;
+                    const dx = e.touches[0].clientX - state.previousMouseX;
+                    state.previousMouseX = e.touches[0].clientX;
+                    state.angle = (state.angle + dx * 0.5 + 360) % 360;
+                    dom.angle.value = Math.round(state.angle);
+                    updateUI();
+                }, { passive: true });
+
+                window.addEventListener('touchend', () => {
+                    state.isDragging = false;
+                });
+            }
+
+            // Wavelength Preset Buttons
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const wave = parseFloat(btn.getAttribute('data-wave'));
+                    if (!isNaN(wave)) {
+                        state.wavelength = wave;
+                        dom.wavelength.value = wave;
+                        updateUI();
+                    }
+                });
+            });
+
+            // Info Modal Open / Close
+            const infoModal = document.getElementById('info-modal');
+            const btnInfo = document.getElementById('btn-info');
+            const btnCloseModal = document.getElementById('btn-close-modal');
+            const btnCloseModalTop = document.getElementById('btn-close-modal-top');
+
+            if (btnInfo && infoModal) {
+                btnInfo.addEventListener('click', () => {
+                    infoModal.classList.remove('hidden');
+                    renderKaTeX();
+                });
+            }
+            if (btnCloseModal && infoModal) {
+                btnCloseModal.addEventListener('click', () => {
+                    infoModal.classList.add('hidden');
+                });
+            }
+            if (btnCloseModalTop && infoModal) {
+                btnCloseModalTop.addEventListener('click', () => {
+                    infoModal.classList.add('hidden');
+                });
+            }
+            if (infoModal) {
+                infoModal.addEventListener('click', (e) => {
+                    if (e.target === infoModal) {
+                        infoModal.classList.add('hidden');
+                    }
+                });
+            }
+
+            // Reset Button
+            const btnReset = document.getElementById('btn-reset');
+            if (btnReset) {
+                btnReset.addEventListener('click', () => {
+                    state.wavelength = 30.4;
+                    state.cycle = 80;
+                    state.angle = 0;
+                    state.cmeEvents = [];
+                    state.cmeTimer = 3.2;
+
+                    dom.wavelength.value = 30.4;
+                    dom.cycle.value = 80;
+                    dom.angle.value = 0;
+
+                    calculatePhysics();
+                    generateSunspots();
+                    generateGranules();
+                    updateUI();
+                });
+            }
+
+            const btnFullscreen = document.getElementById('btn-fullscreen');
+            const viewportFrame = document.getElementById('viewport-frame');
+            let isSimulatedFullscreen = false;
+
+            function updateFullscreenUI() {
+                const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+                const active = isNativeFs || isSimulatedFullscreen;
+                btnFullscreen.textContent = active ? '원래대로' : '전체화면';
+                if (viewportFrame) {
+                    if (active) {
+                        viewportFrame.classList.remove('rounded-lg', 'border', 'border-slate-800');
+                    } else {
+                        viewportFrame.classList.add('rounded-lg', 'border', 'border-slate-800');
+                    }
+                }
+                window.dispatchEvent(new Event('resize'));
+                setTimeout(resizeCanvas, 60);
+            }
+
+            function toggleSimulatedFullscreen(forceState) {
+                isSimulatedFullscreen = typeof forceState === 'boolean' ? forceState : !isSimulatedFullscreen;
+                if (isSimulatedFullscreen) {
+                    document.documentElement.style.overflow = 'hidden';
+                    document.body.style.position = 'fixed';
+                    document.body.style.inset = '0';
+                    document.body.style.width = '100vw';
+                    document.body.style.height = '100vh';
+                    document.body.style.margin = '0';
+                    document.body.style.zIndex = '9999';
+                    document.body.style.backgroundColor = '#030712';
+                } else {
+                    document.documentElement.style.overflow = '';
+                    document.body.style.position = '';
+                    document.body.style.inset = '';
+                    document.body.style.width = '';
+                    document.body.style.height = '';
+                    document.body.style.zIndex = '';
+                }
+                updateFullscreenUI();
+            }
+
+            btnFullscreen.addEventListener('click', () => {
+                const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+                const targetEl = document.documentElement;
+
+                if (!fsEl && !isSimulatedFullscreen) {
+                    const reqFs = targetEl.requestFullscreen || targetEl.webkitRequestFullscreen || targetEl.msRequestFullscreen;
+                    if (reqFs) {
+                        try {
+                            const promise = reqFs.call(targetEl);
+                            if (promise && typeof promise.then === 'function') {
+                                promise.then(() => {
+                                    updateFullscreenUI();
+                                }).catch(() => {
+                                    toggleSimulatedFullscreen(true);
+                                });
+                            } else {
+                                setTimeout(() => {
+                                    if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+                                        toggleSimulatedFullscreen(true);
+                                    } else {
+                                        updateFullscreenUI();
+                                    }
+                                }, 150);
+                            }
+                        } catch (e) {
+                            toggleSimulatedFullscreen(true);
+                        }
+                    } else {
+                        toggleSimulatedFullscreen(true);
+                    }
+                } else {
+                    if (fsEl) {
+                        const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                        if (exitFs) {
+                            try {
+                                const promise = exitFs.call(document);
+                                if (promise && typeof promise.catch === 'function') {
+                                    promise.catch(() => {});
+                                }
+                            } catch (e) {}
+                        }
+                    }
+                    if (isSimulatedFullscreen) {
+                        toggleSimulatedFullscreen(false);
+                    }
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isSimulatedFullscreen) {
+                    toggleSimulatedFullscreen(false);
+                }
+            });
+
+            document.addEventListener('fullscreenchange', updateFullscreenUI);
+            document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+            document.addEventListener('msfullscreenchange', updateFullscreenUI);
+
+            // Inquiry Quiz Logic
+            const quizData = [
+                {
+                    badge: "문제 1. 기본",
+                    question: "태양의 분광형이 G형인 파장대에서 태양 표면에 쌀알무늬가 관측되는가?",
+                    options: ["O", "X"],
+                    answerIndex: 0,
+                    explanation: "쌀알무늬는 태양의 표면 대류로 인해 발생하는 현상으로, 가시광선 영역인 540nm에서 가장 잘 관측된다."
+                },
+                {
+                    badge: "문제 2. 변화",
+                    question: "태양주기의 활동성이 극대기와 극소기일 때 나타나는 빈도나 개수에 차이가 없는 현상은 무엇인가?",
+                    options: ["1.흑점의 개수", "2.홍염", "3.코로나 물질분출", "4.쌀알무늬", "5.없다"],
+                    answerIndex: 4,
+                    explanation: "흑점의 개수는 태양의 극대기, 극소기를 구분하는 기준이 되어 바뀐다. 홍염은 흑점의 개수가 많을수록 많이 발생한다. 코로나 물질분출 또한 태양 극소기보다 극대기에서 더 많이 발생하는 경향성을 보인다. 쌀알무늬 또한 태양 표면의 대류에 의해서만 발생하기에 태양의 활동성이 강해질 수록 개수와 각각의 크기가 커지는 경향성을 보인다."
+                },
+                {
+                    badge: "문제 3. 적용",
+                    question: "최근, 지구에 오로라가 강하게 발생한 적이 있어 이유를 알아보기위해 태양의 표면과 대기에서 발생하는 활동을 분석하기로 했다. 관측파장을 30.4nm로 하고 80%극대기 상태의 태양을 관측했을때, 관측되는 현상 중 무엇이 강한 오로라 발생의 주 원인이 되겠는가?",
+                    options: ["1.흑점", "2.코로나", "3.홍염", "4.코로나 물질분출", "5.모두 강한 오로라 발생의 원인이 아니다."],
+                    answerIndex: 3,
+                    explanation: "코로나 물질 분출등에 의해 우주 공간으로 분사된 전하입자가 지구의 자기장을 따라 극지방으로 올라가 성층권 대기 분자와 충돌하여 빛을 방출하는 것이 오로라 현상의 발생 과정이므로, 화면에 관측되는 것 중 코로나 물질분출이 강한 오로라의 원인이라고 할 수 있다."
+                }
+            ];
+
+            let currentIdx = 0;
+            let userStates = quizData.map(() => ({ selected: null, checked: false }));
+
+            const quizWindow = document.getElementById('quiz-window');
+            const quizHeader = document.getElementById('quiz-header');
+            const quizBadge = document.getElementById('quiz-badge');
+            const quizQuestion = document.getElementById('quiz-question');
+            const quizOptions = document.getElementById('quiz-options');
+            const btnCheckAnswer = document.getElementById('btn-check-answer');
+            const quizFeedback = document.getElementById('quiz-feedback');
+            const quizResultText = document.getElementById('quiz-result-text');
+            const quizExplanation = document.getElementById('quiz-explanation');
+            const quizSummary = document.getElementById('quiz-summary');
+            const quizScoreText = document.getElementById('quiz-score-text');
+            const btnRetry = document.getElementById('btn-retry-quiz');
+            const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+            const btnNextQuiz = document.getElementById('btn-next-quiz');
+            const quizProgress = document.getElementById('quiz-progress');
+
+            function renderQuiz() {
+                const item = quizData[currentIdx];
+                const uState = userStates[currentIdx];
+
+                quizBadge.textContent = item.badge;
+                quizQuestion.textContent = item.question;
+                quizProgress.textContent = `${currentIdx + 1} / ${quizData.length}`;
+
+                quizOptions.innerHTML = '';
+                item.options.forEach((optText, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    let baseClass = "w-full text-left px-3 py-2 rounded-lg border text-xs transition ";
+                    if (uState.checked) {
+                        if (idx === item.answerIndex) {
+                            baseClass += "bg-emerald-900/50 border-emerald-500 text-emerald-200 font-semibold";
+                        } else if (idx === uState.selected) {
+                            baseClass += "bg-rose-900/50 border-rose-500 text-rose-200";
+                        } else {
+                            baseClass += "bg-slate-900/60 border-slate-800 text-slate-400";
+                        }
+                    } else if (uState.selected === idx) {
+                        baseClass += "bg-indigo-600/40 border-indigo-400 text-white font-semibold";
+                    } else {
+                        baseClass += "bg-slate-900/70 hover:bg-slate-800 border-slate-700 text-slate-200";
+                    }
+                    btn.className = baseClass;
+                    btn.textContent = optText;
+                    btn.disabled = uState.checked;
+                    btn.addEventListener('click', () => {
+                        if (uState.checked) return;
+                        uState.selected = idx;
+                        renderQuiz();
+                    });
+                    quizOptions.appendChild(btn);
+                });
+
+                btnCheckAnswer.disabled = uState.selected === null || uState.checked;
+
+                if (uState.checked) {
+                    const isCorrect = uState.selected === item.answerIndex;
+                    quizFeedback.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'bg-rose-950/60', 'border-rose-500/40');
+                    if (isCorrect) {
+                        quizFeedback.classList.add('bg-emerald-950/60', 'border-emerald-500/40');
+                        quizResultText.className = "font-bold text-xs text-emerald-400";
+                        quizResultText.textContent = "정답입니다!";
+                    } else {
+                        quizFeedback.classList.add('bg-rose-950/60', 'border-rose-500/40');
+                        quizResultText.className = "font-bold text-xs text-rose-400";
+                        quizResultText.textContent = `오답입니다. (정답: ${item.options[item.answerIndex]})`;
+                    }
+                    quizExplanation.textContent = item.explanation;
+                } else {
+                    quizFeedback.classList.add('hidden');
+                }
+
+                const allChecked = userStates.every(s => s.checked);
+                if (allChecked) {
+                    const score = userStates.reduce((acc, s, i) => acc + (s.selected === quizData[i].answerIndex ? 1 : 0), 0);
+                    quizScoreText.textContent = `총 ${quizData.length}문제 중 ${score}문제를 맞혔습니다!`;
+                    quizSummary.classList.remove('hidden');
+                } else {
+                    quizSummary.classList.add('hidden');
+                }
+
+                btnPrevQuiz.disabled = currentIdx === 0;
+                btnNextQuiz.disabled = currentIdx === quizData.length - 1;
+            }
+
+            btnCheckAnswer.addEventListener('click', () => {
+                const uState = userStates[currentIdx];
+                if (uState.selected === null) return;
+                uState.checked = true;
+                renderQuiz();
+            });
+
+            btnPrevQuiz.addEventListener('click', () => {
+                if (currentIdx > 0) {
+                    currentIdx--;
+                    renderQuiz();
+                }
+            });
+
+            btnNextQuiz.addEventListener('click', () => {
+                if (currentIdx < quizData.length - 1) {
+                    currentIdx++;
+                    renderQuiz();
+                }
+            });
+
+            btnRetry.addEventListener('click', () => {
+                currentIdx = 0;
+                userStates = quizData.map(() => ({ selected: null, checked: false }));
+                renderQuiz();
+            });
+
+            document.getElementById('btn-quiz').addEventListener('click', () => {
+                quizWindow.classList.remove('hidden');
+                renderQuiz();
+            });
+
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                quizWindow.classList.add('hidden');
+            });
+
+            // Drag functionality for the floating quiz window
+            let isDraggingQuiz = false;
+            let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
+
+            function onDragStart(clientX, clientY) {
+                isDraggingQuiz = true;
+                const rect = quizWindow.getBoundingClientRect();
+                quizWindow.style.right = 'auto';
+                quizWindow.style.left = `${rect.left}px`;
+                quizWindow.style.top = `${rect.top}px`;
+                startX = clientX;
+                startY = clientY;
+                initialLeft = rect.left;
+                initialTop = rect.top;
+            }
+
+            function onDragMove(clientX, clientY) {
+                if (!isDraggingQuiz) return;
+                const dx = clientX - startX;
+                const dy = clientY - startY;
+                const maxLeft = window.innerWidth - quizWindow.offsetWidth;
+                const maxTop = window.innerHeight - quizWindow.offsetHeight;
+                const newLeft = Math.max(0, Math.min(maxLeft, initialLeft + dx));
+                const newTop = Math.max(0, Math.min(maxTop, initialTop + dy));
+                quizWindow.style.left = `${newLeft}px`;
+                quizWindow.style.top = `${newTop}px`;
+            }
+
+            function onDragEnd() {
+                isDraggingQuiz = false;
+            }
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                onDragStart(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onDragEnd);
+
+            quizHeader.addEventListener('touchstart', (e) => {
+                if (e.target.closest('button')) return;
+                const t = e.touches[0];
+                onDragStart(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDraggingQuiz) return;
+                const t = e.touches[0];
+                onDragMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', onDragEnd);
+
+            // Start Animation Loop
+            state.lastCmeTime = performance.now();
+            requestAnimationFrame(renderCanvas);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>은하단 시선속도 분포와 암흑물질 시뮬레이션</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- KaTeX CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <style>
+    * {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', '맑은 고딕', sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 1280x720 고정 비율 프레임 스타일 */
+    #app-container {
+      width: 1280px;
+      height: 720px;
+      background-color: #0f172a;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transform-origin: center center;
+    }
+
+    /* 슬라이더 스타일 */
+    input[type=range] {
+      accent-color: #38bdf8;
+    }
+
+    /* Custom Scrollbar for modal */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 3px;
+    }
+
+    /* 탐구 문제 창 내 텍스트 선택 허용 */
+    #quiz-window input, #quiz-window textarea {
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 전체 애플리케이션 프레임 (1280x720 픽셀 기준) -->
+  <div id="app-container" class="border border-slate-800">
+    
+    <!-- Header (상단 헤더) -->
+    <header class="h-14 bg-slate-900 border-b border-slate-800 px-5 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3">
+        <h1 class="text-lg font-bold text-sky-400">은하단의 시선속도 분포와 암흑물질</h1>
+        <span class="text-xs bg-slate-800 text-slate-400 px-2.5 py-1 rounded-full border border-slate-700">행성우주과학</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-preset-textbook" class="px-3 py-1.5 text-xs bg-amber-900 hover:bg-amber-800 text-amber-200 border border-amber-700 rounded-lg transition font-semibold">
+          교과서 9개 은하 데이터
+        </button>
+        <button id="btn-preset-coma" class="px-3 py-1.5 text-xs bg-indigo-900 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 rounded-lg transition font-semibold">
+          머리털자리 은하단(전체)
+        </button>
+        <button id="btn-quiz" class="px-3 py-1.5 text-xs bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500 rounded-lg transition font-semibold">
+          탐구 문제
+        </button>
+        <button id="btn-info" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition flex items-center gap-1">
+          <span>설명</span>
+        </button>
+        <button id="btn-reset" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition">
+          초기화
+        </button>
+        <button id="btn-fullscreen" class="px-3 py-1.5 text-xs bg-sky-700 hover:bg-sky-600 text-white font-semibold rounded-lg transition">
+          전체화면
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+      
+      <!-- Left Panel: 조작판 (3 cols) -->
+      <section class="col-span-3 bg-slate-900/90 rounded-xl border border-slate-800 p-4 flex flex-col gap-4 overflow-y-auto">
+        <div class="border-b border-slate-800 pb-2">
+          <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            관측 파라미터 조작
+          </h2>
+        </div>
+
+        <!-- 슬라이더 1: 평균 시선속도 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">평균 시선속도 (<span class="italic">v̄</span>)</span>
+            <span id="val-mean-vel" class="text-sky-400 font-mono font-bold">7011 km/s</span>
+          </div>
+          <input type="range" id="slider-mean-vel" min="1000" max="12000" step="10" value="7011" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>1000 km/s</span>
+            <span>12000 km/s</span>
+          </div>
+        </div>
+
+        <!-- 슬라이더 2: 시선속도 분산 (표준편차) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">속도 분산 (표준편차 σ)</span>
+            <span id="val-std-vel" class="text-amber-400 font-mono font-bold">924 km/s</span>
+          </div>
+          <input type="range" id="slider-std-vel" min="50" max="1800" step="5" value="924" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>50 km/s</span>
+            <span>1800 km/s</span>
+          </div>
+        </div>
+
+        <!-- 슬라이더 3: 은하단 반경 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">은하단 반경 (<span class="italic">R</span>)</span>
+            <span id="val-radius" class="text-emerald-400 font-mono font-bold">3.20 Mpc</span>
+          </div>
+          <input type="range" id="slider-radius" min="0.5" max="8.0" step="0.05" value="3.20" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>0.5 Mpc</span>
+            <span>8.0 Mpc</span>
+          </div>
+        </div>
+
+        <!-- 슬라이더 4: 관측 은하 수 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">샘플 은하 수</span>
+            <span id="val-count" class="text-indigo-400 font-mono font-bold">350개</span>
+          </div>
+          <input type="range" id="slider-count" min="50" max="800" step="10" value="350" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>50개</span>
+            <span>800개</span>
+          </div>
+        </div>
+
+        <!-- 시각화 설정 -->
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <span class="text-xs text-slate-400 font-semibold block">시각화 설정</span>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chk-dark-matter" checked class="rounded border-slate-700 text-sky-500">
+            <span>암흑물질 헤일로 표시</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chk-vectors" checked class="rounded border-slate-700 text-sky-500">
+            <span>시선속도 화살표 벡터 표시</span>
+          </label>
+        </div>
+
+        <!-- 비리얼 정리 및 질량 안내 요약 -->
+        <div class="mt-auto bg-slate-950 p-3 rounded-lg border border-slate-800 text-[11px] leading-relaxed text-slate-400">
+          <p class="font-semibold text-slate-300 mb-1">💡 교과서 탐구 활동 공식</p>
+          <p class="text-sky-300 font-mono text-[10px] mb-1">1. 평균 = 전체 속도 합 / N</p>
+          <p class="text-sky-300 font-mono text-[10px] mb-1">2. 분산 = Σ(속도 - 평균)<sup>2</sup> / N (개수로 나눔)</p>
+          <p class="text-sky-300 font-mono text-[10px] mb-1">3. 표준편차 = √분산</p>
+          <div id="katex-virial-summary" class="py-1 text-center text-sky-300"></div>
+          <p class="mt-1 text-slate-400">보이는 질량 기준 예상 편차(약 80 km/s)에 비해 관측 분산(약 924 km/s)이 훨씬 큽니다.</p>
+        </div>
+      </section>
+
+      <!-- Center Panel: 2D/3D 은하단 조망 캔버스 (5 cols) -->
+      <section class="col-span-5 bg-slate-900/90 rounded-xl border border-slate-800 p-3 flex flex-col relative overflow-hidden">
+        <div class="flex justify-between items-center mb-2 z-10">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="text-sm font-bold text-slate-200">은하단 관측 시뮬레이터 (망원경 시야)</span>
+          </div>
+          <span class="text-[11px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">마우스 호버: 은하 개별 속도 측정</span>
+        </div>
+
+        <!-- 메인 은하단 캔버스 -->
+        <div class="relative flex-1 w-full h-full rounded-lg overflow-hidden bg-black border border-slate-800">
+          <canvas id="canvas-cluster" class="w-full h-full block cursor-crosshair"></canvas>
+          
+          <!-- Tooltip (마우스 호버 정보) -->
+          <div id="galaxy-tooltip" class="absolute pointer-events-none hidden bg-slate-950/90 border border-sky-500/50 text-white text-xs p-2.5 rounded-lg shadow-xl backdrop-blur-sm z-20 space-y-1">
+            <div id="tt-id" class="font-bold text-sky-400">은하 #12</div>
+            <div class="text-[11px] text-slate-300">시선속도: <span id="tt-vel" class="font-mono text-amber-300 font-bold">0 km/s</span></div>
+            <div class="text-[11px] text-slate-300">평균 대비 편차: <span id="tt-dev" class="font-mono text-sky-300">0 km/s</span></div>
+            <div class="text-[11px] text-slate-300">중심 거리를 고려한 추정 위치</div>
+          </div>
+
+          <!-- 범례 Overlay -->
+          <div class="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur-sm border border-slate-800 p-2 rounded-lg text-[10px] space-y-1 text-slate-300 pointer-events-none">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>
+              <span>적색편이 (지구에서 멀어짐, 상대 속도 +)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
+              <span>청색편이 (지구로 접근, 상대 속도 -)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: 속도 분포 그래프 & 비리얼 분석 (4 cols) -->
+      <section class="col-span-4 flex flex-col gap-3 overflow-hidden">
+        
+        <!-- 교과서 탐구 활동 수치 확인용 UI -->
+        <div id="textbook-calc-panel" class="bg-amber-950/40 border border-amber-800/60 rounded-xl p-2.5 text-[11px] space-y-1">
+          <div class="flex justify-between items-center text-amber-300 font-bold border-b border-amber-800/40 pb-1">
+            <span>📖 교과서 활동하기 계산 결과</span>
+            <span class="text-[10px] font-normal text-amber-400/80">N = 9개 기준</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-center font-mono text-[10.5px] pt-0.5">
+            <div class="bg-slate-950/70 p-1 rounded border border-amber-900/40">
+              <span class="text-slate-400 block text-[9px]">① 평균</span>
+              <span class="text-sky-300 font-bold">7,011 km/s</span>
+            </div>
+            <div class="bg-slate-950/70 p-1 rounded border border-amber-900/40">
+              <span class="text-slate-400 block text-[9px]">② 분산 (km/s)<sup>2</sup></span>
+              <span class="text-amber-300 font-bold">854,321</span>
+            </div>
+            <div class="bg-slate-950/70 p-1 rounded border border-amber-900/40">
+              <span class="text-slate-400 block text-[9px]">③ 표준편차</span>
+              <span class="text-emerald-300 font-bold">924 km/s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Right: 시선속도 분포 히스토그램 -->
+        <div class="bg-slate-900/90 rounded-xl border border-slate-800 p-3 flex-1 flex flex-col">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              시선속도 가우스 분포 (Histogram)
+            </span>
+          </div>
+          <div class="flex-1 w-full relative min-h-0 bg-slate-950 rounded-lg border border-slate-800 p-1">
+            <canvas id="canvas-histogram" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Bottom Right: 비리얼 정리 & 질량 결함 계산 판 -->
+        <div class="bg-slate-900/90 rounded-xl border border-slate-800 p-3 flex-1 flex flex-col justify-between overflow-y-auto">
+          <div class="border-b border-slate-800 pb-1.5 flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              비리얼 질량 분석결과
+            </span>
+            <span class="text-[10px] text-slate-400">단위: <span class="italic">M</span><sub>☉</sub> (태양질량)</span>
+          </div>
+
+          <!-- 수식 렌더링 영역 -->
+          <div class="my-1.5 p-2 bg-slate-950 rounded-lg border border-slate-800 flex flex-col gap-1 items-center justify-center">
+            <div id="katex-virial-formula" class="text-xs text-sky-200"></div>
+          </div>
+
+          <!-- 계산 수치 요약 리스트 -->
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between items-center bg-slate-950/60 p-1.5 rounded border border-slate-800/80">
+              <span class="text-slate-400">관측된 관측물질 총 질량 (<span class="italic">M</span><sub>vis</sub>):</span>
+              <span id="val-m-vis" class="font-mono text-emerald-400 font-bold">1.25 × 10<sup>13</sup> <span class="italic">M</span><sub>☉</sub></span>
+            </div>
+
+            <div class="flex justify-between items-center bg-slate-950/60 p-1.5 rounded border border-slate-800/80">
+              <span class="text-slate-400">비리얼 정리 계산 질량 (<span class="italic">M</span><sub>vir</sub>):</span>
+              <span id="val-m-vir" class="font-mono text-sky-400 font-bold">6.35 × 10<sup>14</sup> <span class="italic">M</span><sub>☉</sub></span>
+            </div>
+
+            <div class="flex justify-between items-center bg-amber-950/30 p-1.5 rounded border border-amber-900/40">
+              <span class="text-amber-300 font-semibold">필요한 암흑물질 비율:</span>
+              <span id="val-dm-ratio" class="font-mono text-amber-400 font-bold">98.0 %</span>
+            </div>
+          </div>
+
+          <!-- 설명 및 결론 바 -->
+          <div class="mt-2 text-[11px] bg-slate-950 p-2 rounded border border-slate-800 text-slate-300 leading-normal">
+            <span id="conclusion-text">
+              현재 속도 분산에서는 은하단의 보이는 질량만으로 은하들을 묶어둘 수 없습니다. 계를 유지하기 위한 <b>암흑물질</b>이 필수적입니다.
+            </span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Floating Quiz Window: 탐구 문제 창 (드래그 이동 가능, 배경 조작 가능) -->
+    <div id="quiz-window" class="hidden absolute top-16 right-4 w-[390px] bg-slate-900/95 border border-emerald-500/60 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden backdrop-blur-md">
+      <!-- 드래그 가능한 제목 줄 -->
+      <div id="quiz-header" class="bg-slate-800/90 px-4 py-2.5 border-b border-slate-700 flex items-center justify-between cursor-move">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-bold text-emerald-300">탐구 문제</span>
+          <span id="quiz-step-badge" class="text-[11px] bg-slate-950 text-sky-300 px-2 py-0.5 rounded border border-slate-700 font-semibold">문제 1. 기본</span>
+        </div>
+        <button id="btn-close-quiz" class="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition">
+          닫기
+        </button>
+      </div>
+
+      <!-- 문제 풀이 본문 영역 -->
+      <div id="quiz-body" class="p-4 text-xs text-slate-200 space-y-3 max-h-[520px] overflow-y-auto">
+        <!-- 문제 지문 -->
+        <div class="bg-slate-950/80 p-3 rounded-lg border border-slate-800 leading-relaxed">
+          <div class="text-[11px] text-slate-400 font-semibold mb-1">문제</div>
+          <div id="quiz-question-text" class="text-slate-100"></div>
+        </div>
+
+        <!-- 보기 / 답안 입력 영역 -->
+        <div id="quiz-options-area" class="space-y-2"></div>
+
+        <!-- 정답 확인 버튼 -->
+        <div class="flex justify-end">
+          <button id="btn-check-answer" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition shadow">
+            정답 확인
+          </button>
+        </div>
+
+        <!-- 채점 결과 및 해설 영역 (정답 확인 전까지 숨김) -->
+        <div id="quiz-feedback-area" class="hidden p-3 rounded-lg border space-y-1.5 leading-relaxed">
+          <div id="quiz-result-status" class="font-bold text-xs"></div>
+          <div id="quiz-answer-text" class="text-slate-200"></div>
+          <div id="quiz-explanation-text" class="text-slate-300"></div>
+        </div>
+      </div>
+
+      <!-- 하단 이전/다음 내비게이션 -->
+      <div id="quiz-footer" class="bg-slate-950/90 px-4 py-2.5 border-t border-slate-800 flex items-center justify-between">
+        <button id="btn-prev-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 rounded-lg text-xs border border-slate-700 transition">
+          이전
+        </button>
+        <span id="quiz-progress-text" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+        <button id="btn-next-quiz" class="px-3 py-1 bg-sky-700 hover:bg-sky-600 text-white rounded-lg text-xs font-semibold transition">
+          다음
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal: 상세 설명 패널 (1280x720 프레임 내부 고정, 내부만 스크롤) -->
+    <div id="modal-info" class="absolute inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center hidden p-6">
+      <div class="bg-slate-900 border border-slate-700 w-[720px] max-h-[640px] rounded-xl shadow-2xl p-6 flex flex-col gap-4 text-slate-200">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3 shrink-0">
+          <h3 class="text-lg font-bold text-sky-400">설명</h3>
+          <button id="btn-close-modal" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+        </div>
+        <div class="space-y-4 text-sm leading-relaxed overflow-y-auto pr-2 flex-1 min-h-0">
+          <!-- 1. 목적 -->
+          <div class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-1.5">
+            <h4 class="font-bold text-sky-300 text-base">목적</h4>
+            <p class="text-slate-200">츠비키(Zwicky)의 머리털자리 은하단 관측 사례를 바탕으로, 구성 은하들의 시선 속도 흩어짐(<span id="info-katex-sigma-1"></span>)이 눈에 보이는 물질만으로 예상되는 값(약 80 km/s)보다 지나치게 크기 때문에 은하단을 중력으로 묶어둘 보이지 않는 질량(암흑 물질)이 반드시 필요함을 확인해보자.</p>
+          </div>
+
+          <!-- 2. 원리와 수식 -->
+          <div class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+            <h4 class="font-bold text-amber-300 text-base">원리와 수식</h4>
+            <ul class="list-disc pl-5 space-y-2 text-slate-200">
+              <li><b>비리얼 정리 핵심 개념:</b> 중력이나 전자기력 등 힘으로 묶인 계가 팽창이나 수축 없이 역학적 평형 상태(비리얼화 상태)에 있을 때, 시간 평균 운동 에너지(<span id="info-katex-k"></span>)와 시간 평균 위치 에너지(<span id="info-katex-u"></span>) 사이에 일정한 비례 관계가 성립한다.</li>
+              <li><b>대표 수식 (중력·쿨롱 인력) 및 총질량 유도:</b> <span id="info-katex-virial" class="inline-block px-1.5 py-0.5 bg-slate-900 rounded border border-slate-700 text-sky-300"></span>
+                <ul class="list-disc pl-5 mt-1.5 space-y-1 text-slate-300">
+                  <li>운동 에너지 <span id="info-katex-k-eq"></span> 와 중력 위치 에너지 <span id="info-katex-u-eq"></span> 를 대입하여 정리하면 은하단의 역학적 총질량(비리얼 질량) 식 <span id="info-katex-mvir-eq" class="inline-block px-1.5 py-0.5 bg-slate-900 rounded border border-slate-700 text-sky-300"></span> 이 도출된다. (여기서 <span id="info-katex-r"></span>은 은하단 반경, <span id="info-katex-sigma-def"></span>는 시선속도 표준편차, <span id="info-katex-g"></span>는 만유인력 상수이다.)</li>
+                  <li><b>천체물리학 활용:</b> 별의 내부 온도 추정, 성단·은하의 총질량 계산 및 암흑물질 존재 추정, 원시별 수축 시 에너지 배분(중력 위치 에너지 감소분의 절반은 열에너지 증가, 절반은 복사 방출) 설명에 쓰인다.</li>
+                </ul>
+              </li>
+              <li><b>통계적 분포 표현 (모분산 기준):</b> 교과서 탐구 과정에 따라 측정된 <span id="info-katex-n"></span>개 은하의 시선속도 평균(<span id="info-katex-vbar"></span>)과 편차 제곱의 평균인 모분산 <span id="info-katex-var-eq"></span>, 그리고 그 제곱근인 표준편차(<span id="info-katex-sigma-stat"></span>)를 이용하여 속도 분포를 통계적으로 표현한다.</li>
+            </ul>
+          </div>
+
+          <!-- 3. 사용 방법 -->
+          <div class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+            <h4 class="font-bold text-emerald-300 text-base">사용 방법</h4>
+            <ul class="list-disc pl-5 space-y-1.5 text-slate-200">
+              <li><b>교과서 9개 은하 데이터 버튼:</b> 허블과 휴메이슨의 실제 관측 데이터를 불러오며, 가운데 은하단 화면에서 개별 은하 위에 마우스를 올리면 해당 은하의 시선속도와 비구성원 여부(예: NGC 4865)를 확인할 수 있다.</li>
+              <li><b>평균 시선속도(<span id="info-katex-vbar-2"></span>) 슬라이더:</b> 히스토그램 분포 곡선이 좌우로 평행이동하며, 은하단 내부의 상대 속도 분산에는 영향을 주지 않으므로 비리얼 질량은 변하지 않는다.</li>
+              <li><b>속도 분산(<span id="info-katex-sigma-2"></span>) 슬라이더:</b> 값이 커질수록 분포의 폭이 넓어지고 극댓값(높이)이 낮아지며, 비리얼 질량(<span id="info-katex-mvir-2"></span>)이 제곱에 비례해 급격히 증가한다.</li>
+              <li><b>은하단 반경(<span id="info-katex-r-2"></span>) 및 샘플 은하 수:</b> 반경을 조절하면 은하단 크기와 비리얼 질량이 변하고, 은하 수를 조절하면 관측 가능한 보이는 질량(<span id="info-katex-mvis"></span>)이 변한다.</li>
+              <li><b>암흑물질 0% 조건 확인:</b> 속도 분산(<span id="info-katex-sigma-3"></span>)을 약 80 km/s 이하로 낮추면 보이는 질량만으로도 은하단이 유지되어 필요한 암흑물질 비율이 0%가 됨을 확인할 수 있다.</li>
+              <li><b>탐구 문제 버튼:</b> 시뮬레이션을 직접 조작하며 풀 수 있는 3단계(기본·변화·적용) 탐구 문제 창을 열어 학습 내용을 점검한다.</li>
+            </ul>
+          </div>
+
+          <!-- 4. 한계점 -->
+          <div class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-1.5">
+            <h4 class="font-bold text-rose-300 text-base">한계점</h4>
+            <ul class="list-disc pl-5 space-y-1.5 text-slate-200">
+              <li>보이는 질량(<span id="info-katex-mvis-2"></span>)은 은하 수와 반경에 비례하도록 설정한 단순 가정값이므로 실제 관측 광도 기반 질량과 완벽하게 일치하지 않는다.</li>
+              <li>은하단이 팽창이나 수축 없이 역학적 평형(비리얼화) 상태에 있으며 구대칭 질량 분포를 이룬다고 단순화하여 가정한 모델이다.</li>
+              <li>가운데 은하단 시뮬레이터의 은하 크기, 헤일로 발광, 시선속도 화살표 등은 실제 우주 척도 비율을 맞춘 것이 아니라 개념 이해를 돕기 위한 용도로만 그린 것임.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-800 shrink-0">
+          <button id="btn-close-modal-bottom" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-lg text-xs transition">
+            닫기
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- JavaScript logic -->
+  <script>
+    /**
+     * 핵심 물리 수식 요약:
+     * 1. 비리얼 정리: 2K = -U (K: 계의 운동에너지[J], U: 총 중력퍼텐셜 에너지[J])
+     *    -> 2 * (1/2 * M * <v^2>) = G * M^2 / R  =>  M_vir = 3 * R * sigma^2 / G
+     * 2. 교과서 관측 은하 9개 데이터 (허블 & 휴메이슨 관측치):
+     *    [7600, 7900, 6700, 5000, 6600, 6900, 6900, 7000, 8500] km/s
+     *    평균 = 7,011.11 km/s, N으로 나눈 분산 = 854,320.99 (km/s)^2, 표준편차 = 약 924.29 km/s
+     */
+
+    // 상수 정의 (CGS & SI 단위 환산용)
+    const G_CONST = 6.67430e-11; // m^3 kg^-1 s^-2
+    const MPC_TO_M = 3.08567758e22; // 1 Mpc in meters
+    const MSUN_TO_KG = 1.98847e30; // 1 Solar Mass in kg
+    const KM_TO_M = 1000;
+
+    // 시뮬레이션 상태 변수
+    const state = {
+      meanVel: 7011,    // km/s
+      stdVel: 924,      // km/s
+      radiusMpc: 3.20,  // Mpc
+      count: 350,       // 은하 개수
+      showDarkMatter: true,
+      showVectors: true,
+      galaxies: []
+    };
+
+    // DOM 요소 참조
+    const container = document.getElementById('app-container');
+    const canvasCluster = document.getElementById('canvas-cluster');
+    const ctxCluster = canvasCluster.getContext('2d');
+    const canvasHisto = document.getElementById('canvas-histogram');
+    const ctxHisto = canvasHisto.getContext('2d');
+
+    const sliderMean = document.getElementById('slider-mean-vel');
+    const sliderStd = document.getElementById('slider-std-vel');
+    const sliderRadius = document.getElementById('slider-radius');
+    const sliderCount = document.getElementById('slider-count');
+
+    const valMean = document.getElementById('val-mean-vel');
+    const valStd = document.getElementById('val-std-vel');
+    const valRadius = document.getElementById('val-radius');
+    const valCount = document.getElementById('val-count');
+
+    const valMVis = document.getElementById('val-m-vis');
+    const valMVir = document.getElementById('val-m-vir');
+    const valDmRatio = document.getElementById('val-dm-ratio');
+    const conclusionText = document.getElementById('conclusion-text');
+
+    const tooltip = document.getElementById('galaxy-tooltip');
+    const ttId = document.getElementById('tt-id');
+    const ttVel = document.getElementById('tt-vel');
+    const ttDev = document.getElementById('tt-dev');
+
+    // Box-Muller 정규분포 난수 생성기
+    function randomGaussian(mean = 0, stdev = 1) {
+      const u1 = 1.0 - Math.random();
+      const u2 = 1.0 - Math.random();
+      const randStdNormal = Math.sqrt(-2.0 * Math.log(u1)) * Math.sin(2.0 * Math.PI * u2);
+      return mean + randStdNormal * stdev;
+    }
+
+    // 과학적 표기법 HTML 포매터 (지수와 태양질량 아래첨자 정렬)
+    function formatSolarMassHTML(massSun) {
+      const expStr = massSun.toExponential(2); // 예: "6.35e+14"
+      const [coeff, expPart] = expStr.split('e');
+      const expNum = parseInt(expPart, 10).toString();
+      return `${coeff} × 10<sup>${expNum}</sup> <span class="italic">M</span><sub>☉</sub>`;
+    }
+
+    // KaTeX 수식 초기 렌더링
+    function renderMathFormulas() {
+      try {
+        const inlineMap = {
+          'info-katex-sigma-1': '\\sigma',
+          'info-katex-k': 'K',
+          'info-katex-u': 'U',
+          'info-katex-virial': '2K = -U',
+          'info-katex-k-eq': 'K = \\frac{1}{2}M\\langle v^2 \\rangle',
+          'info-katex-u-eq': 'U = -\\frac{GM^2}{R}',
+          'info-katex-mvir-eq': 'M_{\\text{vir}} = \\frac{3R\\sigma^2}{G}',
+          'info-katex-r': 'R',
+          'info-katex-sigma-def': '\\sigma',
+          'info-katex-g': 'G',
+          'info-katex-n': 'N',
+          'info-katex-vbar': '\\bar{v}',
+          'info-katex-var-eq': '\\sigma^2 = \\frac{1}{N}\\sum_{i=1}^{N}(v_i - \\bar{v})^2',
+          'info-katex-sigma-stat': '\\sigma',
+          'info-katex-vbar-2': '\\bar{v}',
+          'info-katex-sigma-2': '\\sigma',
+          'info-katex-mvir-2': 'M_{\\text{vir}}',
+          'info-katex-r-2': 'R',
+          'info-katex-mvis': 'M_{\\text{vis}}',
+          'info-katex-sigma-3': '\\sigma',
+          'info-katex-mvis-2': 'M_{\\text{vis}}'
+        };
+
+        Object.entries(inlineMap).forEach(([id, tex]) => {
+          const el = document.getElementById(id);
+          if (el) {
+            katex.render(tex, el, { throwOnError: false });
+          }
+        });
+
+        const summaryVirial = document.getElementById('katex-virial-summary');
+        if (summaryVirial) {
+          katex.render("2K = -U \\implies M_{\\text{vir}} = \\frac{3R\\sigma^2}{G}", summaryVirial, { throwOnError: false });
+        }
+
+        const formulaVirial = document.getElementById('katex-virial-formula');
+        if (formulaVirial) {
+          katex.render("M_{\\text{vir}} = \\frac{3 R \\sigma^2}{G}", formulaVirial, { throwOnError: false, displayMode: true });
+        }
+      } catch (e) {
+        console.error("KaTeX rendering error:", e);
+      }
+    }
+
+    // 물리 파라미터 계산 & UI 업데이트
+    function updatePhysicsCalculations() {
+      // 1. 비리얼 질량 계산 (2K = -U => M_vir = 3 * R * sigma^2 / G)
+      const R_meters = state.radiusMpc * MPC_TO_M;
+      const sigma_m_s = state.stdVel * KM_TO_M;
+      
+      const M_vir_kg = (3 * R_meters * Math.pow(sigma_m_s, 2)) / G_CONST;
+      const M_vir_sun = M_vir_kg / MSUN_TO_KG;
+
+      // 2. 관측 가능한 항성/가스 질량 (가정: 평균 은하 1개당 약 3.5x10^10 태양질량 + 가스)
+      const M_vis_sun = (state.count * 3.5e10) + (state.radiusMpc * 2.0e12);
+
+      // 3. 암흑물질 비율 계산
+      let dmRatio = 0;
+      if (M_vir_sun > M_vis_sun) {
+        dmRatio = ((M_vir_sun - M_vis_sun) / M_vir_sun) * 100;
+      }
+
+      // 화면 지표 업데이트
+      valMVis.innerHTML = formatSolarMassHTML(M_vis_sun);
+      valMVir.innerHTML = formatSolarMassHTML(M_vir_sun);
+      valDmRatio.textContent = dmRatio.toFixed(1) + ' %';
+
+      // 결론 텍스트 변경
+      if (dmRatio > 70) {
+        conclusionText.innerHTML = `현재 시선속도 분산(<b>${state.stdVel} km/s</b>)이 매우 큽니다. 보이는 질량으로는 은하단이 해체되어야 하나 유지되고 있으므로 <b>대량의 암흑물질(${dmRatio.toFixed(1)}%)</b>이 존재합니다.`;
+      } else if (dmRatio > 10) {
+        conclusionText.innerHTML = `중력 결합을 위해 <b>약 ${dmRatio.toFixed(1)}%의 암흑물질</b>이 필요한 것으로 계산됩니다.`;
+      } else {
+        conclusionText.innerHTML = `현재 속도 분산에서는 보이는 물질만으로도 은하단이 중력적으로 안정적으로 유지될 수 있는 상태입니다.`;
+      }
+    }
+
+    // 교과서 9개 은하 전용 프리셋 함수
+    function applyTextbookPreset() {
+      const textbookData = [
+        { name: 'NGC 4853', vel: 7600 },
+        { name: 'NGC 4860', vel: 7900 },
+        { name: 'NGC 4884', vel: 6700 },
+        { name: 'NGC 4865', vel: 5000 }, // 비구성원 후보 (편차 2,011 km/s)
+        { name: 'IC 4045', vel: 6600 },
+        { name: 'NGC 4872', vel: 6900 },
+        { name: 'NGC 4874', vel: 6900 },
+        { name: 'NGC 4881', vel: 7000 },
+        { name: 'NGC 4895', vel: 8500 }
+      ];
+
+      // 1. 평균 계산: sum / N (N = 9) -> 63100 / 9 = 7011.11 km/s
+      const N = textbookData.length;
+      const sum = textbookData.reduce((acc, d) => acc + d.vel, 0);
+      const mean = sum / N;
+
+      // 2. 분산 계산: (1/N) * sum((v_i - mean)^2) -> 854320.99 (km/s)^2
+      const sqDiffSum = textbookData.reduce((acc, d) => acc + Math.pow(d.vel - mean, 2), 0);
+      const stdDev = Math.sqrt(sqDiffSum / N); // N으로 나눈 모표준편차 (약 924.29 km/s)
+
+      state.meanVel = Math.round(mean);
+      state.stdVel = Math.round(stdDev);
+      state.radiusMpc = 3.20;
+      state.count = N;
+
+      sliderMean.value = state.meanVel;
+      sliderStd.value = state.stdVel;
+      sliderRadius.value = state.radiusMpc;
+      sliderCount.value = state.count;
+
+      valMean.textContent = `${state.meanVel} km/s`;
+      valStd.textContent = `${state.stdVel} km/s`;
+      valRadius.textContent = `${state.radiusMpc.toFixed(2)} Mpc`;
+      valCount.textContent = `${state.count}개`;
+
+      // 9개 은하 데이터 매핑
+      state.galaxies = textbookData.map((d, i) => {
+        const angle = (i / N) * Math.PI * 2;
+        const r = d.vel === 5000 ? 0.85 : 0.2 + (i % 4) * 0.15; // NGC 4865는 외곽으로 배치
+        return {
+          id: d.name,
+          x: r * Math.cos(angle),
+          y: r * Math.sin(angle),
+          z: (d.vel - mean) / stdDev,
+          vx: (Math.random() - 0.5) * 0.2,
+          vy: (Math.random() - 0.5) * 0.2,
+          losVel: d.vel,
+          size: d.vel === 5000 ? 7 : 5, // NGC 4865 강조
+          isOutlier: d.vel === 5000
+        };
+      });
+
+      updateAll();
+    }
+
+    document.getElementById('btn-preset-textbook').addEventListener('click', applyTextbookPreset);
+
+    // 캔버스 크기 맞춤 (고해상도 지원)
+    function setupCanvasResolution(canvas, ctx) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      return { width: rect.width, height: rect.height };
+    }
+
+    // 2. 시선속도 히스토그램 렌더링 (고정 스케일 적용: 평행이동 및 폭/높이 변화 직관화)
+    function drawHistogram() {
+      const { width, height } = setupCanvasResolution(canvasHisto, ctxHisto);
+      ctxHisto.clearRect(0, 0, width, height);
+
+      const margin = { top: 18, right: 16, bottom: 28, left: 32 };
+      const graphW = width - margin.left - margin.right;
+      const graphH = height - margin.top - margin.bottom;
+
+      // X축 범위 고정: 0 ~ 14,000 km/s (평균 변화 시 좌우 평행이동, 분산 변화 시 폭/높이 변화 관찰 가능)
+      const minV = 0;
+      const maxV = 14000;
+
+      // 계급(Bin) 생성
+      const binCount = 35;
+      const binWidth = (maxV - minV) / binCount; // 400 km/s 간격
+      const bins = new Array(binCount).fill(0);
+
+      state.galaxies.forEach(g => {
+        if (g.losVel >= minV && g.losVel <= maxV) {
+          const idx = Math.floor((g.losVel - minV) / binWidth);
+          if (idx >= 0 && idx < binCount) bins[idx]++;
+        }
+      });
+
+      // Y축을 상대 빈도(밀도) 기준으로 고정하여 분산 변화 시 극댓값 높이가 명확히 변하도록 설정
+      const maxDensity = 0.0014;
+
+      // 좌표 축 그리기
+      ctxHisto.strokeStyle = '#475569';
+      ctxHisto.lineWidth = 1;
+      ctxHisto.beginPath();
+      ctxHisto.moveTo(margin.left, margin.top);
+      ctxHisto.lineTo(margin.left, margin.top + graphH);
+      ctxHisto.lineTo(margin.left + graphW, margin.top + graphH);
+      ctxHisto.stroke();
+
+      // 평균 위치 세로 기준선 (점선)
+      const meanPx = margin.left + ((state.meanVel - minV) / (maxV - minV)) * graphW;
+      ctxHisto.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctxHisto.setLineDash([4, 4]);
+      ctxHisto.beginPath();
+      ctxHisto.moveTo(meanPx, margin.top);
+      ctxHisto.lineTo(meanPx, margin.top + graphH);
+      ctxHisto.stroke();
+      ctxHisto.setLineDash([]);
+
+      // 히스토그램 막대 그리기 (상대 빈도 밀도 = count / (total * binWidth))
+      const barW = graphW / binCount;
+      const totalN = Math.max(state.galaxies.length, 1);
+      bins.forEach((count, i) => {
+        const density = count / (totalN * binWidth);
+        const barH = Math.min((density / maxDensity) * graphH, graphH);
+        const x = margin.left + i * barW;
+        const y = margin.top + graphH - barH;
+
+        ctxHisto.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctxHisto.fillRect(x + 1, y, barW - 2, barH);
+        ctxHisto.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctxHisto.strokeRect(x + 1, y, barW - 2, barH);
+      });
+
+      // 이론적 가우스 정규분포 확률밀도함수 곡선 그리기
+      ctxHisto.strokeStyle = '#f59e0b'; // 주황색 곡선
+      ctxHisto.lineWidth = 2.2;
+      ctxHisto.beginPath();
+
+      for (let px = 0; px <= graphW; px += 2) {
+        const v = minV + (px / graphW) * (maxV - minV);
+        const pdf = (1 / (state.stdVel * Math.sqrt(2 * Math.PI))) *
+                    Math.exp(-Math.pow(v - state.meanVel, 2) / (2 * Math.pow(state.stdVel, 2)));
+        const clampedPdf = Math.min(pdf, maxDensity);
+        const plotY = margin.top + graphH - (clampedPdf / maxDensity) * graphH;
+
+        if (px === 0) ctxHisto.moveTo(margin.left + px, plotY);
+        else ctxHisto.lineTo(margin.left + px, plotY);
+      }
+      ctxHisto.stroke();
+
+      // 눈금 레이블 표시 (고정 축 눈금)
+      ctxHisto.fillStyle = '#94a3b8';
+      ctxHisto.font = '10px Pretendard';
+      ctxHisto.textAlign = 'center';
+      
+      ctxHisto.fillText('0', margin.left, height - 10);
+      ctxHisto.fillText('3500', margin.left + graphW * 0.25, height - 10);
+      ctxHisto.fillText('7000', margin.left + graphW * 0.5, height - 10);
+      ctxHisto.fillText('10500', margin.left + graphW * 0.75, height - 10);
+      ctxHisto.fillText('14000 km/s', margin.left + graphW - 14, height - 10);
+
+      // 현재 평균 위치 상단 라벨
+      ctxHisto.fillStyle = '#38bdf8';
+      ctxHisto.fillText(`v̄=${Math.round(state.meanVel)}`, Math.max(margin.left + 25, Math.min(margin.left + graphW - 25, meanPx)), margin.top - 5);
+    }
+
+    // 애니메이션 루프 및 통합 갱신
+    function updateAll() {
+      updatePhysicsCalculations();
+      drawCluster();
+      drawHistogram();
+    }
+
+    // 슬라이더 조작 이벤트 연결
+    sliderMean.addEventListener('input', (e) => {
+      state.meanVel = parseFloat(e.target.value);
+      valMean.textContent = `${state.meanVel} km/s`;
+      generateGalaxies();
+      updateAll();
+    });
+
+    sliderStd.addEventListener('input', (e) => {
+      state.stdVel = parseFloat(e.target.value);
+      valStd.textContent = `${state.stdVel} km/s`;
+      generateGalaxies();
+      updateAll();
+    });
+
+    sliderRadius.addEventListener('input', (e) => {
+      state.radiusMpc = parseFloat(e.target.value);
+      valRadius.textContent = `${state.radiusMpc.toFixed(2)} Mpc`;
+      updateAll();
+    });
+
+    sliderCount.addEventListener('input', (e) => {
+      state.count = parseInt(e.target.value);
+      valCount.textContent = `${state.count}개`;
+      generateGalaxies();
+      updateAll();
+    });
+
+    document.getElementById('chk-dark-matter').addEventListener('change', (e) => {
+      state.showDarkMatter = e.target.checked;
+      drawCluster();
+    });
+
+    document.getElementById('chk-vectors').addEventListener('change', (e) => {
+      state.showVectors = e.target.checked;
+      drawCluster();
+    });
+
+    // 머리털자리 은하단 (Coma Cluster) 프리셋 적용
+    document.getElementById('btn-preset-coma').addEventListener('click', () => {
+      state.meanVel = 7011;
+      state.stdVel = 924;
+      state.radiusMpc = 3.20;
+      state.count = 350;
+
+      sliderMean.value = 7011;
+      sliderStd.value = 924;
+      sliderRadius.value = 3.20;
+      sliderCount.value = 350;
+
+      valMean.textContent = `${state.meanVel} km/s`;
+      valStd.textContent = `${state.stdVel} km/s`;
+      valRadius.textContent = `${state.radiusMpc.toFixed(2)} Mpc`;
+      valCount.textContent = `${state.count}개`;
+
+      generateGalaxies();
+      updateAll();
+    });
+
+    // 은하 데이터 세트 생성
+    function generateGalaxies() {
+      state.galaxies = [];
+      for (let i = 0; i < state.count; i++) {
+        // 중심 집중형 3D 무작위 위치 생성
+        const r = Math.pow(Math.random(), 1.8); // 0 ~ 1 규격화 거리
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+
+        const x = r * Math.sin(phi) * Math.cos(theta);
+        const y = r * Math.sin(phi) * Math.sin(theta);
+        const z = r * Math.cos(phi);
+
+        // 시선속도 (가우스 분포)
+        const lineOfSightVel = randomGaussian(state.meanVel, state.stdVel);
+
+        // 은하 형태 파라미터 (나선/타원, 기울기, 크기 등)
+        const isSpiral = Math.random() > 0.4; // 60% 나선은하, 40% 타원은하
+        const size = 1.2 + Math.random() * 1.8; // 아담하고 보기 편한 은하 크기(1.2~3.0)
+        const tilt = Math.random() * Math.PI;
+        const spiralArms = Math.floor(2 + Math.random() * 2);
+
+        state.galaxies.push({
+          id: i + 1,
+          normR: r,
+          normX: x,
+          normY: y,
+          normZ: z,
+          losVel: lineOfSightVel,
+          size,
+          isSpiral,
+          tilt,
+          spiralArms
+        });
+      }
+    }
+
+    // 1. 메인 은하단 렌더링
+    function drawCluster() {
+      const { width, height } = setupCanvasResolution(canvasCluster, ctxCluster);
+      const centerX = width / 2;
+      const centerY = height / 2;
+
+      // 반경 슬라이더(0.5 ~ 8.0 Mpc)를 픽셀 스케일에 직접 연결
+      const basePixelScale = Math.min(width, height) * 0.38;
+      const radiusScaleRatio = state.radiusMpc / 3.20;
+      const currentClusterPixelRadius = Math.min(basePixelScale * Math.sqrt(radiusScaleRatio), width * 0.46);
+
+      // 배경 캔버스 클리어
+      ctxCluster.clearRect(0, 0, width, height);
+
+      // NFW 기반 리얼리스틱 암흑물질 헤일로 시각화
+      if (state.showDarkMatter) {
+        const haloRadius = currentClusterPixelRadius * 1.25;
+        const grad = ctxCluster.createRadialGradient(centerX, centerY, 5, centerX, centerY, haloRadius);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+        grad.addColorStop(0.3, 'rgba(99, 102, 241, 0.20)');
+        grad.addColorStop(0.7, 'rgba(139, 92, 246, 0.08)');
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+        ctxCluster.fillStyle = grad;
+        ctxCluster.beginPath();
+        ctxCluster.arc(centerX, centerY, haloRadius, 0, Math.PI * 2);
+        ctxCluster.fill();
+
+        // 입자 가스 글로우 효과
+        ctxCluster.fillStyle = 'rgba(56, 189, 248, 0.15)';
+        ctxCluster.beginPath();
+        ctxCluster.arc(centerX, centerY, currentClusterPixelRadius * 0.4, 0, Math.PI * 2);
+        ctxCluster.fill();
+      }
+
+      // 은하단 경계 원 (Mpc 실크기 반영)
+      ctxCluster.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+      ctxCluster.lineWidth = 1;
+      ctxCluster.setLineDash([5, 5]);
+      ctxCluster.beginPath();
+      ctxCluster.arc(centerX, centerY, currentClusterPixelRadius, 0, Math.PI * 2);
+      ctxCluster.stroke();
+      ctxCluster.setLineDash([]);
+
+      // 경계 원 반경 실시간 거리(Mpc) 텍스트 표시
+      ctxCluster.fillStyle = '#38bdf8';
+      ctxCluster.font = '10px Pretendard';
+      ctxCluster.fillText(`R = ${state.radiusMpc.toFixed(2)} Mpc`, centerX + currentClusterPixelRadius - 35, centerY - 8);
+
+      // 은하 렌더링
+      const hoveredIndex = state.hoveredIndex;
+
+      state.galaxies.forEach((g, idx) => {
+        const px = centerX + (g.normX ?? g.x) * currentClusterPixelRadius;
+        const py = centerY + (g.normY ?? g.y) * currentClusterPixelRadius;
+
+        const velDev = g.losVel - state.meanVel; // km/s
+        const colorIntensity = Math.min(Math.abs(velDev) / (state.stdVel * 2), 1);
+        
+        let mainColor = '#f8fafc';
+        if (velDev > 0) {
+          mainColor = `rgb(255, ${Math.floor(220 - colorIntensity * 140)}, ${Math.floor(180 - colorIntensity * 160)})`;
+        } else {
+          mainColor = `rgb(${Math.floor(180 - colorIntensity * 160)}, ${Math.floor(220 - colorIntensity * 100)}, 255)`;
+        }
+
+        // 시선속도 화살표 벡터 표시
+        if (state.showVectors) {
+          const vecLen = (velDev / (state.stdVel || 1)) * 14;
+          ctxCluster.strokeStyle = velDev > 0 ? 'rgba(244, 63, 94, 0.7)' : 'rgba(56, 189, 248, 0.7)';
+          ctxCluster.lineWidth = 1.0;
+          ctxCluster.beginPath();
+          ctxCluster.moveTo(px, py);
+          ctxCluster.lineTo(px, py - vecLen);
+          ctxCluster.stroke();
+        }
+
+        const isHovered = (idx === hoveredIndex);
+        const gSize = isHovered ? g.size * 1.8 : g.size;
+
+        ctxCluster.save();
+        ctxCluster.translate(px, py);
+        if (g.tilt) ctxCluster.rotate(g.tilt);
+
+        if (g.isSpiral) {
+          const coreGrad = ctxCluster.createRadialGradient(0, 0, 0, 0, 0, gSize * 0.7);
+          coreGrad.addColorStop(0, '#ffffff');
+          coreGrad.addColorStop(0.5, mainColor);
+          coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+          ctxCluster.fillStyle = coreGrad;
+          ctxCluster.beginPath();
+          ctxCluster.ellipse(0, 0, gSize * 1.0, gSize * 0.5, 0, 0, Math.PI * 2);
+          ctxCluster.fill();
+
+          ctxCluster.strokeStyle = mainColor;
+          ctxCluster.lineWidth = 0.6;
+          ctxCluster.globalAlpha = 0.6;
+          ctxCluster.beginPath();
+          const arms = g.spiralArms || 2;
+          for (let arm = 0; arm < arms; arm++) {
+            const armOffset = (arm * Math.PI * 2) / arms;
+            for (let a = 0; a < Math.PI * 1.3; a += 0.25) {
+              const rSpiral = (a / (Math.PI * 1.3)) * gSize * 1.2;
+              const ax = rSpiral * Math.cos(a + armOffset);
+              const ay = rSpiral * Math.sin(a + armOffset) * 0.5;
+              if (a === 0) ctxCluster.moveTo(ax, ay);
+              else ctxCluster.lineTo(ax, ay);
+            }
+          }
+          ctxCluster.stroke();
+          ctxCluster.globalAlpha = 1.0;
+
+        } else {
+          const haloGrad = ctxCluster.createRadialGradient(0, 0, 0, 0, 0, gSize * 1.2);
+          haloGrad.addColorStop(0, '#ffffff');
+          haloGrad.addColorStop(0.4, mainColor);
+          haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+          ctxCluster.fillStyle = haloGrad;
+          ctxCluster.beginPath();
+          ctxCluster.arc(0, 0, gSize * 1.2, 0, Math.PI * 2);
+          ctxCluster.fill();
+        }
+
+        ctxCluster.restore();
+
+        if (isHovered) {
+          ctxCluster.strokeStyle = '#38bdf8';
+          ctxCluster.lineWidth = 1.5;
+          ctxCluster.beginPath();
+          ctxCluster.arc(px, py, Math.max(gSize * 2.0, 6), 0, Math.PI * 2);
+          ctxCluster.stroke();
+        }
+      });
+    }
+
+    // 캔버스 마우스 인터랙션 (특정 은하 속도 감지)
+    canvasCluster.addEventListener('mousemove', (e) => {
+      const rect = canvasCluster.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      
+      const basePixelScale = Math.min(rect.width, rect.height) * 0.38;
+      const radiusScaleRatio = state.radiusMpc / 3.20;
+      const currentClusterPixelRadius = Math.min(basePixelScale * Math.sqrt(radiusScaleRatio), rect.width * 0.46);
+
+      let found = null;
+      for (let i = 0; i < state.galaxies.length; i++) {
+        const g = state.galaxies[i];
+        const px = centerX + (g.normX ?? g.x) * currentClusterPixelRadius;
+        const py = centerY + (g.normY ?? g.y) * currentClusterPixelRadius;
+        const dist = Math.hypot(mouseX - px, mouseY - py);
+
+        if (dist < 10) {
+          found = { galaxy: g, index: i, px, py };
+          break;
+        }
+      }
+
+      if (found) {
+        state.hoveredIndex = found.index;
+        const g = found.galaxy;
+        const dev = Math.round(g.losVel - state.meanVel);
+        
+        ttId.textContent = typeof g.id === 'string' ? g.id : `은하 #${g.id}`;
+        ttVel.textContent = `${Math.round(g.losVel)} km/s`;
+        ttDev.innerHTML = `${dev >= 0 ? '+' : ''}${dev} km/s`;
+
+        if (g.isOutlier || g.losVel === 5000) {
+          ttDev.innerHTML += `<br><span class="text-rose-400 font-bold">⚠️ 은하단 비구성원 추정 (속도 차이 극심)</span>`;
+        }
+
+        tooltip.style.left = `${found.px + 15}px`;
+        tooltip.style.top = `${found.py - 15}px`;
+        tooltip.classList.remove('hidden');
+      } else {
+        state.hoveredIndex = -1;
+        tooltip.classList.add('hidden');
+      }
+      drawCluster();
+    });
+
+    // 화면 자동 비율 조정 (1280x720 고정 유지)
+    function handleResize() {
+      const targetWidth = 1280;
+      const targetHeight = 720;
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+
+      const scaleX = windowWidth / targetWidth;
+      const scaleY = windowHeight / targetHeight;
+      const scale = Math.min(scaleX, scaleY);
+
+      container.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener('resize', handleResize);
+
+    // 전체화면 토글
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen();
+          } else if (document.documentElement.webkitRequestFullscreen) {
+            document.documentElement.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (err) {
+        console.log("Fullscreen not supported or allowed:", err);
+      }
+    });
+
+    // Modal 이벤트
+    const modalInfo = document.getElementById('modal-info');
+    document.getElementById('btn-info').addEventListener('click', () => {
+      modalInfo.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      modalInfo.classList.add('hidden');
+    });
+    document.getElementById('btn-close-modal-bottom').addEventListener('click', () => {
+      modalInfo.classList.add('hidden');
+    });
+
+    // 초기화 버튼
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.meanVel = 7011;
+      state.stdVel = 924;
+      state.radiusMpc = 3.20;
+      state.count = 350;
+      state.showDarkMatter = true;
+      state.showVectors = true;
+
+      sliderMean.value = 7011;
+      sliderStd.value = 924;
+      sliderRadius.value = 3.20;
+      sliderCount.value = 350;
+      document.getElementById('chk-dark-matter').checked = true;
+      document.getElementById('chk-vectors').checked = true;
+
+      valMean.textContent = '7011 km/s';
+      valStd.textContent = '924 km/s';
+      valRadius.textContent = '3.20 Mpc';
+      valCount.textContent = '350개';
+
+      generateGalaxies();
+      updateAll();
+    });
+
+    // 최초 로드 시 실행
+    window.onload = () => {
+      handleResize();
+      renderMathFormulas();
+      generateGalaxies();
+      updateAll();
+      initQuizSystem();
+    };
+
+    // ==========================================
+    // 시뮬레이션 조작형 탐구 문제 창 구현
+    // ==========================================
+    function initQuizSystem() {
+      const quizData = [
+        {
+          badge: '문제 1. 기본',
+          type: 'choice',
+          question: '위쪽 제목 줄의 "교과서 9개 은하 데이터" 버튼을 누른 뒤, 우측 패널의 계산 결과와 은하단 캔버스(마우스 호버)를 확인하여 평균 시선속도, 표준편차, 은하단 비구성원 추정 은하를 바르게 짝지은 것을 고르시오.',
+          options: [
+            { value: '1', label: '1. 평균 7,011 km/s, 표준편차 80 km/s, NGC 4881' },
+            { value: '2', label: '2. 평균 7,011 km/s, 표준편차 924 km/s, NGC 4865' },
+            { value: '3', label: '3. 평균 7,011 km/s, 표준편차 854,321 km/s, NGC 4895' }
+          ],
+          correctChoice: '2',
+          answerText: '정답: 2번 (평균 7,011 km/s, 표준편차 924 km/s, NGC 4865)',
+          explanationText: '해설: "교과서 9개 은하 데이터" 버튼을 누르면 N=9개 은하의 평균 시선속도는 7,011 km/s, 표준편차는 924 km/s로 계산되며, 외곽 은하(시선속도 5,000 km/s)에 마우스를 올리면 NGC 4865가 비구성원으로 추정됨을 확인할 수 있다.'
+        },
+        {
+          badge: '문제 2. 변화',
+          type: 'descriptive',
+          question: '왼쪽 조작판에서 평균 시선속도($\\bar{v}$) 슬라이더를 움직일 때와 속도 분산($\\sigma$) 슬라이더를 크게 증가시킬 때, 우측의 시선속도 가우스 분포 그래프와 필요한 암흑물질 비율이 어떻게 달라지는지 시뮬레이션을 조작하여 서술하시오.',
+          optionNote: '보기: 서술형 (조작판의 평균 시선속도와 속도 분산 슬라이더를 직접 움직여 관찰한 뒤 작성하세요.)',
+          placeholder: '예) 평균 시선속도가 변하면 그래프가 좌우로 평행이동하고, 속도 분산이 커지면 그래프 폭이 넓어지고 극댓값이 낮아지며 필요한 암흑물질 비율이 증가한다.',
+          answerText: '모범 답안: 평균 시선속도($\\bar{v}$)가 변하면 정규분포 곡선의 중심(극대)이 x축을 따라 좌우로 평행이동한다. 반면 속도 분산($\\sigma$)이 커지면 중심 위치는 유지되지만 분포의 폭이 넓어지고 극댓값(y축 높이)이 낮아지며, 은하단을 묶어두기 위해 필요한 암흑물질 비율이 급격히 증가한다.',
+          explanationText: '해설: 평균은 분포의 중심 위치를 결정하므로 x축 평행이동을 일으키고, 분산($\\sigma$)은 속도가 퍼진 정도를 나타내므로 값이 커질수록 그래프가 넓고 낮아지며 비리얼 질량($M_{\\text{vir}}$)이 커져 더 많은 암흑물질이 필요해진다.'
+        },
+        {
+          badge: '문제 3. 적용',
+          type: 'choice',
+          question: '초기화 상태에서 속도 분산($\\sigma$)과 은하단 반경($R$) 두 가지 조작 변인을 각각 2배(예: $\\sigma = 500 \\rightarrow 1000\\text{ km/s}$, $R = 2.00 \\rightarrow 4.00\\text{ Mpc}$)로 증가시키면, 우측 하단의 비리얼 정리 계산 질량($M_{\\text{vir}}$)은 처음보다 몇 배 증가하는지 시뮬레이션 수치로 확인하고 고르시오.',
+          options: [
+            { value: '1', label: '1. 2배 증가한다' },
+            { value: '2', label: '2. 4배 증가한다' },
+            { value: '3', label: '3. 8배 증가한다' }
+          ],
+          correctChoice: '3',
+          answerText: '정답: 3번 (8배 증가한다)',
+          explanationText: '해설: 비리얼 정리 $2K + U = 0$ 에서 운동에너지 $K = \\frac{1}{2}M\\langle v^2 \\rangle$ 와 중력 퍼텐셜에너지 $U = -\\frac{GM^2}{R}$ 을 대입하면 $M_{\\text{vir}} = \\frac{3R\\sigma^2}{G}$ 이 도출된다. 따라서 반경($R$)이 2배, 속도 분산($\\sigma$)이 2배가 되면 비리얼 질량은 $2 \\times 2^2 = 8$배가 된다.'
+        }
+      ];
+
+      let currentIdx = 0;
+      const userState = quizData.map(() => ({
+        userAnswer: '',
+        checked: false,
+        isCorrect: false
+      }));
+
+      const quizWindow = document.getElementById('quiz-window');
+      const quizHeader = document.getElementById('quiz-header');
+      const btnQuiz = document.getElementById('btn-quiz');
+      const btnCloseQuiz = document.getElementById('btn-close-quiz');
+      const stepBadge = document.getElementById('quiz-step-badge');
+      const quizBody = document.getElementById('quiz-body');
+      const quizFooter = document.getElementById('quiz-footer');
+      const questionText = document.getElementById('quiz-question-text');
+      const optionsArea = document.getElementById('quiz-options-area');
+      const btnCheck = document.getElementById('btn-check-answer');
+      const feedbackArea = document.getElementById('quiz-feedback-area');
+      const resultStatus = document.getElementById('quiz-result-status');
+      const answerText = document.getElementById('quiz-answer-text');
+      const explanationText = document.getElementById('quiz-explanation-text');
+      const btnPrev = document.getElementById('btn-prev-quiz');
+      const btnNext = document.getElementById('btn-next-quiz');
+      const progressText = document.getElementById('quiz-progress-text');
+
+      // 텍스트 내 $...$ 수식을 KaTeX로 렌더링하는 헬퍼 함수
+      function renderInlineKaTeX(element, rawText) {
+        if (!rawText) {
+          element.innerHTML = '';
+          return;
+        }
+        const parts = rawText.split(/(\$[^$]+\$)/g);
+        element.innerHTML = '';
+        parts.forEach(part => {
+          if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
+            const mathStr = part.slice(1, -1);
+            const span = document.createElement('span');
+            try {
+              katex.render(mathStr, span, { throwOnError: false });
+            } catch (e) {
+              span.textContent = mathStr;
+            }
+            element.appendChild(span);
+          } else {
+            element.appendChild(document.createTextNode(part));
+          }
+        });
+      }
+
+      // 창 열기 / 닫기
+      btnQuiz.addEventListener('click', () => {
+        quizWindow.classList.toggle('hidden');
+        if (!quizWindow.classList.contains('hidden')) {
+          renderCurrentQuestion();
+        }
+      });
+
+      btnCloseQuiz.addEventListener('click', () => {
+        quizWindow.classList.add('hidden');
+      });
+
+      // 드래그 이동 기능 (1280x720 스케일 보정 포함)
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let initialLeft = 0;
+      let initialTop = 0;
+
+      quizHeader.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        initialLeft = quizWindow.offsetLeft;
+        initialTop = quizWindow.offsetTop;
+        quizWindow.style.right = 'auto';
+        quizWindow.style.left = `${initialLeft}px`;
+        quizWindow.style.top = `${initialTop}px`;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const rect = container.getBoundingClientRect();
+        const scale = rect.width / 1280 || 1;
+        const dx = (e.clientX - dragStartX) / scale;
+        const dy = (e.clientY - dragStartY) / scale;
+
+        const maxLeft = 1280 - quizWindow.offsetWidth;
+        const maxTop = 720 - quizWindow.offsetHeight;
+        const nextLeft = Math.max(0, Math.min(maxLeft, initialLeft + dx));
+        const nextTop = Math.max(0, Math.min(maxTop, initialTop + dy));
+
+        quizWindow.style.left = `${nextLeft}px`;
+        quizWindow.style.top = `${nextTop}px`;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      // 현재 문제 렌더링
+      function renderCurrentQuestion() {
+        const q = quizData[currentIdx];
+        const st = userState[currentIdx];
+
+        stepBadge.textContent = q.badge;
+        progressText.textContent = `${currentIdx + 1} / ${quizData.length}`;
+        btnPrev.disabled = (currentIdx === 0);
+        btnNext.textContent = (currentIdx === quizData.length - 1) ? '결과 보기' : '다음';
+
+        // 본문 UI 복원 (결과 화면에서 돌아온 경우 대비)
+        quizBody.classList.remove('hidden');
+        quizFooter.classList.remove('hidden');
+        const summaryBox = document.getElementById('quiz-summary-box');
+        if (summaryBox) summaryBox.remove();
+
+        renderInlineKaTeX(questionText, q.question);
+        optionsArea.innerHTML = '';
+
+        if (q.type === 'choice') {
+          q.options.forEach(opt => {
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 hover:border-sky-500/50 cursor-pointer transition';
+            
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'quiz-choice';
+            radio.value = opt.value;
+            radio.checked = (st.userAnswer === opt.value);
+            radio.className = 'accent-emerald-500';
+            radio.addEventListener('change', () => {
+              st.userAnswer = opt.value;
+            });
+
+            const span = document.createElement('span');
+            span.textContent = opt.label;
+            span.className = 'text-slate-200 leading-snug';
+
+            label.appendChild(radio);
+            label.appendChild(span);
+            optionsArea.appendChild(label);
+          });
+        } else if (q.type === 'descriptive') {
+          const note = document.createElement('div');
+          note.className = 'text-[11px] text-slate-400 px-1 leading-snug';
+          note.textContent = q.optionNote;
+          optionsArea.appendChild(note);
+
+          const textarea = document.createElement('textarea');
+          textarea.rows = 3;
+          textarea.placeholder = q.placeholder;
+          textarea.value = st.userAnswer;
+          textarea.className = 'w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500';
+          textarea.addEventListener('input', (e) => {
+            st.userAnswer = e.target.value;
+          });
+          optionsArea.appendChild(textarea);
+        }
+
+        // 이미 정답 확인을 누른 상태면 피드백 영역 표시
+        if (st.checked) {
+          showFeedback();
+        } else {
+          feedbackArea.classList.add('hidden');
+        }
+      }
+
+      // 정답 확인 및 피드백 표시
+      function showFeedback() {
+        const q = quizData[currentIdx];
+        const st = userState[currentIdx];
+
+        feedbackArea.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-700/60', 'bg-rose-950/40', 'border-rose-700/60', 'bg-sky-950/40', 'border-sky-700/60');
+
+        if (q.type === 'choice') {
+          if (st.isCorrect) {
+            feedbackArea.classList.add('bg-emerald-950/40', 'border-emerald-700/60');
+            resultStatus.className = 'font-bold text-xs text-emerald-400';
+            resultStatus.textContent = '⭕ 정답입니다!';
+          } else {
+            feedbackArea.classList.add('bg-rose-950/40', 'border-rose-700/60');
+            resultStatus.className = 'font-bold text-xs text-rose-400';
+            resultStatus.textContent = '❌ 틀렸습니다.';
+          }
+        } else if (q.type === 'descriptive') {
+          feedbackArea.classList.add('bg-sky-950/40', 'border-sky-700/60');
+          resultStatus.className = 'font-bold text-xs text-sky-400';
+          resultStatus.textContent = st.isCorrect ? '⭕ 핵심 변화가 잘 포함되었습니다!' : '📝 작성 내용을 아래 모범 답안·해설과 비교해 보세요.';
+        }
+
+        if (q.answerText) {
+          answerText.classList.remove('hidden');
+          renderInlineKaTeX(answerText, q.answerText);
+        } else {
+          answerText.classList.add('hidden');
+        }
+
+        renderInlineKaTeX(explanationText, q.explanationText);
+      }
+
+      btnCheck.addEventListener('click', () => {
+        const q = quizData[currentIdx];
+        const st = userState[currentIdx];
+
+        if (q.type === 'choice') {
+          if (!st.userAnswer) {
+            feedbackArea.classList.remove('hidden');
+            feedbackArea.className = 'p-3 rounded-lg border bg-amber-950/40 border-amber-700/60 space-y-1';
+            resultStatus.className = 'font-bold text-xs text-amber-300';
+            resultStatus.textContent = '보기를 먼저 선택해 주세요.';
+            answerText.textContent = '';
+            explanationText.textContent = '';
+            return;
+          }
+          st.checked = true;
+          st.isCorrect = (st.userAnswer === q.correctChoice);
+        } else if (q.type === 'descriptive') {
+          const txt = st.userAnswer.trim();
+          if (!txt) {
+            feedbackArea.classList.remove('hidden');
+            feedbackArea.className = 'p-3 rounded-lg border bg-amber-950/40 border-amber-700/60 space-y-1';
+            resultStatus.className = 'font-bold text-xs text-amber-300';
+            resultStatus.textContent = '답안을 먼저 입력해 주세요.';
+            answerText.textContent = '';
+            explanationText.textContent = '';
+            return;
+          }
+          st.checked = true;
+          const hasShift = txt.includes('평행이동') || txt.includes('이동') || txt.includes('중심');
+          const hasWidthOrPeak = txt.includes('넓') || txt.includes('극대') || txt.includes('높이') || txt.includes('폭');
+          const hasDarkMatter = txt.includes('암흑물질') || txt.includes('비율') || txt.includes('질량');
+          st.isCorrect = (hasShift && (hasWidthOrPeak || hasDarkMatter));
+        }
+
+        showFeedback();
+      });
+
+      btnPrev.addEventListener('click', () => {
+        if (currentIdx > 0) {
+          currentIdx--;
+          renderCurrentQuestion();
+        }
+      });
+
+      btnNext.addEventListener('click', () => {
+        if (currentIdx < quizData.length - 1) {
+          currentIdx++;
+          renderCurrentQuestion();
+        } else {
+          showFinalSummary();
+        }
+      });
+
+      // 최종 결과 화면 (맞은 개수 & 다시 풀기 버튼)
+      function showFinalSummary() {
+        const correctCount = userState.filter(s => s.isCorrect).length;
+        stepBadge.textContent = '풀이 완료';
+        quizBody.classList.add('hidden');
+        quizFooter.classList.add('hidden');
+
+        const existingSummary = document.getElementById('quiz-summary-box');
+        if (existingSummary) existingSummary.remove();
+
+        const summaryBox = document.createElement('div');
+        summaryBox.id = 'quiz-summary-box';
+        summaryBox.className = 'p-5 text-center space-y-4 text-xs text-slate-200';
+
+        summaryBox.innerHTML = `
+          <div class="text-sm font-bold text-emerald-400">탐구 문제 풀이 결과</div>
+          <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-1">
+            <div class="text-slate-400">총 ${quizData.length}문제 중 맞은 개수</div>
+            <div class="text-2xl font-bold text-sky-400 font-mono">${correctCount} / ${quizData.length} 개</div>
+          </div>
+          <div class="space-y-1.5 text-left bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+            ${quizData.map((q, idx) => `
+              <div class="flex justify-between items-center text-[11px]">
+                <span class="text-slate-300">${q.badge}</span>
+                <span class="${userState[idx].isCorrect ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}">
+                  ${userState[idx].checked ? (userState[idx].isCorrect ? '정답' : '오답/미완료') : '미풀이'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+          <button id="btn-retry-quiz" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition">
+            다시 풀기
+          </button>
+        `;
+
+        quizWindow.appendChild(summaryBox);
+
+        document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+          currentIdx = 0;
+          userState.forEach(s => {
+            s.userAnswer = '';
+            s.checked = false;
+            s.isCorrect = false;
+          });
+          renderCurrentQuestion();
+        });
+      }
+    }
+  </script>
+</body>
+</html>

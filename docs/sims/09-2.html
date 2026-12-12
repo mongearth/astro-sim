@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>혜성 꼬리 현상 및 다중 공전 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CSS & JS CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* 1280x720 비율 고정 컨테이너 */
+        #app-wrapper {
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            transform-origin: center center;
+            background-color: #0f172a;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 슬라이더 스타일링 */
+        input[type=range] {
+            accent-color: #38bdf8;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+
+        /* KaTeX 렌더링 내 폰트 색상 최적화 */
+        .katex { color: #f1f5f9 !important; font-size: 1.05em; }
+    </style>
+</head>
+<body>
+
+    <div id="app-wrapper">
+        <!-- 상단 헤더 (제목 및 조작 버튼) -->
+        <header class="h-14 bg-slate-900 border-b border-slate-800 px-6 flex items-center justify-between z-10 shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="bg-sky-500/10 text-sky-400 text-xs font-semibold px-2.5 py-1 rounded border border-sky-500/20">행성우주과학</span>
+                <h1 class="text-lg font-bold text-slate-100">혜성 꼬리 현상 및 다중 궤도 시뮬레이터</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="btn-quiz" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium rounded transition">탐구 문제</button>
+                <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded border border-slate-700 transition">설명</button>
+                <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded border border-slate-700 transition">초기화</button>
+                <button id="btn-fullscreen" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium rounded transition">전체화면</button>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 (왼쪽 조작판 / 중앙 시뮬레이터 / 오른쪽 데이터) -->
+        <div class="flex flex-1 overflow-hidden">
+            
+            <!-- 1. 왼쪽 조작판 -->
+            <aside class="w-80 bg-slate-900/80 border-r border-slate-800 p-4 flex flex-col justify-between overflow-y-auto custom-scrollbar shrink-0">
+                <div class="space-y-4">
+                    <!-- 헤더/시뮬레이션 재생 컨트롤 -->
+                    <div>
+                        <label class="block text-xs font-bold text-sky-400 uppercase tracking-wider mb-2">시뮬레이션 상태 컨트롤</label>
+                        <div class="flex space-x-2">
+                            <button id="btn-start" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition">
+                                ▶ Start
+                            </button>
+                            <button id="btn-stop" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2 rounded-lg text-xs font-bold transition">
+                                ❚❚ Stop
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 태양풍 풍속 조절 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-slate-300">태양풍 풍속 (Solar Wind)</label>
+                            <span id="val-solar-wind" class="text-xs font-mono text-sky-400 font-bold">450 km/s</span>
+                        </div>
+                        <input type="range" id="slider-solar-wind" min="200" max="1000" value="450" step="10" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- 선택된 혜성 위치 수동 조절 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-slate-300">선택 혜성 위치 (Orbit Pos)</label>
+                            <span id="val-orbit-pos" class="text-xs font-mono text-sky-400 font-bold">0°</span>
+                        </div>
+                        <input type="range" id="slider-orbit-pos" min="0" max="360" value="0" step="1" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                        
+                        <!-- 근일점 / 원일점 이동 버튼 추가 -->
+                        <div class="grid grid-cols-2 gap-2 mt-2">
+                            <button id="btn-perihelion" class="bg-amber-600/30 hover:bg-amber-600/50 text-amber-300 border border-amber-500/40 py-1 rounded text-[11px] font-bold transition">
+                                근일점 (Perihelion)
+                            </button>
+                            <button id="btn-aphelion" class="bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/40 py-1 rounded text-[11px] font-bold transition">
+                                원일점 (Aphelion)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 혜성 추가 및 검색 관리 -->
+                    <div class="pt-2 border-t border-slate-800 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-bold text-slate-300">혜성 리스트</label>
+                            <span id="comet-count-badge" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full border border-slate-700">3개 활성</span>
+                        </div>
+
+                        <!-- 검색창 -->
+                        <div class="relative">
+                            <input type="text" id="input-search-comet" placeholder="혜성 이름 검색 (예: 할리, 혜일-밥)..." class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500">
+                            <button id="btn-search-add" class="absolute right-1 top-1 bottom-1 px-2 bg-sky-600 hover:bg-sky-500 text-white text-[10px] rounded transition font-bold">
+                                추가
+                            </button>
+                        </div>
+
+                        <!-- 실제 존재 혜성 추가 버튼 -->
+                        <button id="btn-add-random-comet" class="w-full bg-indigo-600/80 hover:bg-indigo-500 text-white py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center space-x-1">
+                            <span>+ 새로운 실제 혜성 추가하기</span>
+                        </button>
+                    </div>
+
+                    <!-- 혜성 스크롤 목록 -->
+                    <div id="comet-list-container" class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 안내 박스 -->
+                <div class="mt-2 p-2.5 bg-slate-800/40 border border-slate-800 rounded-lg text-[11px] text-slate-400 leading-relaxed">
+                    * 혜성을 직접 클릭하여 선택할 수 있으며, <span class="text-sky-400 font-semibold">Start</span> 클릭 시 모든 혜성이 태양을 중심으로 동시 공전합니다.
+                </div>
+            </aside>
+
+            <!-- 2. 중앙 메인 시뮬레이션 캔버스 -->
+            <main class="flex-1 relative bg-slate-950 flex items-center justify-center overflow-hidden">
+                <canvas id="sim-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                
+                <!-- 캔버스 상단 안내 Overlay -->
+                <div class="absolute top-3 left-4 bg-slate-900/80 backdrop-blur-sm border border-slate-800 px-3 py-1.5 rounded-lg text-xs text-slate-300 pointer-events-none flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span>화면 클릭 시 혜성 선택 가능 (태양 기준계)</span>
+                </div>
+
+                <!-- 캔버스 확대/축소 (+, -) 컨트롤 버튼 추가 (우측 상단 UI 방해 안 되게 위치) -->
+                <div class="absolute top-3 right-4 flex space-x-1 z-20">
+                    <button id="btn-zoom-in" class="w-8 h-8 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-sky-400 font-bold rounded-lg transition flex items-center justify-center shadow-lg">
+                        +
+                    </button>
+                    <button id="btn-zoom-out" class="w-8 h-8 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-sky-400 font-bold rounded-lg transition flex items-center justify-center shadow-lg">
+                        −
+                    </button>
+                    <button id="btn-zoom-reset" class="px-2 h-8 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold rounded-lg transition flex items-center justify-center shadow-lg">
+                        리셋
+                    </button>
+                </div>
+
+                <!-- 캔버스 우측 하단 오버레이 정보 -->
+                <div class="absolute bottom-4 right-4 flex space-x-3 pointer-events-none">
+                    <div class="bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                        <div class="text-[10px] text-slate-400">시뮬레이션 상태</div>
+                        <div id="status-sim" class="text-xs font-mono font-bold text-rose-400">STOPPED</div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                        <div class="text-[10px] text-slate-400">태양풍 풍속</div>
+                        <div id="overlay-wind" class="text-xs font-mono font-bold text-amber-400">450 km/s</div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- 3. 오른쪽 데이터 및 수식 패널 -->
+            <aside class="w-80 bg-slate-900/80 border-l border-slate-800 p-4 flex flex-col justify-between overflow-y-auto custom-scrollbar shrink-0">
+                <div class="space-y-4">
+                    <div class="border-b border-slate-800 pb-2">
+                        <span class="text-[10px] font-bold text-sky-400 uppercase tracking-wider">선택된 혜성 정보</span>
+                        <h2 id="disp-comet-name" class="text-base font-bold text-slate-100">스타라이트 혜성</h2>
+                    </div>
+
+                    <!-- 수치 표기 카드 (요구사항: 속도, 이심률, 이온꼬리길이, 이온꼬리방향각 등) -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">공전속도 (v)</div>
+                            <div id="disp-velocity" class="text-sm font-mono font-bold text-emerald-400">42.5 km/s</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">공전궤도 이심률 (e)</div>
+                            <div id="disp-eccentricity" class="text-sm font-mono font-bold text-slate-100">0.65</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">이온꼬리 방향각</div>
+                            <div id="disp-ion-angle" class="text-sm font-mono font-bold text-sky-300">180.0°</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">먼지꼬리 방향각</div>
+                            <div id="disp-dust-angle" class="text-sm font-mono font-bold text-amber-300">195.0°</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">이온꼬리 상수 (c)</div>
+                            <div id="disp-ion-const" class="text-sm font-mono font-bold text-cyan-400">0.00075</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400">먼지꼬리 상수 (k_dust)</div>
+                            <div id="disp-dust-const" class="text-sm font-mono font-bold text-orange-400">0.15</div>
+                        </div>
+                    </div>
+
+                    <!-- 수식 설명 섹션 (KaTeX 렌더링 유지) -->
+                    <div class="space-y-2 pt-1">
+                        <h3 class="text-xs font-bold text-slate-300">주요 물리 수식</h3>
+
+                        <!-- 공전 속도 수식 (활력 방정식) -->
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-medium">1. 활력 방정식 (공전 속도):</div>
+                            <div id="eq-vis-viva" class="py-0.5 text-center"></div>
+                        </div>
+
+                        <!-- 먼지꼬리 길이 수식 -->
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-medium">2. 먼지꼬리 길이 경험식:</div>
+                            <div id="eq-dust-length" class="py-0.5 text-center"></div>
+                        </div>
+
+                        <!-- 이온꼬리 길이 수식 -->
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-medium">3. 이온꼬리 길이 경험식:</div>
+                            <div id="eq-ion-length" class="py-0.5 text-center"></div>
+                        </div>
+
+                        <!-- 상수 계산 수식 -->
+                        <div class="bg-slate-800/40 p-2 rounded-lg border border-slate-800">
+                            <div class="text-[10px] text-slate-400 font-medium">4. 이온꼬리 및 먼지꼬리 상수 계산식:</div>
+                            <div id="eq-constants" class="py-0.5 text-center"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 수식 주석 및 참고사항 -->
+                <div class="text-[10px] text-slate-500 pt-2 border-t border-slate-800 leading-tight">
+                    * G: 만유인력 상수, M: 태양 질량, r: 거리, a: 궤도 장반경, θ: 진근점이각.<br>
+                    * c₀: 혜성 고유 휘발성 기체 방출 계수, k₀: 혜성 고유 먼지 성분·입자 크기 상수.<br>
+                    * 먼지꼬리와 이온꼬리는 정성적 경향성을 나타내는 경험식을 적용합니다.
+                </div>
+            </aside>
+        </div>
+
+        <!-- 탐구 문제 창 (작고 드래그 가능하며 화면 조작을 방해하지 않음) -->
+        <div id="quiz-window" class="hidden absolute top-16 left-[340px] w-[360px] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl z-40 flex flex-col overflow-hidden">
+            <!-- 드래그 핸들 헤더 -->
+            <div id="quiz-header" class="bg-slate-800 px-4 py-2.5 flex items-center justify-between cursor-move border-b border-slate-700 select-none">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span class="text-xs font-bold text-slate-100">탐구 문제</span>
+                </div>
+                <button id="btn-close-quiz" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded hover:bg-slate-700 transition">닫기</button>
+            </div>
+
+            <!-- 문제 본문 영역 -->
+            <div class="p-4 space-y-3 max-h-[540px] overflow-y-auto custom-scrollbar">
+                <!-- 문제 번호 및 단계 -->
+                <div class="flex items-center justify-between">
+                    <span id="quiz-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">문제 1 · 기본</span>
+                    <span id="quiz-progress" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+                </div>
+
+                <!-- 문제 질문 -->
+                <div id="quiz-question" class="text-sm font-semibold text-slate-100 leading-snug"></div>
+
+                <!-- 보기 목록 -->
+                <div id="quiz-options" class="space-y-1.5"></div>
+
+                <!-- 정답 확인 및 결과/해설 -->
+                <div class="pt-1">
+                    <button id="btn-check-answer" class="w-full py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition">정답 확인</button>
+                </div>
+
+                <!-- 결과 및 해설 박스 (정답 확인 전에는 숨김) -->
+                <div id="quiz-feedback" class="hidden p-3 rounded-lg border text-xs space-y-1.5 leading-relaxed">
+                    <div id="quiz-result-text" class="font-bold"></div>
+                    <div id="quiz-explanation" class="text-slate-200 whitespace-pre-line"></div>
+                </div>
+
+                <!-- 전체 완료 요약 박스 -->
+                <div id="quiz-summary" class="hidden p-3 bg-slate-800/80 border border-slate-700 rounded-lg text-center space-y-2">
+                    <div class="text-xs text-slate-300">모든 탐구 문제를 완료했습니다!</div>
+                    <div id="quiz-score-text" class="text-base font-bold text-amber-400"></div>
+                    <button id="btn-retry-quiz" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition">다시 풀기</button>
+                </div>
+            </div>
+
+            <!-- 하단 이전/다음 네비게이션 -->
+            <div class="bg-slate-800/60 px-4 py-2 border-t border-slate-800 flex items-center justify-between">
+                <button id="btn-prev-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium rounded border border-slate-700 transition">이전</button>
+                <button id="btn-next-quiz" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium rounded border border-slate-700 transition">다음</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 창 (설명 버튼 클릭 시) -->
+    <div id="modal-info" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-slate-900 border border-slate-700 w-[560px] max-h-[82vh] rounded-xl p-6 shadow-2xl relative flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800 shrink-0">
+                <h3 class="text-lg font-bold text-slate-100">설명</h3>
+                <button id="btn-close-modal-top" class="text-slate-400 hover:text-white text-xs font-bold px-2 py-1 rounded hover:bg-slate-800 transition">닫기</button>
+            </div>
+            <div id="modal-info-content" class="text-sm text-slate-200 space-y-5 leading-relaxed overflow-y-auto custom-scrollbar pr-2">
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-sky-400">목적</h4>
+                    <p class="whitespace-pre-line">태양풍의 세기와 위치에 따른 혜성의 은하꼬리와 먼지꼬리의 변화를 혜성의 종류별로 확인한다.</p>
+                </section>
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-sky-400">원리와 수식</h4>
+                    <p class="whitespace-pre-line">태양풍 풍속과 위치에 따른 이온꼬리, 먼지꼬리 상수를 공식을 통해 계산한다.  계산한 값을 통해 이온꼬리와 먼지꼬리 길이를 계산한다.    $v=\sqrt{\frac{2GM}{r}-\frac{GM}{a}}$   활력방정식을 사용하여 공전속도도 계산한다.</p>
+                </section>
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-sky-400">사용 방법</h4>
+                    <p class="whitespace-pre-line">왼쪽 태양풍 속도 슬라이드를 조절하며 원하는 속도로 맞춘다. 혜성의 위치를 선택하고 싶다면 아래 슬라이드를 통해 조절한다. 그 후 확인하고 싶은 혜성을 검색하여 추가하거나 랜덤으로 추가한다. 가운데 시뮬레이션 화면에서 각 혜성의 이온꼬리와 먼지꼬리를 확인한다. 탐구문제를 풀 수도 있으며 오른쪽에 상세한 혜성 정보를 확인한다. 예) 왼쪽에서 긴반지름과 이심률을 바꾸고, 가운데 궤도와 오른쪽 속도 그래프를 본다. "탐구 문제" 버튼을 누르면 문제 3개를 풀어 볼 수 있다.</p>
+                </section>
+                <section class="space-y-1.5">
+                    <h4 class="text-base font-bold text-sky-400">한계점</h4>
+                    <p class="whitespace-pre-line">먼지꼬리와 이온꼬리의 길이 공식은 정성적 경향만 파악할 수 있는 물리적 오류가 있는 공식이다.  k0는 각 혜성이 가진 고유의 먼지 방출 활동성을 0.12~0.22 범위의 비례 상수로 단순화해 나타낸 수치이고 c0는 실제 혜성들의 활동성 서열만 반영하여 시뮬레이션용 경험식에 맞게 비례 스케일링한 값이다. 태양풍 풍속에 따른 혜성의 꼬리를 시뮬레이션에 나타내어 대략적인 경향성을 눈으로 확인하는 것을 목적으로 하되 정확한 꼬리의 길이는 나타내지 못한다는 한계가 있다.</p>
+                </section>
+            </div>
+            <div class="mt-5 pt-3 border-t border-slate-800 flex justify-end shrink-0">
+                <button id="btn-close-modal" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /*
+         * ===================================================================
+         * 천문학 혜성 꼬리 시뮬레이션 핵심 계산 수식 주석 (Physics Formulae)
+         * ===================================================================
+         * 1. 활력 방정식 (Vis-Viva Equation) - 공전 속도 계산:
+         *    v = \sqrt{ \frac{2GM}{r} - \frac{GM}{a} }
+         *    - G: 만유인력 상수 (6.67430e-11 m^3 kg^-1 s^-2)
+         *    - M: 태양 질량 (1.989e30 kg)
+         *    - r: 태양과 혜성 사이의 거리에 따른 수치 (m)
+         *    - a: 궤도 장반경 (Semi-major axis, m)
+         *
+         * 2. 먼지꼬리 길이 경험식 (Dust Tail Length):
+         *    Dust Tail Length = (먼지 성분·입자 크기에 따른 상수) x (혜성과 태양 거리)
+         *    L_dust = k_dust \cdot r \cdot (1 + v_{wind}/1000)
+         *
+         * 3. 이온꼬리 길이 경험식 (Ion Tail Length):
+         *    L_ion = c \cdot \frac{v_{wind}}{r^2}
+         * ===================================================================
+         */
+
+        const GM_SUN = 1.327e20; // m^3/s^2 (G * M_sun)
+        const AU_TO_M = 1.496e11; // 1 AU in meters
+
+        // 실제 존재하는 대표적인 천문학 혜성 데이터베이스 (실제 천체 매개변수 기반)
+        const REAL_COMETS_DB = [
+            { name: '1P/할리 혜성 (Halley)', e: 0.967, a: 17.8, color: '#10b981', dustFactor: 0.16, ionFactor: 0.00075 },
+            { name: '2P/엔케 혜성 (Encke)', e: 0.848, a: 2.21, color: '#f59e0b', dustFactor: 0.14, ionFactor: 0.00055 },
+            { name: '6P/디아레스트 (d\'Arrest)', e: 0.612, a: 3.49, color: '#ec4899', dustFactor: 0.15, ionFactor: 0.00062 },
+            { name: '9P/템펠 1호 (Tempel 1)', e: 0.517, a: 3.12, color: '#8b5cf6', dustFactor: 0.13, ionFactor: 0.00058 },
+            { name: '19P/보렐리 혜성 (Borrelly)', e: 0.624, a: 3.61, color: '#06b6d4', dustFactor: 0.15, ionFactor: 0.00068 },
+            { name: '67P/추류모프-게라시멘코', e: 0.641, a: 3.46, color: '#a855f7', dustFactor: 0.17, ionFactor: 0.00072 },
+            { name: '81P/빌트 2호 (Wild 2)', e: 0.538, a: 3.44, color: '#f43f5e', dustFactor: 0.14, ionFactor: 0.00060 },
+            { name: '103P/하틀리 2호 (Hartley 2)', e: 0.695, a: 3.47, color: '#eab308', dustFactor: 0.18, ionFactor: 0.00080 },
+            { name: 'C/1995 O1 (혜일-밥 혜성)', e: 0.995, a: 186.0, color: '#38bdf8', dustFactor: 0.22, ionFactor: 0.00110 },
+            { name: 'C/2020 F3 (네오와이즈 혜성)', e: 0.999, a: 350.0, color: '#34d399', dustFactor: 0.20, ionFactor: 0.00095 },
+            { name: 'C/2023 A3 (쯔진산-아틀라스)', e: 0.999, a: 400.0, color: '#fb923c', dustFactor: 0.21, ionFactor: 0.00105 }
+        ];
+
+        // 시뮬레이션 내 활성화된 혜성 목록 (기본 3가지)
+        let comets = [
+            { id: '1', name: '스타라이트 혜성', e: 0.65, a: 2.2, theta: 0, color: '#38bdf8', dustFactor: 0.15, ionFactor: 0.00075 },
+            { id: '2', name: '솔라리아 혜성', e: 0.55, a: 1.8, theta: 45, color: '#a855f7', dustFactor: 0.18, ionFactor: 0.00090 },
+            { id: '3', name: '스텔라 4호', e: 0.72, a: 2.5, theta: 120, color: '#ec4899', dustFactor: 0.12, ionFactor: 0.00060 }
+        ];
+
+        let selectedCometId = '1';
+        let zoomScale = 1.0; // Zoom factor
+        let currentAppScale = 1.0;
+
+        // 글로벌 시뮬레이션 상태
+        let state = {
+            solarWind: 450,       // km/s
+            isPlaying: false,     // 시뮬레이션 재생 여부
+            animId: null
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('sim-canvas');
+        const ctx = canvas.getContext('2d');
+        const appWrapper = document.getElementById('app-wrapper');
+
+        const btnStart = document.getElementById('btn-start');
+        const btnStop = document.getElementById('btn-stop');
+        const sliderSolarWind = document.getElementById('slider-solar-wind');
+        const valSolarWind = document.getElementById('val-solar-wind');
+        const sliderOrbitPos = document.getElementById('slider-orbit-pos');
+        const valOrbitPos = document.getElementById('val-orbit-pos');
+        const btnPerihelion = document.getElementById('btn-perihelion');
+        const btnAphelion = document.getElementById('btn-aphelion');
+
+        const btnZoomIn = document.getElementById('btn-zoom-in');
+        const btnZoomOut = document.getElementById('btn-zoom-out');
+        const btnZoomReset = document.getElementById('btn-zoom-reset');
+
+        const statusSim = document.getElementById('status-sim');
+        const overlayWind = document.getElementById('overlay-wind');
+
+        const cometListContainer = document.getElementById('comet-list-container');
+        const cometCountBadge = document.getElementById('comet-count-badge');
+        const btnAddRandomComet = document.getElementById('btn-add-random-comet');
+        const inputSearchComet = document.getElementById('input-search-comet');
+        const btnSearchAdd = document.getElementById('btn-search-add');
+
+        // 선택 혜성 수치 Output Elements
+        const dispCometName = document.getElementById('disp-comet-name');
+        const dispEccentricity = document.getElementById('disp-eccentricity');
+        const dispVelocity = document.getElementById('disp-velocity');
+        const dispIonAngle = document.getElementById('disp-ion-angle');
+        const dispDustAngle = document.getElementById('disp-dust-angle');
+        const dispIonConst = document.getElementById('disp-ion-const');
+        const dispDustConst = document.getElementById('disp-dust-const');
+
+        // Buttons & Modal
+        const btnQuiz = document.getElementById('btn-quiz');
+        const btnInfo = document.getElementById('btn-info');
+        const btnReset = document.getElementById('btn-reset');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const modalInfo = document.getElementById('modal-info');
+        const modalInfoContent = document.getElementById('modal-info-content');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnCloseModalTop = document.getElementById('btn-close-modal-top');
+
+        // 탐구 문제 데이터 (사용자 입력 원문 그대로 유지)
+        const QUIZ_DATA = [
+            {
+                number: 1,
+                stage: '기본',
+                question: '할리 혜성의 공전궤도 이심률은 몇일까요?',
+                options: [
+                    { label: '1. 0.55', value: '0.55' },
+                    { label: '2. 0.65', value: '0.65' },
+                    { label: '3. 0.72', value: '0.72' },
+                    { label: '4. 0.612', value: '0.612' },
+                    { label: '5. 0.967', value: '0.967' }
+                ],
+                answer: '0.967',
+                explanation: '헬리 혜성의 근일점 거리는 태양으로부터 약 8750만km.원일점 거리는 약 52억 6000만km .\n이심률 = 1- (r근일점 / a)\na=(r원일점+r근일점)/2 즉 a=   52억 6000만km, 이심률=0.967'
+            },
+            {
+                number: 2,
+                stage: '변화',
+                question: '할리 혜성의 위치가 원일점일 때와 근일점일 때 공전속도 차이는 어느정도인가?',
+                options: [
+                    { label: '1. 116', value: '116' },
+                    { label: '2. 130', value: '130' },
+                    { label: '3. 110.5', value: '110.5' }
+                ],
+                answer: '116',
+                explanation: '$v=\\sqrt{\\frac{2GM}{r}-\\frac{GM}{a}}$\n(타원궤도에서 임의의 점까지 거리가 r일 때 공전속도)활력방정식을 이용해 근일점일때와 원일점일때의 공전 속도를 앞서 구한 장반경과 이심률을 대입해 구한다.'
+            },
+            {
+                number: 3,
+                stage: '적용',
+                question: '할리 혜성의 위치가 근일점이면서 태양풍 풍속이 최소일 때 이온꼬리의 길이는?',
+                options: [
+                    { label: '1. 9.54', value: '9.54' },
+                    { label: '2. 10', value: '10' },
+                    { label: '3. 7.8', value: '7.8' }
+                ],
+                answer: '9.54',
+                explanation: '$L_{\\text{ion}}=c\\cdot\\left(\\frac{v_{\\text{wind}}}{r^2}\\right)$ 이 공식에 태양풍 풍속이 슬라이더 상 최소인 200과 근일점 거리를 대입한다. c의 상수가 태양과의 거리에 따라 달라질 것이다.'
+            }
+        ];
+
+        let quizState = {
+            currentIndex: 0,
+            selectedOptions: [null, null, null],
+            checked: [false, false, false]
+        };
+
+        // 탐구 문제 DOM 요소
+        const quizWindow = document.getElementById('quiz-window');
+        const quizHeader = document.getElementById('quiz-header');
+        const btnCloseQuiz = document.getElementById('btn-close-quiz');
+        const quizBadge = document.getElementById('quiz-badge');
+        const quizProgress = document.getElementById('quiz-progress');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizOptions = document.getElementById('quiz-options');
+        const btnCheckAnswer = document.getElementById('btn-check-answer');
+        const quizFeedback = document.getElementById('quiz-feedback');
+        const quizResultText = document.getElementById('quiz-result-text');
+        const quizExplanation = document.getElementById('quiz-explanation');
+        const quizSummary = document.getElementById('quiz-summary');
+        const quizScoreText = document.getElementById('quiz-score-text');
+        const btnRetryQuiz = document.getElementById('btn-retry-quiz');
+        const btnPrevQuiz = document.getElementById('btn-prev-quiz');
+        const btnNextQuiz = document.getElementById('btn-next-quiz');
+
+        // 화면 1280x720 스케일 맞춤 함수
+        function resizeApp() {
+            const targetWidth = 1280;
+            const targetHeight = 720;
+            const scaleX = window.innerWidth / targetWidth;
+            const scaleY = window.innerHeight / targetHeight;
+            currentAppScale = Math.min(scaleX, scaleY);
+            appWrapper.style.transform = `scale(${currentAppScale})`;
+        }
+
+        // KaTeX 수식 초기화
+        function renderMathFormulas() {
+            const eqVisViva = document.getElementById('eq-vis-viva');
+            const eqDustLength = document.getElementById('eq-dust-length');
+            const eqIonLength = document.getElementById('eq-ion-length');
+            const eqConstants = document.getElementById('eq-constants');
+
+            if (window.katex) {
+                katex.render("v = \\sqrt{\\frac{2GM}{r} - \\frac{GM}{a}}", eqVisViva, { displayMode: true, throwOnError: false });
+                katex.render("L_{\\text{dust}} = k_{\\text{dust}} \\cdot r \\cdot \\left(1 + \\frac{v_{\\text{wind}}}{1000}\\right)", eqDustLength, { displayMode: true, throwOnError: false });
+                katex.render("L_{\\text{ion}} = c \\cdot \\frac{v_{\\text{wind}}}{r^2}", eqIonLength, { displayMode: true, throwOnError: false });
+                katex.render("c = c_0 (1 + 0.1\\cos\\theta), \\quad k_{\\text{dust}} = k_0", eqConstants, { displayMode: true, throwOnError: false });
+            }
+        }
+
+        function resizeCanvas() {
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+        }
+
+        // 탐구 문제 렌더링 함수
+        function renderQuiz() {
+            const idx = quizState.currentIndex;
+            const item = QUIZ_DATA[idx];
+            const selectedVal = quizState.selectedOptions[idx];
+            const isChecked = quizState.checked[idx];
+
+            quizBadge.textContent = `문제 ${item.number} · ${item.stage}`;
+            quizProgress.textContent = `${idx + 1} / ${QUIZ_DATA.length}`;
+            quizQuestion.textContent = item.question;
+
+            // 보기 생성
+            quizOptions.innerHTML = '';
+            item.options.forEach(opt => {
+                const isSelected = selectedVal === opt.value;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                let btnClass = 'w-full text-left px-3 py-2 rounded-lg border text-xs transition flex items-center justify-between ';
+                if (isChecked) {
+                    if (opt.value === item.answer) {
+                        btnClass += 'bg-emerald-950/80 border-emerald-500 text-emerald-200 font-bold';
+                    } else if (isSelected) {
+                        btnClass += 'bg-rose-950/80 border-rose-500 text-rose-200';
+                    } else {
+                        btnClass += 'bg-slate-800/40 border-slate-800 text-slate-400';
+                    }
+                } else {
+                    if (isSelected) {
+                        btnClass += 'bg-sky-950/80 border-sky-500 text-white font-semibold';
+                    } else {
+                        btnClass += 'bg-slate-800/60 border-slate-700 text-slate-200 hover:bg-slate-800';
+                    }
+                }
+                btn.className = btnClass;
+                btn.textContent = opt.label;
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[idx]) return;
+                    quizState.selectedOptions[idx] = opt.value;
+                    renderQuiz();
+                });
+                quizOptions.appendChild(btn);
+            });
+
+            // 해설 표시 여부
+            if (isChecked) {
+                const isCorrect = selectedVal === item.answer;
+                quizFeedback.classList.remove('hidden');
+                if (isCorrect) {
+                    quizFeedback.className = 'p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-xs space-y-1.5 leading-relaxed';
+                    quizResultText.className = 'font-bold text-emerald-400';
+                    quizResultText.textContent = '정답입니다!';
+                } else {
+                    quizFeedback.className = 'p-3 rounded-lg border border-rose-500/40 bg-rose-950/40 text-xs space-y-1.5 leading-relaxed';
+                    quizResultText.className = 'font-bold text-rose-400';
+                    quizResultText.textContent = `틀렸습니다. (정답: ${item.answer})`;
+                }
+                quizExplanation.textContent = item.explanation;
+                if (window.renderMathInElement) {
+                    renderMathInElement(quizExplanation, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '$', right: '$', display: false }
+                        ],
+                        throwOnError: false
+                    });
+                }
+            } else {
+                quizFeedback.classList.add('hidden');
+            }
+
+            // 세 문제를 모두 풀었는지 확인
+            const allChecked = quizState.checked.every(Boolean);
+            if (allChecked) {
+                const correctCount = QUIZ_DATA.reduce((acc, q, i) => {
+                    return acc + (quizState.selectedOptions[i] === q.answer ? 1 : 0);
+                }, 0);
+                quizScoreText.textContent = `맞은 개수: ${correctCount} / ${QUIZ_DATA.length}개`;
+                quizSummary.classList.remove('hidden');
+            } else {
+                quizSummary.classList.add('hidden');
+            }
+
+            // 이전 / 다음 버튼 활성화 상태
+            btnPrevQuiz.disabled = idx === 0;
+            btnNextQuiz.disabled = idx === QUIZ_DATA.length - 1;
+        }
+
+        // 탐구 문제 창 드래그 기능 초기화
+        function initQuizDrag() {
+            let isDragging = false;
+            let startX = 0;
+            let startY = 0;
+            let initialLeft = 0;
+            let initialTop = 0;
+
+            quizHeader.addEventListener('mousedown', (e) => {
+                if (e.target === btnCloseQuiz) return;
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                initialLeft = quizWindow.offsetLeft;
+                initialTop = quizWindow.offsetTop;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = (e.clientX - startX) / currentAppScale;
+                const dy = (e.clientY - startY) / currentAppScale;
+
+                const maxLeft = appWrapper.clientWidth - quizWindow.offsetWidth;
+                const maxTop = appWrapper.clientHeight - quizWindow.offsetHeight;
+
+                const nextLeft = Math.max(0, Math.min(maxLeft, initialLeft + dx));
+                const nextTop = Math.max(56, Math.min(maxTop, initialTop + dy));
+
+                quizWindow.style.left = `${nextLeft}px`;
+                quizWindow.style.top = `${nextTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        }
+
+        // 혜성 리스트 UI 업데이트 (휴지통 삭제 버튼 포함)
+        function updateCometListUI() {
+            cometListContainer.innerHTML = '';
+            cometCountBadge.textContent = `${comets.length}개 활성`;
+
+            comets.forEach(c => {
+                const isSelected = c.id === selectedCometId;
+                const item = document.createElement('div');
+                item.className = `p-2 rounded-lg border text-xs cursor-pointer flex items-center justify-between transition ${
+                    isSelected 
+                        ? 'bg-sky-950/80 border-sky-500 text-white' 
+                        : 'bg-slate-800/40 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`;
+
+                item.innerHTML = `
+                    <div class="flex items-center space-x-2 truncate flex-1 mr-1" onclick="selectComet('${c.id}')">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${c.color}"></span>
+                        <div class="font-medium truncate">${c.name}</div>
+                    </div>
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <span class="text-[10px] text-slate-400 font-mono">e=${c.e.toFixed(2)}</span>
+                        <button class="delete-btn text-slate-500 hover:text-rose-400 p-1 rounded transition" title="삭제" onclick="deleteComet(event, '${c.id}')">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+
+                cometListContainer.appendChild(item);
+            });
+        }
+
+        // 혜성 선택
+        window.selectComet = function(id) {
+            selectedCometId = id;
+            const sel = comets.find(c => c.id === selectedCometId);
+            if (sel) {
+                sliderOrbitPos.value = Math.round(sel.theta % 360);
+                valOrbitPos.textContent = `${Math.round(sel.theta % 360)}°`;
+            }
+            updateCometListUI();
+        };
+
+        // 혜성 삭제
+        window.deleteComet = function(event, id) {
+            event.stopPropagation();
+            if (comets.length <= 1) {
+                alert('최소 1개 이상의 혜성이 유지되어야 합니다.');
+                return;
+            }
+            comets = comets.filter(c => c.id !== id);
+            if (selectedCometId === id) {
+                selectedCometId = comets[0].id;
+            }
+            updateCometListUI();
+        };
+
+        // 새로운 실제 존재 혜성 추가 함수
+        function addRealComet(targetCometData) {
+            let srcData = targetCometData;
+
+            if (!srcData) {
+                const existingNames = comets.map(c => c.name);
+                const available = REAL_COMETS_DB.filter(rc => !existingNames.includes(rc.name));
+                
+                if (available.length > 0) {
+                    srcData = available[Math.floor(Math.random() * available.length)];
+                } else {
+                    srcData = REAL_COMETS_DB[Math.floor(Math.random() * REAL_COMETS_DB.length)];
+                }
+            }
+
+            const newId = Date.now().toString();
+            const normalizedA = Math.min(Math.max(srcData.a, 1.8), 3.8);
+
+            comets.push({
+                id: newId,
+                name: srcData.name,
+                e: srcData.e,
+                a: normalizedA,
+                theta: Math.floor(Math.random() * 360),
+                color: srcData.color,
+                dustFactor: srcData.dustFactor || 0.15,
+                ionFactor: srcData.ionFactor || 0.00075
+            });
+
+            selectedCometId = newId;
+            updateCometListUI();
+        }
+
+        // 혜성 검색 및 추가 처리 (실제 DB 매칭)
+        function handleSearchAndAdd() {
+            const query = inputSearchComet.value.trim().toLowerCase();
+            if (!query) return;
+
+            const matched = REAL_COMETS_DB.find(rc => rc.name.toLowerCase().includes(query));
+
+            if (matched) {
+                addRealComet(matched);
+            } else {
+                addRealComet({
+                    name: `C/${inputSearchComet.value.trim()}`,
+                    e: parseFloat((Math.random() * 0.35 + 0.5).toFixed(3)),
+                    a: parseFloat((Math.random() * 1.5 + 2.0).toFixed(2)),
+                    color: '#38bdf8',
+                    dustFactor: 0.16,
+                    ionFactor: parseFloat((Math.random() * 0.0004 + 0.00055).toFixed(5))
+                });
+            }
+            inputSearchComet.value = '';
+        }
+
+        // 메인 Render Loop (개선된 몽글몽글 이온꼬리 & 부채꼴 먼지꼬리)
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width * 0.5;
+            const centerY = canvas.height * 0.5;
+            const baseScale = 80;
+            const scale = baseScale * zoomScale;
+
+            // Background Stars Grid
+            ctx.fillStyle = '#070b12';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 격자망 (Grid) Visual
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+            ctx.lineWidth = 1;
+            const gridSize = 40 * zoomScale;
+            for (let x = 0; x < canvas.width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            // 태양 (Sun) Draw
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 14 * Math.sqrt(zoomScale), 0, Math.PI * 2);
+            ctx.fillStyle = '#fbbf24';
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 25 * zoomScale;
+            ctx.fill();
+            ctx.restore();
+
+            let activeSelectedCometData = null;
+
+            // 모든 혜성 궤도 및 꼬리 렌더링
+            comets.forEach(comet => {
+                const isSelected = comet.id === selectedCometId;
+                const rad = (comet.theta * Math.PI) / 180;
+                const semiLatus = comet.a * (1 - comet.e * comet.e);
+                const r_au = semiLatus / (1 + comet.e * Math.cos(rad));
+
+                const cometX = centerX + r_au * Math.cos(rad) * scale;
+                const cometY = centerY + r_au * Math.sin(rad) * scale;
+                comet.screenX = cometX;
+                comet.screenY = cometY;
+
+                // 1. 공전 궤도 그려주기
+                ctx.beginPath();
+                ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.6)' : 'rgba(148, 163, 184, 0.15)';
+                ctx.lineWidth = isSelected ? 2 : 1;
+                if (!isSelected) ctx.setLineDash([3, 3]);
+
+                for (let deg = 0; deg <= 360; deg += 3) {
+                    const r_deg = (deg * Math.PI) / 180;
+                    const r_inst = semiLatus / (1 + comet.e * Math.cos(r_deg));
+                    const x = centerX + r_inst * Math.cos(r_deg) * scale;
+                    const y = centerY + r_inst * Math.sin(r_deg) * scale;
+                    if (deg === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 2. 물리 수식 계산
+                const r_m = r_au * AU_TO_M;
+                const a_m = comet.a * AU_TO_M;
+                const v_m_s = Math.sqrt(Math.max(0, GM_SUN * (2 / r_m - 1 / a_m)));
+                const v_km_s = v_m_s / 1000;
+
+                // 이온꼬리 길이 및 상수 c (L_ion = c * v_wind / r^2, c = c_0 * (1 + 0.1 * cos(theta)))
+                const c0 = comet.ionFactor || 0.00075;
+                const ionConstC = c0 * (1 + 0.1 * Math.cos(rad)); // 혜성 고유 휘발성 계수(c_0) 및 위치에 따른 상수 c
+                const ionLength_au = ionConstC * (state.solarWind / (r_au * r_au));
+                const dustLength_au = comet.dustFactor * r_au * (1 + state.solarWind / 1000);
+
+                const sunToCometAngle = Math.atan2(cometY - centerY, cometX - centerX);
+                // 이온꼬리 방향: 태양과 정반대 방향 (태양 -> 혜성 연장선)
+                const ionTailAngle = sunToCometAngle;
+
+                // 먼지꼬리 방향: 공전 궤도의 접선 반대 방향 (혜성이 지나온 궤적 방향)
+                // 극좌표 r(theta) = p / (1 + e*cos(theta)) 의 미분을 이용한 접선 벡터 계산
+                const dr_dtheta = (semiLatus * comet.e * Math.sin(rad)) / Math.pow(1 + comet.e * Math.cos(rad), 2);
+                const dx_dtheta = dr_dtheta * Math.cos(rad) - r_au * Math.sin(rad);
+                const dy_dtheta = dr_dtheta * Math.sin(rad) + r_au * Math.cos(rad);
+                // 공전 진행 방향(theta 증가 방향)의 반대 방향
+                const dustTailAngle = Math.atan2(-dy_dtheta, -dx_dtheta);
+
+                // 3. 먼지 꼬리 (Dust Tail - 공전 궤도 접선 반대 방향을 따르는 뚜렷한 삼각형 부채꼴)
+                const dustPixelLen = Math.min(Math.max(dustLength_au * scale * 2.1, 18), 340);
+                const spreadAngle = 0.22;
+                
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(cometX, cometY);
+                
+                const dustLeftX = cometX + Math.cos(dustTailAngle - spreadAngle) * dustPixelLen;
+                const dustLeftY = cometY + Math.sin(dustTailAngle - spreadAngle) * dustPixelLen;
+                const dustRightX = cometX + Math.cos(dustTailAngle + spreadAngle) * dustPixelLen;
+                const dustRightY = cometY + Math.sin(dustTailAngle + spreadAngle) * dustPixelLen;
+
+                ctx.lineTo(dustLeftX, dustLeftY);
+                ctx.quadraticCurveTo(
+                    cometX + Math.cos(dustTailAngle) * (dustPixelLen * 0.92), 
+                    cometY + Math.sin(dustTailAngle) * (dustPixelLen * 0.92), 
+                    dustRightX, dustRightY
+                );
+                ctx.closePath();
+
+                const dustGrad = ctx.createRadialGradient(cometX, cometY, 2, cometX, cometY, dustPixelLen);
+                dustGrad.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
+                dustGrad.addColorStop(0.35, 'rgba(245, 158, 11, 0.48)');
+                dustGrad.addColorStop(1, 'rgba(180, 83, 9, 0)');
+                ctx.fillStyle = dustGrad;
+                ctx.fill();
+                ctx.restore();
+
+                // 4. 이온 꼬리 (Ion Tail - 계산된 길이를 반영한 차분하고 뭉글뭉글한 구름 질감)
+                const ionPixelLen = Math.min(Math.max(ionLength_au * scale * 42, 16), 360);
+                const cloudPuffs = Math.max(14, Math.min(40, Math.round(ionPixelLen / 7)));
+                
+                ctx.save();
+                for (let i = 0; i < cloudPuffs; i++) {
+                    const progress = i / cloudPuffs;
+                    const dist = progress * ionPixelLen;
+                    
+                    // 구름처럼 뭉글거리는 다중 덩어리 배치
+                    const perpAngle = ionTailAngle + Math.PI / 2;
+                    const wobble = Math.sin(i * 1.9 + comet.theta * 0.04) * (3 + progress * 9);
+                    const pX = cometX + Math.cos(ionTailAngle) * dist + Math.cos(perpAngle) * wobble;
+                    const pY = cometY + Math.sin(ionTailAngle) * dist + Math.sin(perpAngle) * wobble;
+                    
+                    const radius = (6 + progress * 16) * Math.sqrt(zoomScale);
+                    const alpha = Math.max(0, (1 - progress * 0.82) * 0.34);
+
+                    const cloudGrad = ctx.createRadialGradient(pX, pY, radius * 0.15, pX, pY, radius);
+                    cloudGrad.addColorStop(0, `rgba(147, 197, 253, ${alpha})`);
+                    cloudGrad.addColorStop(0.55, `rgba(96, 165, 250, ${alpha * 0.65})`);
+                    cloudGrad.addColorStop(0.85, `rgba(71, 85, 105, ${alpha * 0.25})`);
+                    cloudGrad.addColorStop(1, 'rgba(30, 58, 138, 0)');
+
+                    ctx.beginPath();
+                    ctx.arc(pX, pY, radius, 0, Math.PI * 2);
+                    ctx.fillStyle = cloudGrad;
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 5. 혜성 핵 및 이름 태그
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cometX, cometY, isSelected ? 6 : 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = comet.color;
+                ctx.shadowBlur = 12;
+                ctx.fill();
+
+                if (isSelected) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(cometX, cometY, 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.font = isSelected ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
+                ctx.fillStyle = isSelected ? '#f8fafc' : '#94a3b8';
+                ctx.fillText(comet.name, cometX + 12, cometY - 8);
+                ctx.restore();
+
+                if (isSelected) {
+                    let ionDeg = ((ionTailAngle * 180 / Math.PI) + 360) % 360;
+                    let dustDeg = ((dustTailAngle * 180 / Math.PI) + 360) % 360;
+                    activeSelectedCometData = {
+                        name: comet.name,
+                        e: comet.e,
+                        v: v_km_s,
+                        ionAngleDeg: ionDeg,
+                        dustAngleDeg: dustDeg,
+                        ionC: ionConstC,
+                        dustK: comet.dustFactor
+                    };
+                }
+            });
+
+            if (activeSelectedCometData) {
+                dispCometName.textContent = activeSelectedCometData.name;
+                dispEccentricity.textContent = activeSelectedCometData.e.toFixed(3);
+                dispVelocity.textContent = `${activeSelectedCometData.v.toFixed(1)} km/s`;
+                dispIonAngle.textContent = `${activeSelectedCometData.ionAngleDeg.toFixed(1)}°`;
+                dispDustAngle.textContent = `${activeSelectedCometData.dustAngleDeg.toFixed(1)}°`;
+                dispIonConst.textContent = activeSelectedCometData.ionC.toFixed(5);
+                dispDustConst.textContent = activeSelectedCometData.dustK.toFixed(3);
+            }
+        }
+
+        // 애니메이션 루프
+        function animate() {
+            if (state.isPlaying) {
+                comets.forEach(comet => {
+                    const rad = (comet.theta * Math.PI) / 180;
+                    const semiLatus = comet.a * (1 - comet.e * comet.e);
+                    const r = semiLatus / (1 + comet.e * Math.cos(rad));
+                    const dTheta = 0.8 / (r * r);
+                    comet.theta = (comet.theta + dTheta) % 360;
+
+                    if (comet.id === selectedCometId) {
+                        sliderOrbitPos.value = Math.round(comet.theta);
+                        valOrbitPos.textContent = `${Math.round(comet.theta)}°`;
+                    }
+                });
+            }
+
+            draw();
+            state.animId = requestAnimationFrame(animate);
+        }
+
+        // 캔버스 클릭 선택 처리
+        function initCanvasClick() {
+            canvas.addEventListener('click', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = (e.clientX - rect.left) / currentAppScale;
+                const clickY = (e.clientY - rect.top) / currentAppScale;
+
+                let foundComet = null;
+                for (let c of comets) {
+                    if (c.screenX && c.screenY) {
+                        const dist = Math.hypot(clickX - c.screenX, clickY - c.screenY);
+                        if (dist < 25) {
+                            foundComet = c;
+                            break;
+                        }
+                    }
+                }
+
+                if (foundComet) {
+                    selectedCometId = foundComet.id;
+                    sliderOrbitPos.value = Math.round(foundComet.theta % 360);
+                    valOrbitPos.textContent = `${Math.round(foundComet.theta % 360)}°`;
+                    updateCometListUI();
+                }
+            });
+        }
+
+        // 이벤트 리스너 등록
+        function initEventListeners() {
+            // Start / Stop 버튼
+            btnStart.addEventListener('click', () => {
+                state.isPlaying = true;
+                statusSim.textContent = 'RUNNING';
+                statusSim.className = 'text-xs font-mono font-bold text-emerald-400';
+            });
+
+            btnStop.addEventListener('click', () => {
+                state.isPlaying = false;
+                statusSim.textContent = 'STOPPED';
+                statusSim.className = 'text-xs font-mono font-bold text-rose-400';
+            });
+
+            // 태양풍 슬라이더
+            sliderSolarWind.addEventListener('input', (e) => {
+                state.solarWind = parseFloat(e.target.value);
+                valSolarWind.textContent = `${state.solarWind} km/s`;
+                overlayWind.textContent = `${state.solarWind} km/s`;
+            });
+
+            // 선택 혜성 위치 슬라이더
+            sliderOrbitPos.addEventListener('input', (e) => {
+                const sel = comets.find(c => c.id === selectedCometId);
+                if (sel) {
+                    sel.theta = parseFloat(e.target.value);
+                    valOrbitPos.textContent = `${Math.round(sel.theta)}°`;
+                }
+            });
+
+            // 근일점 이동 버튼 (Perihelion: theta = 0°)
+            btnPerihelion.addEventListener('click', () => {
+                const sel = comets.find(c => c.id === selectedCometId);
+                if (sel) {
+                    sel.theta = 0;
+                    sliderOrbitPos.value = 0;
+                    valOrbitPos.textContent = '0°';
+                }
+            });
+
+            // 원일점 이동 버튼 (Aphelion: theta = 180°)
+            btnAphelion.addEventListener('click', () => {
+                const sel = comets.find(c => c.id === selectedCometId);
+                if (sel) {
+                    sel.theta = 180;
+                    sliderOrbitPos.value = 180;
+                    valOrbitPos.textContent = '180°';
+                }
+            });
+
+            // 캔버스 Zoom (+ / - / 리셋) 컨트롤
+            btnZoomIn.addEventListener('click', () => {
+                zoomScale = Math.min(zoomScale + 0.25, 2.5);
+            });
+            btnZoomOut.addEventListener('click', () => {
+                zoomScale = Math.max(zoomScale - 0.25, 0.4);
+            });
+            btnZoomReset.addEventListener('click', () => {
+                zoomScale = 1.0;
+            });
+
+            // 실제 혜성 추가 버튼
+            btnAddRandomComet.addEventListener('click', () => addRealComet());
+
+            // 검색어 기반 혜성 추가
+            btnSearchAdd.addEventListener('click', handleSearchAndAdd);
+            inputSearchComet.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') handleSearchAndAdd();
+            });
+
+            // 초기화 버튼
+            btnReset.addEventListener('click', () => {
+                comets = [
+                    { id: '1', name: '스타라이트 혜성', e: 0.65, a: 2.2, theta: 0, color: '#38bdf8', dustFactor: 0.15, ionFactor: 0.00075 },
+                    { id: '2', name: '솔라리아 혜성', e: 0.55, a: 1.8, theta: 45, color: '#a855f7', dustFactor: 0.18, ionFactor: 0.00090 },
+                    { id: '3', name: '스텔라 4호', e: 0.72, a: 2.5, theta: 120, color: '#ec4899', dustFactor: 0.12, ionFactor: 0.00060 }
+                ];
+                selectedCometId = '1';
+                zoomScale = 1.0;
+                state.solarWind = 450;
+                sliderSolarWind.value = 450;
+                valSolarWind.textContent = '450 km/s';
+                overlayWind.textContent = '450 km/s';
+                state.isPlaying = false;
+                statusSim.textContent = 'STOPPED';
+                statusSim.className = 'text-xs font-mono font-bold text-rose-400';
+                updateCometListUI();
+            });
+
+            // 탐구 문제 창 열기/닫기 및 제어
+            btnQuiz.addEventListener('click', () => {
+                quizWindow.classList.toggle('hidden');
+                if (!quizWindow.classList.contains('hidden')) {
+                    renderQuiz();
+                }
+            });
+
+            btnCloseQuiz.addEventListener('click', () => {
+                quizWindow.classList.add('hidden');
+            });
+
+            btnCheckAnswer.addEventListener('click', () => {
+                const idx = quizState.currentIndex;
+                if (quizState.selectedOptions[idx] === null) {
+                    alert('보기를 먼저 선택해 주세요.');
+                    return;
+                }
+                quizState.checked[idx] = true;
+                renderQuiz();
+            });
+
+            btnPrevQuiz.addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            });
+
+            btnNextQuiz.addEventListener('click', () => {
+                if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                }
+            });
+
+            btnRetryQuiz.addEventListener('click', () => {
+                quizState.currentIndex = 0;
+                quizState.selectedOptions = [null, null, null];
+                quizState.checked = [false, false, false];
+                renderQuiz();
+            });
+
+            // 모달
+            btnInfo.addEventListener('click', () => {
+                modalInfo.classList.remove('hidden');
+                if (window.renderMathInElement && modalInfoContent) {
+                    renderMathInElement(modalInfoContent, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '$', right: '$', display: false }
+                        ],
+                        throwOnError: false
+                    });
+                }
+            });
+            btnCloseModal.addEventListener('click', () => modalInfo.classList.add('hidden'));
+            btnCloseModalTop.addEventListener('click', () => modalInfo.classList.add('hidden'));
+
+            // 전체화면
+            btnFullscreen.addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen?.().catch(() => {});
+                } else {
+                    document.exitFullscreen?.().catch(() => {});
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                resizeApp();
+                resizeCanvas();
+            });
+        }
+
+        // 초기화 실행
+        window.onload = function() {
+            resizeApp();
+            resizeCanvas();
+            renderMathFormulas();
+            updateCometListUI();
+            initCanvasClick();
+            initEventListeners();
+            initQuizDrag();
+            animate();
+        };
+    </script>
+</body>
+</html>

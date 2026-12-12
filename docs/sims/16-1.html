@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>연주시차 공식 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <style>
+        * {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #060a14;
+            color: #f1f5f9;
+        }
+        .panel-card {
+            background-color: #0f1626;
+            border: 1px solid #1e293b;
+            border-radius: 1rem;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.8);
+            border-radius: 9999px;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: #263248;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+        }
+        .katex-gold .katex {
+            color: #fde047;
+        }
+        .katex-sky .katex {
+            color: #7dd3fc;
+        }
+        .katex-emerald .katex {
+            color: #6ee7b7;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+    <!-- 상단 제목 줄 -->
+    <header class="h-12 px-4 bg-[#0b1120] border-b border-slate-800/90 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500/25 to-sky-500/25 border border-indigo-400/40 flex items-center justify-center shadow-inner shrink-0" aria-hidden="true">
+                <svg class="w-4 h-4 text-amber-300 drop-shadow-[0_0_6px_rgba(253,224,71,0.5)]" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.25l2.89 5.86 6.46.94-4.67 4.55 1.1 6.44L12 17l-5.78 3.04 1.1-6.44-4.67-4.55 6.46-.94L12 2.25z"/>
+                </svg>
+            </div>
+            <h1 class="text-sm sm:text-base font-bold text-white truncate">
+                연주시차 공식 시뮬레이션
+            </h1>
+            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 shrink-0">
+                행성우주과학
+            </span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-open-quiz" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white shadow transition flex items-center gap-1.5 cursor-pointer">
+                <span>📝</span>
+                <span>탐구 문제</span>
+            </button>
+            <button id="btn-open-info" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                <span>ℹ️</span>
+                <span>설명</span>
+            </button>
+            <button id="btn-fullscreen" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                <span>⛶</span>
+                <span class="hidden sm:inline">전체화면</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 3열 레이아웃 -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 min-h-0 overflow-hidden">
+
+        <!-- 왼쪽 조작 패널 -->
+        <section class="lg:col-span-3 flex flex-col gap-2.5 min-h-0 overflow-y-auto custom-scroll">
+
+            <!-- 1. 관측 행성 및 공전궤도 반지름 (R) -->
+            <div class="panel-card p-3.5 shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-bold text-sky-400">1. 관측 행성 및 공전궤도 반지름 (R)</h2>
+                    <span id="label-R" class="text-xs font-bold text-amber-300">1.00 AU</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 mb-2.5">
+                    <button data-r="1.00" data-planet="지구" class="planet-btn py-1.5 text-xs font-bold rounded-lg bg-sky-500 text-white transition cursor-pointer">지구</button>
+                    <button data-r="1.52" data-planet="화성" class="planet-btn py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">화성</button>
+                    <button data-r="5.20" data-planet="목성" class="planet-btn py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">목성</button>
+                    <button data-r="9.58" data-planet="토성" class="planet-btn py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">토성</button>
+                </div>
+                <input id="slider-R" type="range" min="0.50" max="10.00" step="0.01" value="1.00" class="w-full">
+                <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                    <span>0.50 AU</span>
+                    <span>1.00 AU</span>
+                    <span>10.00 AU</span>
+                </div>
+            </div>
+
+            <!-- 2. 관측할 별 선택 -->
+            <div class="panel-card p-3.5 shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-bold text-sky-400">2. 관측할 별 선택</h2>
+                    <button id="btn-open-starmap" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-600/80 hover:bg-indigo-500 text-white transition cursor-pointer">
+                        🌌 별지도
+                    </button>
+                </div>
+                <select id="select-star" class="w-full bg-[#161f33] border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-sky-400 cursor-pointer"></select>
+                <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>별의 고유 거리:</span>
+                    <span id="label-star-d" class="font-semibold text-emerald-400">1.00 pc</span>
+                </div>
+            </div>
+
+            <!-- 3. 나만의 별 만들기 -->
+            <div class="panel-card p-3.5 flex-1 flex flex-col justify-between min-h-0">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <h2 class="text-xs font-bold text-purple-400">3. 나만의 별 만들기</h2>
+                        <span id="label-custom-p" class="text-xs font-bold text-purple-300">0.25″ (4.00pc)</span>
+                    </div>
+                    <input id="slider-custom-p" type="range" min="0.05" max="1.00" step="0.01" value="0.25" class="w-full">
+                    <div class="flex justify-between text-[11px] text-slate-400 mt-1 mb-2.5">
+                        <span>0.05″ (20pc)</span>
+                        <span>0.50″ (2pc)</span>
+                        <span>1.00″ (1pc)</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input id="input-custom-name" type="text" maxlength="12" placeholder="별 이름 (예: 우리별)" class="flex-1 min-w-0 bg-[#161f33] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-400">
+                        <button id="btn-add-star" class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition shrink-0 cursor-pointer">
+                            등록
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 등록된 나만의 별 목록 -->
+                <div class="mt-2.5 pt-2 border-t border-slate-800 flex-1 flex flex-col min-h-[48px]">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                        <span>등록된 나만의 별</span>
+                        <span id="custom-star-count">0개</span>
+                    </div>
+                    <div id="custom-star-list" class="flex-1 overflow-y-auto custom-scroll space-y-1 max-h-24">
+                        <div class="text-[11px] text-slate-500 text-center py-1.5">등록된 별이 없습니다.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 공전 관측 시뮬레이션 -->
+            <div class="panel-card p-3.5 shrink-0">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold text-slate-100">4. 공전 관측 시뮬레이션</h2>
+                    <span id="label-phase" class="text-xs font-bold text-sky-400">0.0개월 (0°)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-toggle-play" class="py-2.5 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold shadow transition cursor-pointer">
+                        ▶ 6개월 공전 시작
+                    </button>
+                    <button id="btn-step-half" class="py-2.5 px-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow transition cursor-pointer">
+                        ⏭ 6개월 이동
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 중앙 시뮬레이션 및 결과 영역 -->
+        <section class="lg:col-span-6 flex flex-col gap-3 min-h-0 overflow-hidden">
+            <!-- 메인 시뮬레이션 캔버스 -->
+            <div class="relative flex-1 bg-[#080d1a] border border-slate-800 rounded-2xl overflow-hidden min-h-[210px]">
+                <canvas id="simCanvas" class="w-full h-full block"></canvas>
+
+                <!-- 상단 좌측 상태 배지 -->
+                <div class="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none">
+                    <span class="px-2.5 py-1 rounded-lg bg-[#0f1626]/90 border border-slate-700/80 text-xs font-semibold text-slate-200">
+                        행성: <span id="badge-planet" class="text-amber-300">지구 (1.00 AU)</span>
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-[#0f1626]/90 border border-slate-700/80 text-xs font-semibold text-slate-200">
+                        대상 별: <span id="badge-star" class="text-sky-300">기준별 (1.00 pc)</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 6개월 공전 완료 시 나타나는 단계별 거리 계산 결과 창 -->
+            <div id="orbit-result-card" class="hidden panel-card p-3.5 border-emerald-500/60 bg-gradient-to-r from-[#0f192d] to-[#0d1f26] shadow-lg shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            6개월 공전 관측 완료
+                        </span>
+                        <h3 class="text-xs sm:text-sm font-bold text-white">단계별 연주시차 거리 계산 결과</h3>
+                    </div>
+                    <button id="btn-close-result" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+                        닫기 ✕
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div class="bg-[#080d1a]/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                        <span class="text-[11px] font-semibold text-sky-400 mb-1">1단계. 6개월 전체 시차 (2p)</span>
+                        <div id="step1-katex" class="katex-sky text-center font-bold py-0.5"></div>
+                    </div>
+                    <div class="bg-[#080d1a]/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                        <span class="text-[11px] font-semibold text-emerald-400 mb-1">2단계. 연주시차 (p = 2p ÷ 2)</span>
+                        <div id="step2-katex" class="katex-emerald text-center font-bold py-0.5"></div>
+                    </div>
+                    <div class="bg-[#080d1a]/90 border border-amber-500/40 rounded-xl p-2.5 flex flex-col justify-between">
+                        <span class="text-[11px] font-semibold text-amber-300 mb-1">3단계. 별까지의 거리 (d = R / p)</span>
+                        <div id="step3-katex" class="katex-gold text-center font-bold py-0.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 기본 수식 계산 카드 -->
+            <div class="panel-card p-3 shrink-0">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-sky-400">연주시차 거리 계산 공식</span>
+                    <span class="text-[11px] text-slate-400">p = (6개월 전체 시차) ÷ 2</span>
+                </div>
+                <div id="katex-formula" class="katex-gold bg-[#080d1a] border border-slate-800 rounded-xl py-2.5 px-3 text-center text-base sm:text-lg font-bold overflow-x-auto"></div>
+            </div>
+        </section>
+
+        <!-- 오른쪽 망원경 시야 · 수치 · 그래프 패널 -->
+        <section class="lg:col-span-3 flex flex-col gap-2.5 min-h-0 overflow-y-auto custom-scroll">
+
+            <!-- 망원경 관측 시야 -->
+            <div class="panel-card p-3 shrink-0">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h2 class="text-xs font-bold text-sky-400">🔭 망원경 관측 시야</h2>
+                    <span id="telescope-shift-label" class="text-[11px] font-semibold text-emerald-400">2p = 2.000″</span>
+                </div>
+                <div class="relative w-full h-20 bg-[#080d1a] border border-slate-800 rounded-xl overflow-hidden">
+                    <canvas id="telescopeCanvas" class="w-full h-full block"></canvas>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1.5">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>0개월</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>6개월</span>
+                    <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-300 inline-block"></span>배경 별</span>
+                </div>
+            </div>
+
+            <!-- 실시간 관측 수치 -->
+            <div class="panel-card p-3.5 shrink-0">
+                <h2 class="text-xs font-bold text-sky-400 mb-2.5">실시간 관측 수치</h2>
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between items-center pb-1.5 border-b border-slate-800">
+                        <span class="text-slate-400">공전궤도 반지름 (R)</span>
+                        <span id="stat-R" class="font-bold text-slate-100">1.00 AU</span>
+                    </div>
+                    <div class="flex justify-between items-center pb-1.5 border-b border-slate-800">
+                        <span class="text-slate-400">6개월 전체 시차 (2p)</span>
+                        <span id="stat-2p" class="font-bold text-slate-100">2.000 ″</span>
+                    </div>
+                    <div class="flex justify-between items-center pb-1">
+                        <span class="text-slate-400">연주시차 (p)</span>
+                        <span id="stat-p" class="font-bold text-emerald-400">1.000 ″</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-sky-950/50 border border-sky-500/40 flex justify-between items-center">
+                        <span class="font-bold text-slate-200">별까지의 거리 (d)</span>
+                        <span id="stat-d-pc" class="text-base font-extrabold text-amber-300">1.00 pc</span>
+                    </div>
+                    <div class="flex justify-between items-center pt-0.5">
+                        <span class="text-slate-400">광년 환산 거리</span>
+                        <span id="stat-d-ly" class="font-semibold text-slate-300">3.26 광년</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 공전궤도 반지름(R) - 연주시차(p) 관계 그래프 -->
+            <div class="panel-card p-3 flex-1 flex flex-col min-h-[145px]">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h2 class="text-xs font-bold text-sky-400">공전궤도 반지름(R) - 연주시차(p) 관계</h2>
+                    <span class="text-[10px] text-slate-400">정비례 직선</span>
+                </div>
+                <div class="relative flex-1 w-full bg-[#080d1a] border border-slate-800 rounded-xl overflow-hidden">
+                    <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 드래그 가능한 탐구 문제 창 -->
+    <div id="quiz-window" class="hidden fixed z-40 w-[365px] max-w-[92vw] max-h-[82vh] bg-[#0f1626]/95 border border-emerald-500/50 rounded-2xl shadow-2xl backdrop-blur-md flex flex-col overflow-hidden" style="left: 348px; top: 76px;">
+        <div id="quiz-header" class="px-4 py-2.5 bg-emerald-950/90 border-b border-emerald-500/30 flex items-center justify-between cursor-move shrink-0">
+            <span id="quiz-step-badge" class="text-xs font-bold text-emerald-300">문제 1. 기본</span>
+            <button id="btn-close-quiz" class="text-xs px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+                닫기 ✕
+            </button>
+        </div>
+        <div id="quiz-body" class="p-4 text-xs sm:text-[13px] text-slate-100 space-y-3 flex-1 min-h-0 overflow-y-auto custom-scroll"></div>
+        <div id="quiz-footer" class="px-4 py-2.5 bg-[#080d1a] border-t border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <button id="btn-quiz-prev" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-semibold cursor-pointer">
+                ◀ 이전
+            </button>
+            <button id="btn-quiz-check" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold cursor-pointer">
+                정답 확인
+            </button>
+            <button id="btn-quiz-next" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold cursor-pointer">
+                다음 ▶
+            </button>
+        </div>
+    </div>
+
+    <!-- 설명 모달 패널 -->
+    <div id="modal-info" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl max-h-[85vh] bg-[#0b1221] border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#0f1626] border-b border-slate-800 flex items-center justify-between shrink-0">
+                <h2 class="text-base font-bold text-sky-400">ℹ️ 시뮬레이션 설명</h2>
+                <button id="btn-close-info" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 cursor-pointer">
+                    닫기 ✕
+                </button>
+            </div>
+            <div id="info-content" class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm leading-relaxed text-slate-200">
+                <section class="panel-card p-4">
+                    <h3 class="text-sm font-bold text-amber-300 mb-2">목적</h3>
+                    <p>사용자들이 연주 시차 공식을 활용하여 거리를 구하는 방법이 어떻게 이루어지는지 다른 연주시차와 다른 공전 궤도 반지름에 대해서 어떤 차이가 발생하는지를 시각적으로 제시하여 수식에 대한 이해를 돕고자 함.</p>
+                </section>
+
+                <section class="panel-card p-4">
+                    <h3 class="text-sm font-bold text-sky-400 mb-2">원리와 수식</h3>
+                    <p>쓴 수식은 \(d = \frac{R}{p}\) 이고, d는 별까지의 거리, R은 별을 관측하는 행성의 공전 궤도 반지름, p는 연주시차이다. d의 단위는 pc, R의 단위는 AU, p의 단위는 ''다.</p>
+                </section>
+
+                <section class="panel-card p-4">
+                    <h3 class="text-sm font-bold text-emerald-400 mb-2">사용 방법</h3>
+                    <p>나의 시뮬레이터는 동일 별에 대해서 공전 궤도 반지름이 변하는 연주시차가 어떻게 변하는지를 1번 슬라이더로 조정하며 확인할 수 있고, 연주시차가 변한다면 별까지의 거리가 어떻게 되는지 나만의 별을 설정하여 3번 슬라이더로 조정하며 확인할 수 있다. 정해진 별로도 2번 창을 활용하여 사용해볼 수 있다. 나만의 별과 주어진 별들이 우주에서 어떻게 보일지 별지도를 볼 수도 있고, 공전 궤도 반지름과 연주시차의 관계를 오른쪽 아래의 그래프를 통해서 이해해볼 수 있다. 시뮬레이션을 다 사용해본 후에는 창 위의 초록색 버튼을 클릭하여 탐구 문제를 풀어보면 된다.</p>
+                </section>
+
+                <section class="panel-card p-4">
+                    <h3 class="text-sm font-bold text-rose-400 mb-2">한계점</h3>
+                    <div class="space-y-1.5">
+                        <p>1. 크기와 각도가 실제와 매우 달라서 오해할 수 있지만, 실제로는 각도가 화면에 제시한 것 보다 매우 작다.</p>
+                        <p>2. 지구에서 가장 가까운 별인 프록시마 센타우리조차 약 1.3pc 떨어져 있는 만큼, 확인용 기준별은 실존하지 않는 별이다.</p>
+                        <p>3. 실제로 모든 행성은 태양을 기준으로 원궤도로 공전하지 않고, 타원궤도로 공전한다.</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- 별지도 모달 -->
+    <div id="modal-starmap" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-[#0f1626] border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 bg-[#080d1a] border-b border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-indigo-300">🌌 태양계 주변 별지도</h2>
+                <button id="btn-close-starmap" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
+                    닫기 ✕
+                </button>
+            </div>
+            <div class="p-3.5 bg-[#080d1a]">
+                <canvas id="starmapCanvas" class="w-full h-96 rounded-xl border border-slate-800 block"></canvas>
+                <p class="text-[11px] text-slate-400 mt-2 text-center">동심원은 태양으로부터의 거리(pc)를 나타내며, 겹침 방지를 위해 별 이름은 바깥쪽 지시선으로 표시됩니다.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const presetStars = [
+            { id: 'ref', name: '기준별 (확인용)', d: 1.00, angle: -25, isCustom: false },
+            { id: 'proxima', name: '프록시마 센타우리', d: 1.30, angle: 35, isCustom: false },
+            { id: 'sirius', name: '시리우스', d: 2.64, angle: -65, isCustom: false },
+            { id: 'procyon', name: '프로키온', d: 3.51, angle: 110, isCustom: false },
+            { id: 'altair', name: '알타이르', d: 5.13, angle: -135, isCustom: false },
+            { id: 'vega', name: '베가', d: 7.68, angle: 155, isCustom: false },
+            { id: 'pollux', name: '폴룩스', d: 10.36, angle: 75, isCustom: false }
+        ];
+
+        const state = {
+            R: 1.00,
+            planetName: '지구',
+            selectedStarId: 'ref',
+            customStars: [],
+            phaseDeg: 0,
+            isPlaying: false,
+            lastTimestamp: 0,
+            resultDismissed: false
+        };
+
+        const quizData = [
+            {
+                step: '문제 1. 기본',
+                question: "화성에서 시리우스를 관측하면 그 연주시차가 0.576''으로 측정된다. 이 문장의 옳고 그름을 판별하라.",
+                options: ["O", "X"],
+                answer: "O",
+                explanation: "화성에서 관측한 시리우스의 연주시차는 0.576''이다."
+            },
+            {
+                step: '문제 2. 변화',
+                question: "문제 1에서 화성 (공전 궤도 반지름=1.52AU)에서 관측한 시리우스의 연주시차가 0.576''임을 알았다. 그렇다면 지구에서 시리우스를 관측한다면 그 연주시차를 계산하는 방법은 무엇인가?",
+                options: ["0.576''X1", "0.576''X1.52", "0.576''÷1.52", "0.676\"X1.23"],
+                answer: "0.576''÷1.52",
+                explanation: "연주시차 공식에 대해 같은 별을 관측하는 경우 별까지의 거리는 동일할 것이고, 공전 궤도 반지름이 연주시차에 비례하게 될 것이다. 문제에서 구하는 연주시차를 x라하면 1 : 1.52 = x : 0.576 이므로 x=0.576''÷1.52이다."
+            },
+            {
+                step: '문제 3. 적용',
+                question: "공전 궤도 반지름이 1pc인 지구에서 관측한 시리우스의 연주시차는 0.379''이다. 그렇다면 공전 궤도 반지름이 7pc인 어떤 행성에 대해서 시리우스의 연주시차는 얼마인가?",
+                options: ["2.633''", "2.653''", "1.222''", "4.334''"],
+                answer: "2.653''",
+                explanation: "연주시차 공식에 대해 거리가 일정한 경우 연주시차는 공전 궤도 반지름에 비례하므로 공전 궤도 반지름이 7pc인 어떤 행성에서 관측한 시리우스의 연주시차는 0.379''X7이다."
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selectedOptions: [null, null, null],
+            checked: [false, false, false],
+            completed: false
+        };
+
+        function getAllStars() {
+            return [...presetStars, ...state.customStars];
+        }
+
+        function getSelectedStar() {
+            return getAllStars().find(s => s.id === state.selectedStarId) || presetStars[0];
+        }
+
+        function getCurrentParallax() {
+            const star = getSelectedStar();
+            return state.R / star.d;
+        }
+
+        // 배경 별 위치 캐싱 (매 프레임 난수 계산 방지)
+        let bgStarsCache = [];
+        function generateBgStars(w, h) {
+            bgStarsCache = [];
+            for (let i = 0; i < 45; i++) {
+                bgStarsCache.push({
+                    x: ((i * 73) % 100) / 100 * w,
+                    y: ((i * 41) % 100) / 100 * h,
+                    r: (i % 3 === 0) ? 1.4 : 0.9,
+                    a: 0.25 + (i % 5) * 0.1
+                });
+            }
+        }
+
+        function resizeCanvases() {
+            const ids = ['simCanvas', 'telescopeCanvas', 'graphCanvas'];
+            const dpr = window.devicePixelRatio || 1;
+            ids.forEach(id => {
+                const canvas = document.getElementById(id);
+                if (!canvas) return;
+                const rect = canvas.parentElement.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    canvas.width = Math.floor(rect.width * dpr);
+                    canvas.height = Math.floor(rect.height * dpr);
+                    const ctx = canvas.getContext('2d');
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    if (id === 'simCanvas') generateBgStars(rect.width, rect.height);
+                }
+            });
+            drawSimulation();
+            drawTelescopePanel();
+            drawGraph();
+        }
+
+        // KaTeX 수식 렌더링 (값이 변경되었을 때만 갱신해 60fps 주사율 유지)
+        let lastKatexKey = '';
+        function renderKaTeX(force = false) {
+            if (typeof katex === 'undefined') return;
+            const p = getCurrentParallax();
+            const two_p = p * 2;
+            const d_pc = state.R / p;
+            const key = `${state.R.toFixed(2)}_${p.toFixed(3)}`;
+            if (!force && key === lastKatexKey) return;
+            lastKatexKey = key;
+
+            const el = document.getElementById('katex-formula');
+            if (el) {
+                const tex = `d = \\frac{R}{p} = \\frac{${state.R.toFixed(2)}}{${p.toFixed(3)}} = ${d_pc.toFixed(2)}\\,\\text{pc}`;
+                try {
+                    katex.render(tex, el, { throwOnError: false, displayMode: false });
+                } catch (e) {
+                    el.textContent = `d = ${state.R.toFixed(2)} / ${p.toFixed(3)} = ${d_pc.toFixed(2)} pc`;
+                }
+            }
+
+            const s1 = document.getElementById('step1-katex');
+            const s2 = document.getElementById('step2-katex');
+            const s3 = document.getElementById('step3-katex');
+            if (s1 && s2 && s3) {
+                try {
+                    katex.render(`2p = ${two_p.toFixed(3)}''`, s1, { throwOnError: false });
+                    katex.render(`p = \\frac{${two_p.toFixed(3)}''}{2} = ${p.toFixed(3)}''`, s2, { throwOnError: false });
+                    katex.render(`d = \\frac{${state.R.toFixed(2)}}{${p.toFixed(3)}} = ${d_pc.toFixed(2)}\\,\\text{pc}`, s3, { throwOnError: false });
+                } catch (e) {
+                    s1.textContent = `2p = ${two_p.toFixed(3)}''`;
+                    s2.textContent = `p = ${p.toFixed(3)}''`;
+                    s3.textContent = `d = ${d_pc.toFixed(2)} pc`;
+                }
+            }
+        }
+
+        // 6개월 공전 완료 결과 창 표시 여부 갱신
+        function updateOrbitResultCard() {
+            const card = document.getElementById('orbit-result-card');
+            if (!card) return;
+            const shouldShow = state.phaseDeg >= 179.9 && !state.resultDismissed;
+            const wasHidden = card.classList.contains('hidden');
+            if (shouldShow && wasHidden) {
+                card.classList.remove('hidden');
+                renderKaTeX(true);
+                requestAnimationFrame(resizeCanvases);
+            } else if (!shouldShow && !wasHidden) {
+                card.classList.add('hidden');
+                requestAnimationFrame(resizeCanvases);
+            }
+        }
+
+        function updateStarDropdown() {
+            const select = document.getElementById('select-star');
+            select.innerHTML = '';
+
+            const g1 = document.createElement('optgroup');
+            g1.label = '기본 제공 별';
+            presetStars.forEach(star => {
+                const opt = document.createElement('option');
+                opt.value = star.id;
+                opt.textContent = `${star.name} (${star.d.toFixed(2)} pc)`;
+                g1.appendChild(opt);
+            });
+            select.appendChild(g1);
+
+            if (state.customStars.length > 0) {
+                const g2 = document.createElement('optgroup');
+                g2.label = '나만의 별';
+                state.customStars.forEach(star => {
+                    const opt = document.createElement('option');
+                    opt.value = star.id;
+                    opt.textContent = `★ ${star.name} (${star.d.toFixed(2)} pc)`;
+                    g2.appendChild(opt);
+                });
+                select.appendChild(g2);
+            }
+
+            select.value = state.selectedStarId;
+            renderCustomStarList();
+        }
+
+        function renderCustomStarList() {
+            const listEl = document.getElementById('custom-star-list');
+            const countEl = document.getElementById('custom-star-count');
+            countEl.textContent = `${state.customStars.length}개`;
+
+            if (state.customStars.length === 0) {
+                listEl.innerHTML = `<div class="text-[11px] text-slate-500 text-center py-1.5">등록된 별이 없습니다.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            state.customStars.forEach(star => {
+                const isSelected = star.id === state.selectedStarId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-2 py-1 rounded-lg text-[11px] border ${isSelected ? 'bg-purple-950/60 border-purple-500/50 text-purple-200' : 'bg-[#161f33] border-slate-700/70 text-slate-300'}`;
+                row.innerHTML = `
+                    <button class="text-left flex-1 truncate font-medium hover:text-white cursor-pointer" data-select-id="${star.id}">
+                        ★ ${star.name} (${star.d.toFixed(2)}pc)
+                    </button>
+                    <button class="ml-1.5 text-rose-400 hover:text-rose-300 px-1 cursor-pointer" data-delete-id="${star.id}" title="삭제">✕</button>
+                `;
+                listEl.appendChild(row);
+            });
+
+            listEl.querySelectorAll('[data-select-id]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedStarId = btn.getAttribute('data-select-id');
+                    updateStarDropdown();
+                    updateUI(true);
+                });
+            });
+
+            listEl.querySelectorAll('[data-delete-id]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const delId = btn.getAttribute('data-delete-id');
+                    state.customStars = state.customStars.filter(s => s.id !== delId);
+                    if (state.selectedStarId === delId) state.selectedStarId = 'ref';
+                    updateStarDropdown();
+                    updateUI(true);
+                });
+            });
+        }
+
+        function updateUI(redrawGraph = false) {
+            const star = getSelectedStar();
+            const p = getCurrentParallax();
+            const two_p = p * 2;
+            const d_pc = star.d;
+            const d_ly = d_pc * 3.26;
+            const months = (state.phaseDeg / 180) * 6;
+
+            document.getElementById('label-R').textContent = `${state.R.toFixed(2)} AU`;
+            document.getElementById('slider-R').value = state.R.toFixed(2);
+            document.getElementById('label-star-d').textContent = `${d_pc.toFixed(2)} pc`;
+            document.getElementById('label-phase').textContent = `${months.toFixed(1)}개월 (${Math.round(state.phaseDeg)}°)`;
+
+            document.getElementById('badge-planet').textContent = `${state.planetName} (${state.R.toFixed(2)} AU)`;
+            document.getElementById('badge-star').textContent = `${star.name} (${d_pc.toFixed(2)} pc)`;
+
+            document.getElementById('stat-R').textContent = `${state.R.toFixed(2)} AU`;
+            document.getElementById('stat-2p').textContent = `${two_p.toFixed(3)} ″`;
+            document.getElementById('stat-p').textContent = `${p.toFixed(3)} ″`;
+            document.getElementById('stat-d-pc').textContent = `${d_pc.toFixed(2)} pc`;
+            document.getElementById('stat-d-ly').textContent = `${d_ly.toFixed(2)} 광년`;
+            document.getElementById('telescope-shift-label').textContent = `2p = ${two_p.toFixed(3)}″`;
+
+            document.querySelectorAll('.planet-btn').forEach(btn => {
+                const btnR = parseFloat(btn.getAttribute('data-r'));
+                if (Math.abs(btnR - state.R) < 0.01) {
+                    btn.className = 'planet-btn py-1.5 text-xs font-bold rounded-lg bg-sky-500 text-white transition cursor-pointer';
+                } else {
+                    btn.className = 'planet-btn py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer';
+                }
+            });
+
+            renderKaTeX();
+            updateOrbitResultCard();
+            drawSimulation();
+            drawTelescopePanel();
+            if (redrawGraph || !state.isPlaying) {
+                drawGraph();
+            }
+        }
+
+        // 중앙 시뮬레이션 캔버스 그리기
+        function drawSimulation() {
+            const canvas = document.getElementById('simCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            if (w <= 0 || h <= 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+
+            bgStarsCache.forEach(s => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${s.a})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            const star = getSelectedStar();
+            const p = getCurrentParallax();
+
+            const sunX = w * 0.22;
+            const sunY = h * 0.52;
+
+            const minOrbitPx = Math.min(24, h * 0.08);
+            const maxOrbitPx = Math.min(76, h * 0.26);
+            const orbitR = minOrbitPx + ((state.R - 0.5) / 9.5) * (maxOrbitPx - minOrbitPx);
+
+            const bgX = w * 0.88;
+            const minStarX = sunX + maxOrbitPx + 65;
+            const maxStarX = bgX - 65;
+            const clampedD = Math.min(Math.max(star.d, 1), 20);
+            const starX = minStarX + ((clampedD - 1) / 19) * Math.max(40, maxStarX - minStarX);
+            const starY = sunY;
+
+            // 배경 천구 점선
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.setLineDash([5, 5]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(bgX, 26);
+            ctx.lineTo(bgX, h - 24);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 11px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('배경 천구', bgX, 18);
+
+            [-0.33, -0.17, 0.0, 0.19, 0.34].forEach(off => {
+                ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+                ctx.beginPath();
+                ctx.arc(bgX, sunY + off * h, 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 행성 공전 궤도
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, orbitR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const pos0 = { x: sunX, y: sunY - orbitR };
+            const pos6 = { x: sunX, y: sunY + orbitR };
+            const theta = (-90 + state.phaseDeg) * (Math.PI / 180);
+            const curPos = {
+                x: sunX + orbitR * Math.cos(theta),
+                y: sunY + orbitR * Math.sin(theta)
+            };
+
+            const projectToBg = (px, py) => {
+                const t = (bgX - px) / (starX - px);
+                return py + t * (starY - py);
+            };
+
+            const proj0Y = projectToBg(pos0.x, pos0.y);
+            const proj6Y = projectToBg(pos6.x, pos6.y);
+            const projCurY = projectToBg(curPos.x, curPos.y);
+
+            // 0개월 / 6개월 기준 시선
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(pos0.x, pos0.y);
+            ctx.lineTo(bgX, proj0Y);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(pos6.x, pos6.y);
+            ctx.lineTo(bgX, proj6Y);
+            ctx.stroke();
+            ctx.restore();
+
+            // 태양-별 중심선
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+            ctx.setLineDash([2, 3]);
+            ctx.beginPath();
+            ctx.moveTo(sunX, sunY);
+            ctx.lineTo(bgX, starY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 현재 행성 시선
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(curPos.x, curPos.y);
+            ctx.lineTo(bgX, projCurY);
+            ctx.stroke();
+
+            // 배경 천구 겉보기 점
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(bgX, proj0Y, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.arc(bgX, proj6Y, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2p 브래킷
+            const c0 = Math.max(28, Math.min(h - 28, proj0Y));
+            const c6 = Math.max(28, Math.min(h - 28, proj6Y));
+            ctx.strokeStyle = '#f472b6';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(bgX + 8, c0);
+            ctx.lineTo(bgX + 14, c0);
+            ctx.lineTo(bgX + 14, c6);
+            ctx.lineTo(bgX + 8, c6);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f9a8d4';
+            ctx.font = 'bold 11px "Inter", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('2p', bgX + 18, (c0 + c6) / 2 + 4);
+
+            // 연주시차 p 각도 호
+            const angle0 = Math.atan2(pos0.y - starY, pos0.x - starX);
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(starX, starY, 32, Math.PI, angle0, false);
+            ctx.stroke();
+
+            ctx.fillStyle = '#6ee7b7';
+            ctx.font = 'bold 11px "Inter", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`p=${p.toFixed(2)}″`, starX - 36, starY - 8);
+
+            // 거리 d 표시
+            const dimY = sunY + orbitR + 24;
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sunX, dimY);
+            ctx.lineTo(starX, dimY);
+            ctx.stroke();
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '600 11px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`거리 d = ${star.d.toFixed(2)} pc`, (sunX + starX) / 2, dimY + 14);
+
+            // 태양
+            const sunGrad = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 18);
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(0.5, '#f59e0b');
+            sunGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = sunGrad;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+            ctx.fillText('태양', sunX, sunY + 20);
+
+            // 0개월, 6개월 위치
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(pos0.x, pos0.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = '600 10px "Noto Sans KR", sans-serif';
+            ctx.fillText('0개월', pos0.x, pos0.y - 9);
+
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.arc(pos6.x, pos6.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#6ee7b7';
+            ctx.fillText('6개월', pos6.x, pos6.y + 15);
+
+            // 현재 행성
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(curPos.x, curPos.y, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 관측 대상 별
+            const starGlow = ctx.createRadialGradient(starX, starY, 1, starX, starY, 16);
+            starGlow.addColorStop(0, '#ffffff');
+            starGlow.addColorStop(0.4, '#38bdf8');
+            starGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = starGlow;
+            ctx.beginPath();
+            ctx.arc(starX, starY, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(starX, starY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e0f2fe';
+            ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            ctx.fillText(star.name, starX, starY - 15);
+        }
+
+        // 오른쪽 상단 망원경 관측 시야
+        function drawTelescopePanel() {
+            const canvas = document.getElementById('telescopeCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            if (w <= 0 || h <= 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const cx = w / 2;
+            const cy = h / 2;
+            const two_p = getCurrentParallax() * 2;
+
+            [
+                { x: 0.14, y: 0.25, r: 1.5 },
+                { x: 0.24, y: 0.72, r: 1.8 },
+                { x: 0.36, y: 0.20, r: 1.2 },
+                { x: 0.66, y: 0.24, r: 1.6 },
+                { x: 0.78, y: 0.75, r: 1.5 },
+                { x: 0.86, y: 0.35, r: 1.3 }
+            ].forEach(s => {
+                ctx.fillStyle = 'rgba(203, 213, 225, 0.7)';
+                ctx.beginPath();
+                ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, 6);
+            ctx.lineTo(cx, h - 6);
+            ctx.moveTo(12, cy);
+            ctx.lineTo(w - 12, cy);
+            ctx.stroke();
+
+            const maxShiftPx = w * 0.36;
+            const halfShift = Math.min(maxShiftPx, Math.max(8, (two_p / 4.0) * maxShiftPx));
+            const leftX = cx - halfShift;
+            const rightX = cx + halfShift;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(244, 114, 182, 0.6)';
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(leftX, cy);
+            ctx.lineTo(rightX, cy);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(leftX, cy, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.arc(rightX, cy, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            const monthRatio = state.phaseDeg / 180;
+            const curStarX = leftX + (rightX - leftX) * monthRatio;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(curStarX, cy, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        // 오른쪽 하단 공전궤도 반지름(R) - 연주시차(p) 정비례 그래프 (축 고정)
+        function drawGraph() {
+            const canvas = document.getElementById('graphCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            if (w <= 0 || h <= 0) return;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 34;
+            const padR = 14;
+            const padT = 14;
+            const padB = 24;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+            if (plotW <= 10 || plotH <= 10) return;
+
+            const maxR = 10;
+            const maxP = 10;
+
+            const toX = r => padL + (r / maxR) * plotW;
+            const toY = p => padT + plotH - (p / maxP) * plotH;
+
+            // 격자선 및 눈금 (고정)
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.font = '10px "Inter", sans-serif';
+            ctx.fillStyle = '#94a3b8';
+
+            [0, 2, 4, 6, 8, 10].forEach(val => {
+                const gx = toX(val);
+                ctx.beginPath();
+                ctx.moveTo(gx, padT);
+                ctx.lineTo(gx, padT + plotH);
+                ctx.stroke();
+
+                ctx.textAlign = 'center';
+                ctx.fillText(val.toString(), gx, padT + plotH + 13);
+
+                const gy = toY(val);
+                ctx.beginPath();
+                ctx.moveTo(padL, gy);
+                ctx.lineTo(padL + plotW, gy);
+                ctx.stroke();
+
+                ctx.textAlign = 'right';
+                ctx.fillText(val.toString(), padL - 5, gy + 3);
+            });
+
+            // 축 제목
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '600 10px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('R (AU)', padL + plotW, padT + plotH + 22);
+            ctx.textAlign = 'left';
+            ctx.fillText('p (″)', padL + 4, padT + 10);
+
+            // 선택된 별의 거리에 따른 정비례 직선 (p = R / d)
+            const star = getSelectedStar();
+            const d = star.d;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padL, padT, plotW, plotH);
+            ctx.clip();
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(toX(0), toY(0));
+            ctx.lineTo(toX(maxR), toY(maxR / d));
+            ctx.stroke();
+            ctx.restore();
+
+            // 현재 관측 점
+            const curP = getCurrentParallax();
+            const clampedP = Math.min(maxP, Math.max(0, curP));
+            const dotX = toX(state.R);
+            const dotY = toY(clampedP);
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(dotX, padT + plotH);
+            ctx.lineTo(dotX, dotY);
+            ctx.lineTo(padL, dotY);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        // 별지도 모달 (지시선 기반 외부 라벨 배치로 글자 겹침 완벽 방지)
+        function drawStarMapModal() {
+            const canvas = document.getElementById('starmapCanvas');
+            if (!canvas) return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            canvas.width = Math.floor(rect.width * dpr);
+            canvas.height = Math.floor(rect.height * dpr);
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const w = rect.width;
+            const h = rect.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const maxRadius = Math.max(70, Math.min(cx - 148, cy - 26));
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 거리 동심원 (2, 5, 10, 20 pc)
+            [2, 5, 10, 20].forEach(d => {
+                const r = (d / 20) * maxRadius;
+                ctx.strokeStyle = 'rgba(71, 85, 105, 0.5)';
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = '#64748b';
+                ctx.font = '10px "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${d}pc`, cx, cy - r - 3);
+            });
+
+            // 중심 십자 보조선
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx - maxRadius, cy);
+            ctx.lineTo(cx + maxRadius, cy);
+            ctx.moveTo(cx, cy - maxRadius);
+            ctx.lineTo(cx, cy + maxRadius);
+            ctx.stroke();
+
+            // 중심 태양
+            const sunGlow = ctx.createRadialGradient(cx, cy, 1, cx, cy, 12);
+            sunGlow.addColorStop(0, '#fef08a');
+            sunGlow.addColorStop(0.5, '#f59e0b');
+            sunGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('태양', cx, cy + 15);
+
+            // 별 좌표 계산 및 좌/우 그룹 분리
+            const leftStars = [];
+            const rightStars = [];
+
+            getAllStars().forEach((s, idx) => {
+                const angleRad = ((s.angle !== undefined ? s.angle : idx * 47) * Math.PI) / 180;
+                const r = (Math.min(s.d, 20) / 20) * maxRadius;
+                const sx = cx + r * Math.cos(angleRad);
+                const sy = cy + r * Math.sin(angleRad);
+                const isSelected = s.id === state.selectedStarId;
+                const item = { star: s, sx, sy, isSelected };
+
+                if (Math.cos(angleRad) < -0.05) {
+                    leftStars.push(item);
+                } else {
+                    rightStars.push(item);
+                }
+            });
+
+            // 세로 위치(sy) 기준 정렬 후 겹치지 않도록 Y 간격 재배치
+            const layoutLabels = (items, side) => {
+                if (items.length === 0) return;
+                items.sort((a, b) => a.sy - b.sy);
+
+                const padY = 22;
+                const availH = h - padY * 2;
+                const minGap = Math.min(24, availH / Math.max(items.length, 1));
+
+                items.forEach((item, i) => {
+                    item.labelY = Math.max(padY, Math.min(h - padY, item.sy));
+                    if (i > 0 && item.labelY < items[i - 1].labelY + minGap) {
+                        item.labelY = items[i - 1].labelY + minGap;
+                    }
+                });
+
+                // 아래쪽 경계를 넘었을 경우 위쪽으로 역보정
+                if (items[items.length - 1].labelY > h - padY) {
+                    items[items.length - 1].labelY = h - padY;
+                    for (let i = items.length - 2; i >= 0; i--) {
+                        if (items[i].labelY > items[i + 1].labelY - minGap) {
+                            items[i].labelY = Math.max(padY, items[i + 1].labelY - minGap);
+                        }
+                    }
+                }
+
+                const outerX = side === 'right' ? cx + maxRadius + 16 : cx - maxRadius - 16;
+                const textAnchorX = side === 'right' ? outerX + 6 : outerX - 6;
+
+                items.forEach(item => {
+                    const { star, sx, sy, labelY, isSelected } = item;
+                    const color = isSelected ? '#38bdf8' : (star.isCustom ? '#c084fc' : '#94a3b8');
+                    const textColor = isSelected ? '#7dd3fc' : (star.isCustom ? '#e9d5ff' : '#e2e8f0');
+
+                    // 꺾은선 지시선 (별 위치 -> 바깥 기준선 -> 텍스트 앞)
+                    ctx.save();
+                    ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.85)' : 'rgba(148, 163, 184, 0.45)';
+                    ctx.lineWidth = isSelected ? 1.5 : 1;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.lineTo(outerX, labelY);
+                    ctx.lineTo(textAnchorX, labelY);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // 별 점 그리기
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, isSelected ? 5.5 : 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    if (isSelected) {
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+
+                    // 바깥쪽 별 이름 및 거리 텍스트
+                    const labelText = `${star.name} (${star.d.toFixed(2)}pc)`;
+                    ctx.font = isSelected ? 'bold 11px "Noto Sans KR", sans-serif' : '500 11px "Noto Sans KR", sans-serif';
+                    ctx.textAlign = side === 'right' ? 'left' : 'right';
+                    ctx.textBaseline = 'middle';
+
+                    const textW = ctx.measureText(labelText).width;
+                    const boxX = side === 'right' ? textAnchorX + 2 : textAnchorX - textW - 6;
+                    ctx.fillStyle = isSelected ? 'rgba(14, 116, 144, 0.35)' : 'rgba(15, 23, 42, 0.75)';
+                    ctx.fillRect(boxX, labelY - 9, textW + 6, 18);
+
+                    ctx.fillStyle = textColor;
+                    ctx.fillText(labelText, side === 'right' ? textAnchorX + 5 : textAnchorX - 3, labelY);
+                });
+            };
+
+            layoutLabels(leftStars, 'left');
+            layoutLabels(rightStars, 'right');
+        }
+
+        // 부드러운 60fps 공전 애니메이션
+        function animate(timestamp) {
+            if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
+            state.lastTimestamp = timestamp;
+
+            if (state.isPlaying) {
+                state.phaseDeg += dt * 60;
+                if (state.phaseDeg >= 180) {
+                    state.phaseDeg = 180;
+                    state.isPlaying = false;
+                    state.resultDismissed = false;
+                    document.getElementById('btn-toggle-play').textContent = '▶ 6개월 공전 시작';
+                }
+                updateUI(false);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // 탐구 문제 렌더링
+        function renderQuiz() {
+            const badgeEl = document.getElementById('quiz-step-badge');
+            const bodyEl = document.getElementById('quiz-body');
+            const prevBtn = document.getElementById('btn-quiz-prev');
+            const checkBtn = document.getElementById('btn-quiz-check');
+            const nextBtn = document.getElementById('btn-quiz-next');
+
+            if (quizState.completed) {
+                badgeEl.textContent = '탐구 문제 결과';
+                let correctCount = 0;
+                quizData.forEach((q, idx) => {
+                    if (quizState.selectedOptions[idx] === q.answer) correctCount++;
+                });
+
+                bodyEl.innerHTML = `
+                    <div class="text-center py-3 space-y-2">
+                        <div class="text-2xl">🎉</div>
+                        <div class="text-sm font-bold text-slate-100">모든 문제를 풀었습니다!</div>
+                        <div class="text-base font-extrabold text-emerald-400">맞은 개수: ${correctCount} / ${quizData.length}개</div>
+                    </div>
+                    <button id="btn-quiz-retry" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold cursor-pointer">
+                        🔄 다시 풀기
+                    </button>
+                `;
+                prevBtn.style.visibility = 'hidden';
+                checkBtn.style.visibility = 'hidden';
+                nextBtn.style.visibility = 'hidden';
+
+                document.getElementById('btn-quiz-retry').addEventListener('click', () => {
+                    quizState.currentIndex = 0;
+                    quizState.selectedOptions = [null, null, null];
+                    quizState.checked = [false, false, false];
+                    quizState.completed = false;
+                    renderQuiz();
+                });
+                return;
+            }
+
+            prevBtn.style.visibility = 'visible';
+            checkBtn.style.visibility = 'visible';
+            nextBtn.style.visibility = 'visible';
+
+            const idx = quizState.currentIndex;
+            const q = quizData[idx];
+            const selected = quizState.selectedOptions[idx];
+            const isChecked = quizState.checked[idx];
+
+            badgeEl.textContent = `${q.step} (${idx + 1}/${quizData.length})`;
+            prevBtn.disabled = idx === 0;
+            nextBtn.textContent = idx === quizData.length - 1 ? '결과 보기 ▶' : '다음 ▶';
+
+            const optionsHtml = q.options.map((opt, oIdx) => {
+                const isThisSelected = selected === opt;
+                let btnStyle = 'bg-slate-800/90 border-slate-700 text-slate-200 hover:bg-slate-700';
+                if (isChecked) {
+                    if (opt === q.answer) {
+                        btnStyle = 'bg-emerald-900/70 border-emerald-400 text-emerald-200 font-bold';
+                    } else if (isThisSelected && opt !== q.answer) {
+                        btnStyle = 'bg-rose-900/70 border-rose-400 text-rose-200';
+                    }
+                } else if (isThisSelected) {
+                    btnStyle = 'bg-sky-900/70 border-sky-400 text-sky-200 font-semibold';
+                }
+
+                return `
+                    <button data-opt-idx="${oIdx}" class="quiz-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg border text-xs transition cursor-pointer ${btnStyle}">
+                        ${oIdx + 1}. ${opt}
+                    </button>
+                `;
+            }).join('');
+
+            let feedbackHtml = '';
+            if (isChecked) {
+                const isCorrect = selected === q.answer;
+                feedbackHtml = `
+                    <div class="p-2.5 rounded-lg border ${isCorrect ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/60 border-rose-500/40 text-rose-200'} space-y-1">
+                        <div class="font-bold">${isCorrect ? '⭕ 정답입니다!' : `❌ 오답입니다. (정답: ${q.answer})`}</div>
+                        <div class="text-[11px] text-slate-200 leading-relaxed">${q.explanation}</div>
+                    </div>
+                `;
+            }
+
+            bodyEl.innerHTML = `
+                <div class="font-medium leading-relaxed text-slate-100">${q.question}</div>
+                <div class="space-y-1.5">${optionsHtml}</div>
+                ${feedbackHtml}
+            `;
+
+            bodyEl.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (quizState.checked[idx]) return;
+                    const oIdx = parseInt(btn.getAttribute('data-opt-idx'), 10);
+                    quizState.selectedOptions[idx] = q.options[oIdx];
+                    renderQuiz();
+                });
+            });
+        }
+
+        function initQuizDrag() {
+            const win = document.getElementById('quiz-window');
+            const header = document.getElementById('quiz-header');
+            let isDragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            const startDrag = (clientX, clientY) => {
+                const rect = win.getBoundingClientRect();
+                win.style.bottom = 'auto';
+                win.style.right = 'auto';
+                win.style.left = `${rect.left}px`;
+                win.style.top = `${rect.top}px`;
+                isDragging = true;
+                offsetX = clientX - rect.left;
+                offsetY = clientY - rect.top;
+            };
+
+            const onDrag = (clientX, clientY) => {
+                if (!isDragging) return;
+                const maxX = window.innerWidth - win.offsetWidth;
+                const maxY = window.innerHeight - win.offsetHeight;
+                win.style.left = `${Math.max(0, Math.min(maxX, clientX - offsetX))}px`;
+                win.style.top = `${Math.max(0, Math.min(maxY, clientY - offsetY))}px`;
+            };
+
+            header.addEventListener('mousedown', e => {
+                if (e.target.closest('button')) return;
+                startDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', e => onDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            header.addEventListener('touchstart', e => {
+                if (e.target.closest('button')) return;
+                startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', e => {
+                if (!isDragging) return;
+                onDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', () => { isDragging = false; });
+        }
+
+        function initEvents() {
+            document.querySelectorAll('.planet-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.R = parseFloat(btn.getAttribute('data-r'));
+                    state.planetName = btn.getAttribute('data-planet');
+                    updateUI(true);
+                });
+            });
+
+            document.getElementById('slider-R').addEventListener('input', e => {
+                state.R = parseFloat(e.target.value);
+                const match = [
+                    { r: 1.00, name: '지구' },
+                    { r: 1.52, name: '화성' },
+                    { r: 5.20, name: '목성' },
+                    { r: 9.58, name: '토성' }
+                ].find(p => Math.abs(p.r - state.R) < 0.02);
+                state.planetName = match ? match.name : '사용자 행성';
+                updateUI(true);
+            });
+
+            document.getElementById('select-star').addEventListener('change', e => {
+                state.selectedStarId = e.target.value;
+                updateUI(true);
+            });
+
+            document.getElementById('slider-custom-p').addEventListener('input', e => {
+                const pVal = parseFloat(e.target.value);
+                const dVal = 1.0 / pVal;
+                document.getElementById('label-custom-p').textContent = `${pVal.toFixed(2)}″ (${dVal.toFixed(2)}pc)`;
+            });
+
+            document.getElementById('btn-add-star').addEventListener('click', () => {
+                const pVal = parseFloat(document.getElementById('slider-custom-p').value);
+                const dVal = 1.0 / pVal;
+                const inputEl = document.getElementById('input-custom-name');
+                const starName = inputEl.value.trim() || `나만의 별 ${state.customStars.length + 1}`;
+                const newId = `custom_${Date.now()}`;
+
+                state.customStars.push({
+                    id: newId,
+                    name: starName,
+                    d: dVal,
+                    angle: (state.customStars.length * 53 + 20) % 360,
+                    isCustom: true
+                });
+                state.selectedStarId = newId;
+                inputEl.value = '';
+                updateStarDropdown();
+                updateUI(true);
+            });
+
+            document.getElementById('btn-toggle-play').addEventListener('click', () => {
+                if (state.phaseDeg >= 180) {
+                    state.phaseDeg = 0;
+                }
+                state.resultDismissed = false;
+                state.isPlaying = !state.isPlaying;
+                state.lastTimestamp = 0;
+                document.getElementById('btn-toggle-play').textContent = state.isPlaying ? '⏸ 일시정지' : '▶ 6개월 공전 시작';
+                updateUI(false);
+            });
+
+            document.getElementById('btn-step-half').addEventListener('click', () => {
+                state.isPlaying = false;
+                document.getElementById('btn-toggle-play').textContent = '▶ 6개월 공전 시작';
+                state.phaseDeg = state.phaseDeg < 180 ? 180 : 0;
+                if (state.phaseDeg >= 180) state.resultDismissed = false;
+                updateUI(false);
+            });
+
+            document.getElementById('btn-close-result').addEventListener('click', () => {
+                state.resultDismissed = true;
+                updateOrbitResultCard();
+            });
+
+            document.getElementById('btn-open-quiz').addEventListener('click', () => {
+                const win = document.getElementById('quiz-window');
+                win.classList.remove('hidden');
+                const maxLeft = Math.max(12, window.innerWidth - win.offsetWidth - 16);
+                if (win.offsetLeft > maxLeft) {
+                    win.style.left = `${maxLeft}px`;
+                }
+                renderQuiz();
+            });
+            document.getElementById('btn-close-quiz').addEventListener('click', () => {
+                document.getElementById('quiz-window').classList.add('hidden');
+            });
+            document.getElementById('btn-quiz-prev').addEventListener('click', () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            });
+            document.getElementById('btn-quiz-check').addEventListener('click', () => {
+                const idx = quizState.currentIndex;
+                if (!quizState.selectedOptions[idx]) return;
+                quizState.checked[idx] = true;
+                renderQuiz();
+            });
+            document.getElementById('btn-quiz-next').addEventListener('click', () => {
+                if (quizState.currentIndex < quizData.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                } else {
+                    quizState.completed = true;
+                    renderQuiz();
+                }
+            });
+
+            document.getElementById('btn-open-info').addEventListener('click', () => {
+                document.getElementById('modal-info').classList.remove('hidden');
+                if (typeof renderMathInElement === 'function') {
+                    renderMathInElement(document.getElementById('info-content'), {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '\\(', right: '\\)', display: false }
+                        ],
+                        throwOnError: false
+                    });
+                }
+            });
+            document.getElementById('btn-close-info').addEventListener('click', () => {
+                document.getElementById('modal-info').classList.add('hidden');
+            });
+
+            document.getElementById('btn-open-starmap').addEventListener('click', () => {
+                document.getElementById('modal-starmap').classList.remove('hidden');
+                drawStarMapModal();
+            });
+            document.getElementById('btn-close-starmap').addEventListener('click', () => {
+                document.getElementById('modal-starmap').classList.add('hidden');
+            });
+
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            });
+
+            window.addEventListener('resize', resizeCanvases);
+        }
+
+        window.onload = function () {
+            updateStarDropdown();
+            initEvents();
+            initQuizDrag();
+            resizeCanvases();
+            updateUI(true);
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

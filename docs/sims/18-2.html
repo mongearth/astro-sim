@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>별의 공간 운동과 위치 예측 시뮬레이션</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- KaTeX CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input[type="number"],
+    input[type="text"] {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #040814;
+      font-family: 'Noto Sans KR', sans-serif;
+      color: #f1f5f9;
+    }
+
+    /* 1280x720 고정 비율 스테이지 컨테이너 */
+    #viewport-wrapper {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #0d1938 0%, #040814 100%);
+    }
+
+    #app-stage {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      transform-origin: center center;
+      background: linear-gradient(145deg, #070d1f 0%, #0b142e 55%, #080f24 100%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 커스텀 슬라이더 스타일 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid transparent;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="range"]:hover,
+    input[type="range"]:focus,
+    input[type="range"].active-key-slider {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+      transition: transform 0.12s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* 스크롤바 최소화 (내부 시트 및 설명 모달 전용) */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.4);
+      border-radius: 999px;
+    }
+
+    .katex {
+      font-size: 0.98em;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport-wrapper">
+    <div id="app-stage">
+      <!-- 상단 제목 줄 -->
+      <header class="h-12 px-5 bg-[#091128]/95 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] shrink-0"></div>
+          <h1 class="text-[17px] font-extrabold tracking-tight text-white truncate">
+            별의 공간 운동과 위치 예측 시뮬레이션
+          </h1>
+          <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-950/90 text-indigo-300 border border-indigo-700/60 whitespace-nowrap shrink-0">
+            행성우주과학
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-verify" class="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer">
+            확인용 값 (Z축 180°)
+          </button>
+          <button id="btn-open-quiz" class="px-3 py-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/50 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer">
+            탐구 문제
+          </button>
+          <button id="btn-open-help" class="px-3 py-1.5 bg-sky-600/25 hover:bg-sky-600/40 text-sky-200 border border-sky-500/50 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer">
+            설명
+          </button>
+          <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer">
+            초기화
+          </button>
+          <button id="btn-fullscreen" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer shadow">
+            전체화면
+          </button>
+        </div>
+      </header>
+
+      <!-- 메인 3단 본문 영역 -->
+      <main class="flex-1 grid grid-cols-12 gap-3 p-3 overflow-hidden">
+        <!-- 왼쪽 조작판 (3칸) -->
+        <section class="col-span-3 bg-[#0b132b]/90 border border-slate-800/90 rounded-xl p-2.5 flex flex-col justify-between overflow-hidden">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <h2 class="text-sm font-bold text-sky-300">관측 및 운동 변인 조작</h2>
+              <span class="text-[10px] text-slate-400">마우스·방향키 조절</span>
+            </div>
+
+            <!-- 시선 속도 -->
+            <div class="bg-slate-900/75 p-2 rounded-lg border border-slate-800/80">
+              <div class="flex justify-between items-center mb-0.5">
+                <label for="slider-vr" class="text-xs font-bold text-rose-300">시선 속도 (<span class="katex-inline" data-expr="v_r"></span>)</label>
+                <span id="val-vr" class="text-xs font-extrabold text-white">60 km/s</span>
+              </div>
+              <input id="slider-vr" type="range" min="-300" max="300" step="5" value="60" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>-300 (접근)</span>
+                <span>0</span>
+                <span>+300 (후퇴)</span>
+              </div>
+            </div>
+
+            <!-- 접선 속도 -->
+            <div class="bg-slate-900/75 p-2 rounded-lg border border-slate-800/80">
+              <div class="flex justify-between items-center mb-0.5">
+                <label for="slider-vt" class="text-xs font-bold text-emerald-300">접선 속도 (<span class="katex-inline" data-expr="v_t"></span>)</label>
+                <span id="val-vt" class="text-xs font-extrabold text-white">80 km/s</span>
+              </div>
+              <input id="slider-vt" type="range" min="0" max="300" step="5" value="80" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>0 km/s</span>
+                <span>150</span>
+                <span>300 km/s</span>
+              </div>
+            </div>
+
+            <!-- 별의 초기 위치 (X, Y, Z) 직접 입력 -->
+            <div class="bg-slate-900/75 p-2 rounded-lg border border-slate-800/80">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-amber-300">초기 위치 좌표 (pc)</span>
+                <span class="text-[10px] text-slate-400">직접 입력</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <label class="flex items-center bg-slate-950 border border-slate-700 rounded px-1.5 py-1 focus-within:border-red-400">
+                  <span class="text-[10px] font-bold text-red-300 mr-1">X</span>
+                  <input id="input-init-x" type="number" step="1" value="0" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none text-right" />
+                </label>
+                <label class="flex items-center bg-slate-950 border border-slate-700 rounded px-1.5 py-1 focus-within:border-emerald-400">
+                  <span class="text-[10px] font-bold text-emerald-300 mr-1">Y</span>
+                  <input id="input-init-y" type="number" step="1" value="20" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none text-right" />
+                </label>
+                <label class="flex items-center bg-slate-950 border border-slate-700 rounded px-1.5 py-1 focus-within:border-blue-400">
+                  <span class="text-[10px] font-bold text-blue-300 mr-1">Z</span>
+                  <input id="input-init-z" type="number" step="1" value="0" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none text-right" />
+                </label>
+              </div>
+            </div>
+
+            <!-- 3차원 이동 각도 (X, Y, Z) -->
+            <div class="bg-slate-900/75 p-2 rounded-lg border border-slate-800/80 space-y-1.5">
+              <div class="text-xs font-bold text-sky-300">3차원 공간 회전 각도</div>
+
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5">
+                  <span class="text-red-300 font-semibold">X축 회전 각도</span>
+                  <span id="val-ang-x" class="font-bold text-white">0°</span>
+                </div>
+                <input id="slider-ang-x" type="range" min="0" max="360" step="5" value="0" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5">
+                  <span class="text-emerald-300 font-semibold">Y축 회전 각도</span>
+                  <span id="val-ang-y" class="font-bold text-white">0°</span>
+                </div>
+                <input id="slider-ang-y" type="range" min="0" max="360" step="5" value="0" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5">
+                  <span class="text-blue-300 font-semibold">Z축 회전 각도</span>
+                  <span id="val-ang-z" class="font-bold text-white">0°</span>
+                </div>
+                <input id="slider-ang-z" type="range" min="0" max="360" step="5" value="0" />
+              </div>
+            </div>
+
+            <!-- 경과 시간 -->
+            <div class="bg-slate-900/75 p-2 rounded-lg border border-slate-800/80">
+              <div class="flex justify-between items-center mb-0.5">
+                <label for="slider-time" class="text-xs font-bold text-amber-300">경과 시간 (<span class="katex-inline" data-expr="t"></span>)</label>
+                <span id="val-time" class="text-xs font-extrabold text-amber-200">0 년</span>
+              </div>
+              <input id="slider-time" type="range" min="0" max="100000" step="500" value="0" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                <span>0 년</span>
+                <span>50,000 년</span>
+                <span>100,000 년</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 재생 / 정지 버튼 -->
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+            <button id="btn-play" class="py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-lg shadow transition cursor-pointer">
+              ▶ 운동 시작
+            </button>
+            <button id="btn-pause" class="py-1.5 bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-xs rounded-lg shadow transition cursor-pointer">
+              ⏸ 운동 정지
+            </button>
+          </div>
+        </section>
+
+        <!-- 가운데 시뮬레이션 캔버스 (6칸) -->
+        <section class="col-span-6 bg-[#070d1f] border border-slate-800/90 rounded-xl relative flex flex-col overflow-hidden">
+          <!-- 캔버스 영역 래퍼 -->
+          <div class="relative flex-1 min-h-0 overflow-hidden">
+            <!-- 캔버스 상단 오버레이 바 -->
+            <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+              <div class="flex items-center gap-2 bg-slate-950/80 border border-slate-700/80 px-3 py-1.5 rounded-lg backdrop-blur-sm">
+                <span id="view-mode-badge" class="text-xs font-bold text-sky-300">🌌 3D 우주 공간 시점 (드래그: 3D 축 회전 · 휠: 확대/축소)</span>
+              </div>
+
+              <button id="btn-toggle-view" class="pointer-events-auto px-3 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white border border-indigo-400/50 rounded-lg text-xs font-bold shadow-lg transition whitespace-nowrap cursor-pointer">
+                🔭 지구 관점 보기
+              </button>
+            </div>
+
+            <!-- 실시간 좌표 배지 (좌측 하단) -->
+            <div class="absolute bottom-3 left-3 z-10 bg-slate-950/85 border border-slate-700/80 px-3 py-2 rounded-lg backdrop-blur-sm pointer-events-none">
+              <div id="live-init-coord-label" class="text-[10px] text-slate-400 font-semibold mb-0.5">별의 실시간 3차원 위치 좌표 (초기: 0.00, 20.00, 0.00 pc)</div>
+              <div id="live-coord-text" class="text-xs font-extrabold text-amber-300 tracking-wide">
+                X: 0.00 pc | Y: +20.00 pc | Z: 0.00 pc
+              </div>
+            </div>
+
+            <!-- 지구 관점 해설 카드 (지구 관점 활성화 시 표시) -->
+            <div id="earth-narrative-card" class="hidden absolute top-14 right-3 z-10 w-64 bg-slate-950/90 border border-indigo-500/50 p-3 rounded-xl shadow-xl backdrop-blur-sm pointer-events-none">
+              <div class="text-xs font-bold text-indigo-300 mb-1">지구 관측자 시점 해석</div>
+              <p id="earth-narrative-text" class="text-[11px] leading-relaxed text-slate-200"></p>
+            </div>
+
+            <!-- 메인 시뮬레이션 캔버스 -->
+            <div id="space-canvas-wrap" class="w-full h-full">
+              <canvas id="space-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+            </div>
+          </div>
+
+          <!-- 3차원 평면 하단 X, Y, Z축 방향 이동 컨트롤 바 -->
+          <div id="cam-pan-bar" class="px-3 py-2 bg-[#091128]/95 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-red-300">X축</span>
+              <button data-pan-axis="x" data-pan-dir="-1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-red-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">◀ -X</button>
+              <button data-pan-axis="x" data-pan-dir="1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-red-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">+X ▶</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-emerald-300">Y축</span>
+              <button data-pan-axis="y" data-pan-dir="-1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-emerald-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">▼ -Y</button>
+              <button data-pan-axis="y" data-pan-dir="1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-emerald-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">+Y ▲</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-blue-300">Z축</span>
+              <button data-pan-axis="z" data-pan-dir="-1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-blue-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">⬇ -Z</button>
+              <button data-pan-axis="z" data-pan-dir="1" class="pan-btn px-2 py-1 bg-slate-800 hover:bg-blue-900/60 text-slate-100 border border-slate-700 rounded text-[11px] font-bold cursor-pointer transition">+Z ⬆</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button id="btn-focus-star" class="px-2 py-1 bg-amber-600/25 hover:bg-amber-600/40 text-amber-200 border border-amber-500/40 rounded text-[11px] font-bold cursor-pointer transition whitespace-nowrap">
+                ★ 별 중심
+              </button>
+              <button id="btn-center-origin" class="px-2 py-1 bg-sky-600/25 hover:bg-sky-600/40 text-sky-200 border border-sky-500/40 rounded text-[11px] font-bold cursor-pointer transition whitespace-nowrap">
+                원점 복귀
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 오른쪽 수치, 스펙트럼, 예측 시트 (3칸) -->
+        <section class="col-span-3 bg-[#0b132b]/90 border border-slate-800/90 rounded-xl p-3 flex flex-col justify-between overflow-hidden">
+          <!-- 1. 핵심 수식 및 계산 수치 -->
+          <div>
+            <h2 class="text-sm font-bold text-sky-300 border-b border-slate-800 pb-1.5 mb-2">
+              속도 성분 및 이동 거리 분석
+            </h2>
+
+            <!-- 공간 속도 공식 -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-lg p-2 mb-2 text-center">
+              <div id="formula-space-vel" class="text-sky-200"></div>
+            </div>
+
+            <!-- 2x2 수치 카드 -->
+            <div class="grid grid-cols-2 gap-1.5 mb-2">
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">공간 속도 (<span class="katex-inline" data-expr="V"></span>)</div>
+                <div id="out-v-space" class="text-sm font-extrabold text-sky-300 mt-0.5">100.0 km/s</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">지구까지 거리 (<span class="katex-inline" data-expr="r"></span>)</div>
+                <div id="out-dist-earth" class="text-sm font-extrabold text-emerald-300 mt-0.5">20.00 pc</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">고유 운동 (<span class="katex-inline" data-expr="\mu"></span>)</div>
+                <div id="out-proper-motion" class="text-sm font-extrabold text-indigo-300 mt-0.5">0.844 ″/yr</div>
+              </div>
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">파장 변화량 (<span class="katex-inline" data-expr="\Delta\lambda"></span>)</div>
+                <div id="out-delta-lambda" class="text-sm font-extrabold text-rose-300 mt-0.5">+0.131 nm</div>
+              </div>
+            </div>
+
+            <!-- 총 이동 거리 + 공식/계산 과정 -->
+            <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-2 mb-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-200">총 이동 거리 (<span class="katex-inline" data-expr="d"></span>)</span>
+                <span id="out-total-dist" class="text-sm font-extrabold text-amber-300">0.00 pc</span>
+              </div>
+              <div id="out-dist-calc-step" class="text-[10px] text-amber-100/80 mt-1 leading-tight">
+                공식: d = V × t = 100.0 km/s × 0 년 = 0.00 pc
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 흡수 스펙트럼 도플러 편이 그래프 -->
+          <div class="mb-2">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-[11px] font-bold text-slate-300">Hα 흡수선 도플러 편이 (기준: 656.3 nm)</span>
+              <span id="spectrum-shift-label" class="text-[10px] font-bold text-rose-300">적색 편이</span>
+            </div>
+            <div class="w-full h-14 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
+              <canvas id="spectrum-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- 3. 시간별 별 위치 예측 시트 -->
+          <div class="flex-1 flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-sky-300">시간별 별 위치 예측 시트</span>
+              <span class="text-[10px] text-slate-400">행 클릭 시 시간 이동</span>
+            </div>
+            <div class="flex-1 overflow-y-auto custom-scroll border border-slate-800 rounded-lg bg-slate-950/70">
+              <table class="w-full text-[10px] text-center border-collapse">
+                <thead class="bg-slate-900 text-slate-300 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-1 border-b border-slate-800">시간(년)</th>
+                    <th class="py-1.5 px-1 border-b border-slate-800">X (pc)</th>
+                    <th class="py-1.5 px-1 border-b border-slate-800">Y (pc)</th>
+                    <th class="py-1.5 px-1 border-b border-slate-800">Z (pc)</th>
+                    <th class="py-1.5 px-1 border-b border-slate-800">거리</th>
+                  </tr>
+                </thead>
+                <tbody id="prediction-tbody" class="divide-y divide-slate-800/70 text-slate-200">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 탐구 문제 플로팅 창 (드래그 이동 가능, 시뮬레이션 동시 조작 가능) -->
+      <div id="quiz-window" class="hidden absolute top-16 left-8 w-[400px] bg-[#0b132b]/95 border-2 border-emerald-500/60 rounded-2xl shadow-2xl z-40 flex flex-col overflow-hidden backdrop-blur-md">
+        <div id="quiz-drag-header" class="px-4 py-2.5 bg-emerald-950/90 border-b border-emerald-700/60 flex items-center justify-between cursor-move">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-emerald-300">탐구 문제</span>
+            <span id="quiz-stage-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+              문제 1 · 기본
+            </span>
+          </div>
+          <button id="btn-close-quiz" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded cursor-pointer">
+            닫기 ✕
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 text-xs">
+          <!-- 문제 본문 -->
+          <div id="quiz-question-text" class="text-slate-100 font-semibold leading-relaxed bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+          </div>
+
+          <!-- 보기 영역 -->
+          <div id="quiz-options-area" class="space-y-1.5">
+          </div>
+
+          <!-- 정답 확인 및 결과 영역 -->
+          <div id="quiz-feedback-area" class="hidden p-3 rounded-xl border text-xs leading-relaxed">
+          </div>
+
+          <!-- 요약 화면 (3문제 완료 시) -->
+          <div id="quiz-summary-area" class="hidden p-3.5 rounded-xl bg-slate-900 border border-emerald-500/50 text-center space-y-2">
+            <div class="text-sm font-extrabold text-emerald-300">탐구 문제 풀이 완료</div>
+            <div id="quiz-score-text" class="text-xs text-slate-200 font-bold"></div>
+            <button id="btn-retry-quiz" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs cursor-pointer">
+              다시 풀기
+            </button>
+          </div>
+
+          <!-- 하단 내비게이션 -->
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <button id="btn-prev-quiz" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-bold rounded-lg cursor-pointer">
+              ◀ 이전
+            </button>
+            <button id="btn-check-quiz" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow cursor-pointer">
+              정답 확인
+            </button>
+            <button id="btn-next-quiz" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-lg cursor-pointer">
+              다음 ▶
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 설명 모달 -->
+      <div id="help-modal" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="w-[640px] max-h-[540px] bg-[#0b132b] border border-slate-700 rounded-2xl shadow-2xl p-6 flex flex-col overflow-hidden">
+          <div class="flex justify-between items-center border-b border-slate-700/80 pb-3.5 shrink-0">
+            <h3 class="text-base font-bold text-white">시뮬레이션 설명</h3>
+            <button id="btn-close-help" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold rounded-lg cursor-pointer transition">
+              닫기 ✕
+            </button>
+          </div>
+          <!-- 설명 본문 (길어질 경우 패널 내부에서만 스크롤) -->
+          <div id="help-modal-body" class="flex-1 overflow-y-auto custom-scroll pt-4 pr-1 space-y-4 text-sm leading-relaxed text-slate-200">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-4">
+              <h4 class="text-sm font-bold text-sky-300 mb-1.5">목적</h4>
+              <p class="text-slate-100">별의 시선 속도와 별의 접선 속도를 바꿈에 따라 별의 공간 속도가 어떻게 바뀌고, 이동 방향 각도를 바꿈에 따라 시간이 지났을 때 별의 위치가 어떻게 변하는지 알아보는 시뮬레이션이다.</p>
+            </div>
+
+            <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-4">
+              <h4 class="text-sm font-bold text-sky-300 mb-2">원리와 수식</h4>
+              <ul class="space-y-2 text-slate-100">
+                <li>-별의 시선 속도 <span class="katex-expr" data-expr="v_r = \left(\frac{\Delta\lambda}{\lambda_0}\right) \times c"></span> (<span class="katex-expr" data-expr="\Delta\lambda"></span>는 별의 파장 변화량, <span class="katex-expr" data-expr="\lambda_0"></span>는 기준 파장, <span class="katex-expr" data-expr="c"></span>는 빛의 속도)</li>
+                <li>-별의 접선 속도 <span class="katex-expr" data-expr="v_t = 4.74 \times \mu \times r"></span> (<span class="katex-expr" data-expr="\mu"></span>는 별의 고유 운동, <span class="katex-expr" data-expr="r"></span>은 별까지의 거리)</li>
+                <li>-별의 공간 속도 <span class="katex-expr" data-expr="v = \sqrt{v_r^2 + v_t^2}"></span></li>
+              </ul>
+            </div>
+
+            <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-4">
+              <h4 class="text-sm font-bold text-sky-300 mb-1.5">사용 방법</h4>
+              <p class="text-slate-100">왼쪽 슬라이더 조절기에서 별의 시선 속도, 접선 속도를 슬라이더를 마우스 또는 방향키로 옮김으로써 조정할 수 있고, 또 별의 x, y, z 축 방향 각도를 슬라이더로 조절할 수 있다. 더하여, 흐른 시간도 슬라이더로 조절할 수 있어, 시간에 따른 별의 움직임을 파악할 수 있다. 또, 지구 기준 버튼을 누르게 되면 지구 기준으로 바라본 시간에 따른 별의 크기나 위치 변화를 관측할 수 있다. 마지막으로, 초기 (x, y, z) 좌표도 사용자가 변화 시킬 수 있고, x, y, z축 방향으로 시뮬레이션 화면을 움직일 수 있다.</p>
+            </div>
+
+            <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-4">
+              <h4 class="text-sm font-bold text-sky-300 mb-1.5">한계점</h4>
+              <p class="text-slate-100">별이 직선으로만 운동한다고 가정하고 시뮬레이션을 제작 하였다</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * [천문 시뮬레이션 핵심 수식 정리]
+     * 1. 별의 공간 속도: V = sqrt(v_r^2 + v_t^2)
+     * 2. 시선 속도: v_r = c * (delta_lambda / lambda_0)
+     * 3. 접선 속도: v_t = 4.74 * mu * r
+     * 4. 이동 거리: d(pc) = (V(km/s) * t(yr) * 3.15576e7(s/yr)) / 3.0857e13(km/pc)
+     * 5. 좌표계 설정:
+     *    - 지구(관측자): 원점 (0, 0, 0)
+     *    - 초기 별 위치: (0, 20, 0) pc  [X: 가로, Y: 시선 깊이, Z: 수직 높이]
+     *    - Z축 180도 회전 시 접선 성분(X)은 반전되고 시선 성분(+Y) 방향으로 직선 후퇴 운동 확인
+     */
+
+    // 물리 및 천문 상수
+    const C_LIGHT = 299792.458;       // 빛의 속도 (km/s)
+    const LAMBDA_0 = 656.28;          // H-alpha 기준 파장 (nm)
+    const SEC_PER_YEAR = 31557600;    // 1년(율리우스년)의 초 (s)
+    const KM_PER_PC = 3.0857e13;      // 1 파섹의 km 환산값
+
+    // 시뮬레이션 상태
+    const state = {
+      vr: 60,            // 시선 속도 (km/s)
+      vt: 80,            // 접선 속도 (km/s)
+      initPos: { x: 0, y: 20, z: 0 }, // 사용자 지정 초기 별 위치 (pc)
+      angX: 0,           // X축 회전각 (deg)
+      angY: 0,           // Y축 회전각 (deg)
+      angZ: 0,           // Z축 회전각 (deg)
+      time: 0,           // 경과 시간 (년)
+      isPlaying: false,  // 자동 재생 여부
+      viewMode: '3d',    // '3d' 또는 'earth'
+      hoveredSlider: null,
+      camYaw: -0.48,     // 3D 카메라 수평 회전각 (rad)
+      camPitch: 0.40,    // 3D 카메라 수직 기울기각 (rad)
+      camZoom: 1.0,      // 3D 카메라 확대 배율
+      camOffsetX: 0,     // 3D 카메라 X축 중심 이동 오프셋 (pc)
+      camOffsetY: 0,     // 3D 카메라 Y축 중심 이동 오프셋 (pc)
+      camOffsetZ: 0      // 3D 카메라 Z축 중심 이동 오프셋 (pc)
+    };
+
+    // 탐구 문제 데이터 (사용자 원문 그대로 반영)
+    const quizData = [
+      {
+        stage: '기본',
+        question: '시선 속도를 50km/s, 접선 속도를 120km/s로 설정하면 별의 공간 속도는 180km/s 이다.',
+        type: 'ox',
+        options: ['O', 'X'],
+        answer: 'X',
+        explanationHtml: '별의 공간속도 <span class="katex-expr" data-expr="= \\sqrt{v_r^2 + v_t^2}"></span> 이므로 별의 공간 속도는 130km/s가 나와야 한다. 따라서 X'
+      },
+      {
+        stage: '변화',
+        question: '공간 속도를 2배로 증가시키면 같은 시간이 흘렀을 때 총 이동거리는 어떻게 변하는가?',
+        type: 'choice',
+        options: ['1. 일정', '2. 2배', '3. 4배', '4. 16배'],
+        answer: '2. 2배',
+        explanationHtml: '이동거리는 속도와 시간의 곱으로 표현이 가능하므로 속도가 2배가 되면 이동거리도 2배가 된다.'
+      },
+      {
+        stage: '적용',
+        question: '시선 속도를 80km/s, 종단 속도를 150km/s로 두고, 시간을 50000년으로 두었을 때, 총 이동 거리는 어떻게 나타낼 수 있는가?',
+        type: 'short',
+        answer: '8.69pc',
+        explanationHtml: '이때의 공간속도는 170km/s, 또 시간 <span class="katex-expr" data-expr="= 5\\text{만년} = 50000 \\times 3.156 \\times 10^7\\text{ s}"></span> 이므로 이동거리 <span class="katex-expr" data-expr="= 170\\text{km/s} \\times 15.78 \\times 10^7 = 8.69\\text{pc}"></span>이다.'
+      }
+    ];
+
+    const quizState = {
+      currentIndex: 0,
+      userAnswers: [null, null, null],
+      checked: [false, false, false],
+      isCorrect: [false, false, false]
+    };
+
+    // DOM 요소 참조
+    const sliders = {
+      vr: document.getElementById('slider-vr'),
+      vt: document.getElementById('slider-vt'),
+      angX: document.getElementById('slider-ang-x'),
+      angY: document.getElementById('slider-ang-y'),
+      angZ: document.getElementById('slider-ang-z'),
+      time: document.getElementById('slider-time')
+    };
+
+    const initInputs = {
+      x: document.getElementById('input-init-x'),
+      y: document.getElementById('input-init-y'),
+      z: document.getElementById('input-init-z')
+    };
+
+    const spaceCanvas = document.getElementById('space-canvas');
+    const spaceCtx = spaceCanvas.getContext('2d');
+    const spectrumCanvas = document.getElementById('spectrum-canvas');
+    const spectrumCtx = spectrumCanvas.getContext('2d');
+
+    // KaTeX 렌더링 유틸리티
+    function renderAllMath(root = document) {
+      if (typeof katex === 'undefined') return;
+      root.querySelectorAll('.katex-inline, .katex-expr').forEach((el) => {
+        const expr = el.getAttribute('data-expr');
+        if (expr) {
+          try {
+            katex.render(expr, el, { throwOnError: false, displayMode: false });
+          } catch (e) {
+            el.textContent = expr;
+          }
+        }
+      });
+
+      const spaceFormulaEl = document.getElementById('formula-space-vel');
+      if (spaceFormulaEl && root === document) {
+        try {
+          katex.render('V = \\sqrt{v_r^2 + v_t^2}', spaceFormulaEl, { throwOnError: false, displayMode: false });
+        } catch (e) {
+          spaceFormulaEl.textContent = 'V = sqrt(vr^2 + vt^2)';
+        }
+      }
+    }
+
+    // 1280x720 스테이지 반응형 스케일링
+    function fitStageToViewport() {
+      const stage = document.getElementById('app-stage');
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const scale = Math.min(vw / 1280, vh / 720);
+      stage.style.transform = `scale(${scale})`;
+      resizeCanvases();
+    }
+
+    // 캔버스 해상도 맞춤 (CSS 스케일 영향 없이 컨테이너 내부 실제 픽셀 크기에 100% 맞춤)
+    function resizeCanvases() {
+      const spaceWrap = document.getElementById('space-canvas-wrap');
+      if (spaceWrap && spaceCanvas) {
+        const w = spaceWrap.clientWidth;
+        const h = spaceWrap.clientHeight;
+        const dpr = window.devicePixelRatio || 1;
+        spaceCanvas.width = Math.max(1, Math.floor(w * dpr));
+        spaceCanvas.height = Math.max(1, Math.floor(h * dpr));
+        spaceCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      if (spectrumCanvas && spectrumCanvas.parentElement) {
+        const sWrap = spectrumCanvas.parentElement;
+        const sw = sWrap.clientWidth;
+        const sh = sWrap.clientHeight;
+        const dpr = window.devicePixelRatio || 1;
+        spectrumCanvas.width = Math.max(1, Math.floor(sw * dpr));
+        spectrumCanvas.height = Math.max(1, Math.floor(sh * dpr));
+        spectrumCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      renderScene();
+    }
+
+    // 3차원 속도 벡터 및 위치 계산 (X: 가로 접선, Y: 시선 깊이, Z: 수직 높이)
+    function computeStarKinematics(customTime = state.time) {
+      const vr = state.vr;
+      const vt = state.vt;
+      const vSpace = Math.sqrt(vr * vr + vt * vt);
+
+      // 기본 속도 벡터: 접선(vt)은 +X, 시선(vr)은 +Y (지구에서 멀어지는 방향)
+      let vx = vt;
+      let vy = vr;
+      let vz = 0;
+
+      const rx = (state.angX * Math.PI) / 180;
+      const ry = (state.angY * Math.PI) / 180;
+      const rz = (state.angZ * Math.PI) / 180;
+
+      // X축 회전
+      let y1 = vy * Math.cos(rx) - vz * Math.sin(rx);
+      let z1 = vy * Math.sin(rx) + vz * Math.cos(rx);
+      vy = y1;
+      vz = z1;
+
+      // Y축 회전
+      let x2 = vx * Math.cos(ry) + vz * Math.sin(ry);
+      let z2 = -vx * Math.sin(ry) + vz * Math.cos(ry);
+      vx = x2;
+      vz = z2;
+
+      // Z축 회전 (Z축 180도 시 vx -> -vt, vy -> +vr)
+      let x3 = vx * Math.cos(rz) - vy * Math.sin(rz);
+      let y3 = vx * Math.sin(rz) + vy * Math.cos(rz);
+      vx = x3;
+      vy = y3;
+
+      // km/s -> pc/yr 변환 계수
+      const kmPerSecToPcPerYr = SEC_PER_YEAR / KM_PER_PC;
+
+      const dx = vx * kmPerSecToPcPerYr * customTime;
+      const dy = vy * kmPerSecToPcPerYr * customTime;
+      const dz = vz * kmPerSecToPcPerYr * customTime;
+
+      const pos = {
+        x: state.initPos.x + dx,
+        y: state.initPos.y + dy,
+        z: state.initPos.z + dz
+      };
+
+      const distFromEarth = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
+      const totalTravelPc = vSpace * kmPerSecToPcPerYr * customTime;
+      const properMotion = distFromEarth > 0.001 ? vt / (4.74 * distFromEarth) : 0;
+      const deltaLambda = LAMBDA_0 * (vr / C_LIGHT);
+
+      return {
+        vr,
+        vt,
+        vSpace,
+        velVec: { vx, vy, vz },
+        pos,
+        distFromEarth,
+        totalTravelPc,
+        properMotion,
+        deltaLambda
+      };
+    }
+
+    // 수치 패널 및 예측 시트 업데이트
+    function updateUIReadouts() {
+      const k = computeStarKinematics(state.time);
+
+      document.getElementById('val-vr').textContent = `${state.vr > 0 ? '+' : ''}${state.vr} km/s`;
+      document.getElementById('val-vt').textContent = `${state.vt} km/s`;
+      document.getElementById('val-ang-x').textContent = `${state.angX}°`;
+      document.getElementById('val-ang-y').textContent = `${state.angY}°`;
+      document.getElementById('val-ang-z').textContent = `${state.angZ}°`;
+      document.getElementById('val-time').textContent = `${state.time.toLocaleString()} 년`;
+
+      document.getElementById('out-v-space').textContent = `${k.vSpace.toFixed(1)} km/s`;
+      document.getElementById('out-dist-earth').textContent = `${k.distFromEarth.toFixed(2)} pc`;
+      document.getElementById('out-proper-motion').textContent = `${k.properMotion.toFixed(3)} ″/yr`;
+      document.getElementById('out-delta-lambda').textContent = `${k.deltaLambda >= 0 ? '+' : ''}${k.deltaLambda.toFixed(3)} nm`;
+      document.getElementById('out-total-dist').textContent = `${k.totalTravelPc.toFixed(2)} pc`;
+
+      document.getElementById('out-dist-calc-step').textContent =
+        `공식: d = V × t = ${k.vSpace.toFixed(1)} km/s × ${state.time.toLocaleString()} 년 = ${k.totalTravelPc.toFixed(2)} pc`;
+
+      const fmtSign = (n) => (n >= 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
+      document.getElementById('live-init-coord-label').textContent =
+        `별의 실시간 3차원 위치 좌표 (초기: ${state.initPos.x.toFixed(2)}, ${state.initPos.y.toFixed(2)}, ${state.initPos.z.toFixed(2)} pc)`;
+      document.getElementById('live-coord-text').textContent =
+        `X: ${fmtSign(k.pos.x)} pc | Y: ${fmtSign(k.pos.y)} pc | Z: ${fmtSign(k.pos.z)} pc`;
+
+      // 도플러 편이 라벨
+      const shiftLabel = document.getElementById('spectrum-shift-label');
+      if (state.vr > 0) {
+        shiftLabel.textContent = '적색 편이 (후퇴)';
+        shiftLabel.className = 'text-[10px] font-bold text-rose-400';
+      } else if (state.vr < 0) {
+        shiftLabel.textContent = '청색 편이 (접근)';
+        shiftLabel.className = 'text-[10px] font-bold text-sky-400';
+      } else {
+        shiftLabel.textContent = '편이 없음 (정지)';
+        shiftLabel.className = 'text-[10px] font-bold text-slate-400';
+      }
+
+      // 지구 관점 내러티브 갱신
+      updateEarthViewNarrative(k);
+
+      // 시간별 위치 예측 시트 갱신
+      const timeSteps = [0, 10000, 25000, 50000, 75000, 100000];
+      const tbody = document.getElementById('prediction-tbody');
+      tbody.innerHTML = '';
+      timeSteps.forEach((tVal) => {
+        const pred = computeStarKinematics(tVal);
+        const tr = document.createElement('tr');
+        const isCurrent = Math.abs(state.time - tVal) < 250;
+        tr.className = `cursor-pointer transition hover:bg-sky-900/40 ${isCurrent ? 'bg-sky-900/50 font-bold text-amber-200' : ''}`;
+        tr.innerHTML = `
+          <td class="py-1.5 px-1">${(tVal / 1000).toFixed(0)}k</td>
+          <td class="py-1.5 px-1">${pred.pos.x.toFixed(2)}</td>
+          <td class="py-1.5 px-1">${pred.pos.y.toFixed(2)}</td>
+          <td class="py-1.5 px-1">${pred.pos.z.toFixed(2)}</td>
+          <td class="py-1.5 px-1 text-emerald-300">${pred.distFromEarth.toFixed(1)}</td>
+        `;
+        tr.addEventListener('click', () => {
+          state.isPlaying = false;
+          state.time = tVal;
+          sliders.time.value = tVal;
+          updateAll();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 지구 관점 해설 카드 업데이트
+    function updateEarthViewNarrative(k) {
+      const card = document.getElementById('earth-narrative-card');
+      const textEl = document.getElementById('earth-narrative-text');
+      if (!card || !textEl) return;
+
+      if (state.viewMode !== 'earth') {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      const moveTrend =
+        state.vr > 0
+          ? '지구에서 멀어지므로 겉보기 밝기와 크기가 점점 작아지고 적색 편이가 나타납니다.'
+          : state.vr < 0
+          ? '지구로 가까워지므로 겉보기 밝기와 크기가 점점 커지고 청색 편이가 나타납니다.'
+          : '시선 방향 거리 변화가 없어 겉보기 밝기가 일정하게 유지됩니다.';
+
+      const pmTrend =
+        state.vt > 0
+          ? `천구상에서 연간 ${k.properMotion.toFixed(3)}″의 고유 운동으로 위치가 이동합니다.`
+          : '접선 속도가 0이므로 천구상의 위치 변화(고유 운동)가 나타나지 않습니다.';
+
+      textEl.textContent = `현재 지구로부터 거리는 ${k.distFromEarth.toFixed(2)} pc입니다. ${moveTrend} 또한 ${pmTrend}`;
+    }
+
+    // 3D 회전 투영 함수 (카메라 오프셋 이동 + 회전 + 확대/축소)
+    function project3D(x, y, z, cx, cy, scale) {
+      const effectiveScale = scale * state.camZoom;
+
+      // 카메라 중심(camOffset) 기준 상대 좌표로 평행 이동
+      const rx = x - state.camOffsetX;
+      const ry = y - state.camOffsetY;
+      const rz = z - state.camOffsetZ;
+
+      // 1. Z축 기준 수평 회전 (Yaw)
+      const cosY = Math.cos(state.camYaw);
+      const sinY = Math.sin(state.camYaw);
+      const x1 = rx * cosY - ry * sinY;
+      const y1 = rx * sinY + ry * cosY;
+      const z1 = rz;
+
+      // 2. 수직 기울기 회전 (Pitch)
+      const cosP = Math.cos(state.camPitch);
+      const sinP = Math.sin(state.camPitch);
+      const screenX = cx + x1 * effectiveScale;
+      const screenY = cy - (z1 * cosP + y1 * sinP) * effectiveScale;
+
+      return {
+        px: screenX,
+        py: screenY
+      };
+    }
+
+    // 3D 우주 시점 렌더링 (무한 확장 XY 평면 격자 및 X, Y, Z 무한 축)
+    function render3DSpace(w, h) {
+      const ctx = spaceCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      // 배경 별빛
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      for (let i = 0; i < 45; i++) {
+        const sx = ((i * 137) % w);
+        const sy = ((i * 251) % h);
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 2) + 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const cx = w * 0.50;
+      const cy = h * 0.53;
+      const scale = Math.min(w, h) / 34;
+
+      // 현재 카메라 위치와 확대율에 맞춰 무한히 이어지는 동적 XY 격자 범위 계산
+      const gridStep = state.camZoom < 0.7 ? 10 : 5;
+      const halfSpan = Math.ceil((75 / Math.max(0.45, state.camZoom)) / gridStep) * gridStep;
+      const centerGridX = Math.round(state.camOffsetX / gridStep) * gridStep;
+      const centerGridY = Math.round(state.camOffsetY / gridStep) * gridStep;
+
+      const minGX = centerGridX - halfSpan;
+      const maxGX = centerGridX + halfSpan;
+      const minGY = centerGridY - halfSpan;
+      const maxGY = centerGridY + halfSpan;
+
+      // 무한 XY 바닥 격자 (Z = 0 평면)
+      for (let gx = minGX; gx <= maxGX; gx += gridStep) {
+        const isMajor = gx % (gridStep * 4) === 0;
+        ctx.strokeStyle = isMajor ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.10)';
+        ctx.lineWidth = isMajor ? 1.2 : 0.8;
+        const p1 = project3D(gx, minGY, 0, cx, cy, scale);
+        const p2 = project3D(gx, maxGY, 0, cx, cy, scale);
+        ctx.beginPath();
+        ctx.moveTo(p1.px, p1.py);
+        ctx.lineTo(p2.px, p2.py);
+        ctx.stroke();
+      }
+
+      for (let gy = minGY; gy <= maxGY; gy += gridStep) {
+        const isMajor = gy % (gridStep * 4) === 0;
+        ctx.strokeStyle = isMajor ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.10)';
+        ctx.lineWidth = isMajor ? 1.2 : 0.8;
+        const p1 = project3D(minGX, gy, 0, cx, cy, scale);
+        const p2 = project3D(maxGX, gy, 0, cx, cy, scale);
+        ctx.beginPath();
+        ctx.moveTo(p1.px, p1.py);
+        ctx.lineTo(p2.px, p2.py);
+        ctx.stroke();
+      }
+
+      // 3차원 무한 X, Y, Z 축 그리기 (카메라 이동에 따라 끝없이 확장)
+      const origin = project3D(0, 0, 0, cx, cy, scale);
+      const axisExtend = halfSpan + 40;
+
+      const drawInfiniteAxis = (axis, color, posLabel, negLabel) => {
+        const minVal = axis === 'x' ? state.camOffsetX - axisExtend : axis === 'y' ? state.camOffsetY - axisExtend : state.camOffsetZ - axisExtend;
+        const maxVal = axis === 'x' ? state.camOffsetX + axisExtend : axis === 'y' ? state.camOffsetY + axisExtend : state.camOffsetZ + axisExtend;
+
+        const ptNeg = axis === 'x'
+          ? project3D(Math.min(0, minVal), 0, 0, cx, cy, scale)
+          : axis === 'y'
+          ? project3D(0, Math.min(0, minVal), 0, cx, cy, scale)
+          : project3D(0, 0, Math.min(0, minVal), cx, cy, scale);
+
+        const ptPos = axis === 'x'
+          ? project3D(Math.max(0, maxVal), 0, 0, cx, cy, scale)
+          : axis === 'y'
+          ? project3D(0, Math.max(0, maxVal), 0, cx, cy, scale)
+          : project3D(0, 0, Math.max(0, maxVal), cx, cy, scale);
+
+        // 음의 방향 축 (점선)
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(origin.px, origin.py);
+        ctx.lineTo(ptNeg.px, ptNeg.py);
+        ctx.stroke();
+        ctx.restore();
+
+        // 양의 방향 축 (실선)
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(origin.px, origin.py);
+        ctx.lineTo(ptPos.px, ptPos.py);
+        ctx.stroke();
+
+        // 현재 시야에서 잘 보이는 기준 위치에 축 라벨 표시
+        const labelOffset = Math.max(18, 22 / Math.max(0.6, state.camZoom));
+        const labelCoord = axis === 'x'
+          ? project3D(Math.max(labelOffset, state.camOffsetX + labelOffset * 0.7), 0, 0, cx, cy, scale)
+          : axis === 'y'
+          ? project3D(0, Math.max(labelOffset, state.camOffsetY + labelOffset * 0.7), 0, cx, cy, scale)
+          : project3D(0, 0, Math.max(labelOffset, state.camOffsetZ + labelOffset * 0.7), cx, cy, scale);
+
+        ctx.fillStyle = color;
+        ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+        ctx.fillText(posLabel, Math.min(w - 95, Math.max(12, labelCoord.px + 6)), Math.min(h - 14, Math.max(54, labelCoord.py + 4)));
+      };
+
+      drawInfiniteAxis('x', '#f87171', '+X축 (접선)', '-X');
+      drawInfiniteAxis('y', '#4ade80', '+Y축 (시선 깊이)', '-Y');
+      drawInfiniteAxis('z', '#60a5fa', '+Z축 (수직)', '-Z');
+
+      // 지구 그리기 (원점 0, 0, 0)
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(origin.px, origin.py, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.fillText('지구 (0,0,0)', origin.px - 28, origin.py + 19);
+
+      // 초기 별 위치 및 현재 별 위치
+      const initP = project3D(state.initPos.x, state.initPos.y, state.initPos.z, cx, cy, scale);
+      const k = computeStarKinematics(state.time);
+      const currP = project3D(k.pos.x, k.pos.y, k.pos.z, cx, cy, scale);
+      const baseP = project3D(k.pos.x, k.pos.y, 0, cx, cy, scale);
+
+      // 수직 투영 보조선 (현재 별 -> XY 바닥면)
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(currP.px, currP.py);
+      ctx.lineTo(baseP.px, baseP.py);
+      ctx.stroke();
+
+      // 지구 -> 현재 별 시선 거리 점선
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(origin.px, origin.py);
+      ctx.lineTo(currP.px, currP.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 초기 위치 마커
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.beginPath();
+      ctx.arc(initP.px, initP.py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      ctx.fillText('초기 위치', initP.px + 7, initP.py - 5);
+
+      // 이동 궤적 실선 (초기 위치 -> 현재 위치)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(initP.px, initP.py);
+      ctx.lineTo(currP.px, currP.py);
+      ctx.stroke();
+
+      // 속도 방향 예고 화살표 (현재 위치에서 속도 벡터 방향)
+      const norm = k.vSpace > 0 ? 5.5 / k.vSpace : 0;
+      if (norm > 0) {
+        const dirEnd = project3D(
+          k.pos.x + k.velVec.vx * norm,
+          k.pos.y + k.velVec.vy * norm,
+          k.pos.z + k.velVec.vz * norm,
+          cx, cy, scale
+        );
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(currP.px, currP.py);
+        ctx.lineTo(dirEnd.px, dirEnd.py);
+        ctx.stroke();
+      }
+
+      // 현재 별 본체 글로우
+      const grad = ctx.createRadialGradient(currP.px, currP.py, 2, currP.px, currP.py, 18);
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.45, 'rgba(251, 191, 36, 0.65)');
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(currP.px, currP.py, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(currP.px, currP.py, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 별 옆 실시간 좌표 라벨
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.fillText(`별 (${k.pos.x.toFixed(1)}, ${k.pos.y.toFixed(1)}, ${k.pos.z.toFixed(1)})`, currP.px + 10, currP.py - 8);
+
+      // 우측 하단 현재 카메라 중심 오프셋 표시
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      const camText = `시점 중심: (${state.camOffsetX.toFixed(0)}, ${state.camOffsetY.toFixed(0)}, ${state.camOffsetZ.toFixed(0)}) pc`;
+      ctx.fillText(camText, w - 165, h - 12);
+    }
+
+    // 지구 관점 (천구 투영 시점) 렌더링
+    function renderEarthPerspective(w, h) {
+      const ctx = spaceCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.45;
+      const cy = h * 0.54;
+      const radius = Math.min(w, h) * 0.37;
+
+      // 밤하늘 천구 원형 프레임
+      const skyGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, radius);
+      skyGrad.addColorStop(0, '#0f1c3f');
+      skyGrad.addColorStop(1, '#050917');
+      ctx.fillStyle = skyGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 천구 방위각/고도각 격자
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1;
+      [0.35, 0.7].forEach((rRatio) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * rRatio, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy);
+      ctx.lineTo(cx + radius, cy);
+      ctx.moveTo(cx, cy - radius);
+      ctx.lineTo(cx, cy + radius);
+      ctx.stroke();
+
+      // 배경 고정 별자리 (기준점 역할)
+      const bgStars = [
+        [-0.5, -0.4], [-0.35, -0.55], [-0.2, -0.35],
+        [0.45, -0.45], [0.6, -0.25], [0.35, 0.5],
+        [-0.55, 0.4], [-0.25, 0.6], [0.15, -0.65]
+      ];
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+      bgStars.forEach(([bx, by]) => {
+        ctx.beginPath();
+        ctx.arc(cx + bx * radius, cy + by * radius, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 별의 천구 투영 각도 계산 (X/Y -> 방위각, Z/Y -> 고도각)
+      const k = computeStarKinematics(state.time);
+      const safeY = Math.max(2, k.pos.y);
+      const azAngle = Math.atan2(k.pos.x, safeY);
+      const altAngle = Math.atan2(k.pos.z, safeY);
+
+      const projScale = radius * 1.15;
+      const starX = cx + Math.sin(azAngle) * projScale;
+      const starY = cy - Math.sin(altAngle) * projScale;
+
+      // 거리에 따른 겉보기 크기 및 밝기 조절 (초기 거리 20pc 기준)
+      const distRatio = 20 / Math.max(4, k.distFromEarth);
+      const apparentRadius = Math.max(4, Math.min(20, 8 * distRatio));
+
+      // 천구상 고유 운동 궤적
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(starX, starY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 초기 천구 중앙 위치 표시
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 도플러 색조 반영 별 빛
+      let coreColor = '#fde047';
+      let glowColor = 'rgba(251, 191, 36, 0.55)';
+      if (state.vr > 20) {
+        coreColor = '#fca5a5';
+        glowColor = 'rgba(248, 113, 113, 0.55)';
+      } else if (state.vr < -20) {
+        coreColor = '#bae6fd';
+        glowColor = 'rgba(56, 189, 248, 0.55)';
+      }
+
+      const glow = ctx.createRadialGradient(starX, starY, 1, starX, starY, apparentRadius * 2.4);
+      glow.addColorStop(0, coreColor);
+      glow.addColorStop(0.5, glowColor);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(starX, starY, apparentRadius * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = coreColor;
+      ctx.beginPath();
+      ctx.arc(starX, starY, apparentRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.fillText(`겉보기 거리: ${k.distFromEarth.toFixed(1)} pc`, starX + apparentRadius + 6, starY + 4);
+    }
+
+    // 스펙트럼 도플러 편이 캔버스 렌더링
+    function renderSpectrumCanvas() {
+      const parent = spectrumCanvas.parentElement;
+      if (!parent) return;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      const ctx = spectrumCtx;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 무지개 연속 스펙트럼 배경
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0.0, '#3b0764');
+      grad.addColorStop(0.2, '#1d4ed8');
+      grad.addColorStop(0.45, '#10b981');
+      grad.addColorStop(0.7, '#eab308');
+      grad.addColorStop(1.0, '#991b1b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const centerX = w * 0.5;
+      // 정지 기준 흡수선 (점선)
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(centerX, 0);
+      ctx.lineTo(centerX, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 시선 속도에 따른 흡수선 이동 (vr > 0 이면 오른쪽 적색편이)
+      const shiftPx = (state.vr / 300) * (w * 0.36);
+      const lineX = centerX + shiftPx;
+
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX, h);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+      ctx.fillText('기준', centerX + 3, 11);
+      ctx.fillText('관측선', Math.min(w - 34, Math.max(4, lineX + 4)), h - 5);
+    }
+
+    function renderScene() {
+      const wrap = document.getElementById('space-canvas-wrap');
+      if (!wrap) return;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+
+      if (state.viewMode === '3d') {
+        render3DSpace(w, h);
+      } else {
+        renderEarthPerspective(w, h);
+      }
+      renderSpectrumCanvas();
+    }
+
+    function updateAll() {
+      updateUIReadouts();
+      renderScene();
+    }
+
+    // 애니메이션 루프 (차분하고 천천히 시간이 흐르도록 150년/프레임 설정)
+    function animationLoop() {
+      if (state.isPlaying) {
+        state.time += 150;
+        if (state.time > 100000) {
+          state.time = 100000;
+          state.isPlaying = false;
+        }
+        sliders.time.value = state.time;
+        updateAll();
+      }
+      requestAnimationFrame(animationLoop);
+    }
+
+    // 슬라이더 이벤트 및 마우스 호버 시 키보드 방향키 조작 연결
+    Object.entries(sliders).forEach(([key, sliderEl]) => {
+      sliderEl.addEventListener('input', (e) => {
+        state[key] = Number(e.target.value);
+        updateAll();
+      });
+
+      sliderEl.addEventListener('mouseenter', () => {
+        state.hoveredSlider = sliderEl;
+        sliderEl.classList.add('active-key-slider');
+      });
+
+      sliderEl.addEventListener('mouseleave', () => {
+        if (state.hoveredSlider === sliderEl) {
+          state.hoveredSlider = null;
+        }
+        sliderEl.classList.remove('active-key-slider');
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && (document.activeElement.type === 'number' || document.activeElement.type === 'text')) {
+        return;
+      }
+      const targetSlider = state.hoveredSlider || (document.activeElement && document.activeElement.type === 'range' ? document.activeElement : null);
+      if (!targetSlider) return;
+
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        const step = Number(targetSlider.step) || 1;
+        const min = Number(targetSlider.min);
+        const max = Number(targetSlider.max);
+        let val = Number(targetSlider.value);
+
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          val = Math.min(max, val + step);
+        } else {
+          val = Math.max(min, val - step);
+        }
+
+        targetSlider.value = val;
+        targetSlider.dispatchEvent(new Event('input'));
+      }
+    });
+
+    // 초기 위치 (X, Y, Z) 입력 이벤트 연결
+    ['x', 'y', 'z'].forEach((axis) => {
+      initInputs[axis].addEventListener('input', (e) => {
+        const parsed = parseFloat(e.target.value);
+        state.initPos[axis] = Number.isFinite(parsed) ? parsed : 0;
+        updateAll();
+      });
+    });
+
+    // 3D 평면 하단 X, Y, Z축 이동 버튼 (클릭 및 꾹 누르기 연속 이동 지원)
+    (function enablePanButtons() {
+      const PAN_STEP = 4; // 1회 이동 거리 (pc)
+      let holdTimer = null;
+
+      const moveCamera = (axis, dir) => {
+        if (state.viewMode !== '3d') return;
+        if (axis === 'x') state.camOffsetX += dir * PAN_STEP;
+        if (axis === 'y') state.camOffsetY += dir * PAN_STEP;
+        if (axis === 'z') state.camOffsetZ += dir * PAN_STEP;
+        renderScene();
+      };
+
+      const stopHold = () => {
+        if (holdTimer) {
+          clearInterval(holdTimer);
+          holdTimer = null;
+        }
+      };
+
+      document.querySelectorAll('.pan-btn').forEach((btn) => {
+        const axis = btn.getAttribute('data-pan-axis');
+        const dir = Number(btn.getAttribute('data-pan-dir'));
+
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          moveCamera(axis, dir);
+          stopHold();
+          holdTimer = setInterval(() => moveCamera(axis, dir), 75);
+        });
+
+        btn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          moveCamera(axis, dir);
+          stopHold();
+          holdTimer = setInterval(() => moveCamera(axis, dir), 75);
+        }, { passive: false });
+      });
+
+      window.addEventListener('mouseup', stopHold);
+      window.addEventListener('touchend', stopHold);
+      window.addEventListener('mouseleave', stopHold);
+
+      document.getElementById('btn-center-origin').addEventListener('click', () => {
+        state.camOffsetX = 0;
+        state.camOffsetY = 0;
+        state.camOffsetZ = 0;
+        renderScene();
+      });
+
+      document.getElementById('btn-focus-star').addEventListener('click', () => {
+        const k = computeStarKinematics(state.time);
+        state.camOffsetX = k.pos.x;
+        state.camOffsetY = k.pos.y;
+        state.camOffsetZ = k.pos.z;
+        renderScene();
+      });
+    })();
+
+    // 버튼 이벤트
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (state.time >= 100000) state.time = 0;
+      state.isPlaying = true;
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      state.isPlaying = false;
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.isPlaying = false;
+      state.vr = 60;
+      state.vt = 80;
+      state.initPos = { x: 0, y: 20, z: 0 };
+      state.angX = 0;
+      state.angY = 0;
+      state.angZ = 0;
+      state.time = 0;
+      state.camYaw = -0.48;
+      state.camPitch = 0.40;
+      state.camZoom = 1.0;
+      state.camOffsetX = 0;
+      state.camOffsetY = 0;
+      state.camOffsetZ = 0;
+
+      sliders.vr.value = 60;
+      sliders.vt.value = 80;
+      initInputs.x.value = 0;
+      initInputs.y.value = 20;
+      initInputs.z.value = 0;
+      sliders.angX.value = 0;
+      sliders.angY.value = 0;
+      sliders.angZ.value = 0;
+      sliders.time.value = 0;
+      updateAll();
+    });
+
+    document.getElementById('btn-verify').addEventListener('click', () => {
+      state.isPlaying = false;
+      state.angX = 0;
+      state.angY = 0;
+      state.angZ = 180;
+      state.vr = 120;
+      state.vt = 0;
+      state.time = 40000;
+
+      sliders.angX.value = 0;
+      sliders.angY.value = 0;
+      sliders.angZ.value = 180;
+      sliders.vr.value = 120;
+      sliders.vt.value = 0;
+      sliders.time.value = 40000;
+      updateAll();
+    });
+
+    document.getElementById('btn-toggle-view').addEventListener('click', () => {
+      state.viewMode = state.viewMode === '3d' ? 'earth' : '3d';
+      const btn = document.getElementById('btn-toggle-view');
+      const badge = document.getElementById('view-mode-badge');
+      const panBar = document.getElementById('cam-pan-bar');
+      if (state.viewMode === 'earth') {
+        btn.textContent = '🌌 3D 우주 시점 보기';
+        badge.textContent = '🔭 지구 관점 (천구 투영 및 겉보기 밝기 변화)';
+        spaceCanvas.classList.remove('cursor-grab', 'active:cursor-grabbing');
+        panBar.classList.add('hidden');
+      } else {
+        btn.textContent = '🔭 지구 관점 보기';
+        badge.textContent = '🌌 3D 우주 공간 시점 (드래그: 3D 축 회전 · 휠: 확대/축소)';
+        spaceCanvas.classList.add('cursor-grab', 'active:cursor-grabbing');
+        panBar.classList.remove('hidden');
+      }
+      resizeCanvases();
+      updateAll();
+    });
+
+    // 3D 캔버스 마우스/터치 드래그 시점 회전 및 휠 확대/축소
+    (function enable3DCameraControl() {
+      let isRotating = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      spaceCanvas.addEventListener('mousedown', (e) => {
+        if (state.viewMode !== '3d') return;
+        isRotating = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isRotating || state.viewMode !== '3d') return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        state.camYaw += dx * 0.008;
+        state.camPitch = Math.max(-1.35, Math.min(1.35, state.camPitch + dy * 0.008));
+        renderScene();
+      });
+
+      window.addEventListener('mouseup', () => {
+        isRotating = false;
+      });
+
+      spaceCanvas.addEventListener('wheel', (e) => {
+        if (state.viewMode !== '3d') return;
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+        state.camZoom = Math.max(0.5, Math.min(2.4, state.camZoom * zoomFactor));
+        renderScene();
+      }, { passive: false });
+
+      spaceCanvas.addEventListener('touchstart', (e) => {
+        if (state.viewMode !== '3d' || e.touches.length !== 1) return;
+        isRotating = true;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      }, { passive: true });
+
+      spaceCanvas.addEventListener('touchmove', (e) => {
+        if (!isRotating || state.viewMode !== '3d' || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - lastX;
+        const dy = e.touches[0].clientY - lastY;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+
+        state.camYaw += dx * 0.008;
+        state.camPitch = Math.max(-1.35, Math.min(1.35, state.camPitch + dy * 0.008));
+        renderScene();
+      }, { passive: true });
+
+      spaceCanvas.addEventListener('touchend', () => {
+        isRotating = false;
+      });
+    })();
+
+    // 설명 모달 열기/닫기
+    const helpModal = document.getElementById('help-modal');
+    document.getElementById('btn-open-help').addEventListener('click', () => {
+      helpModal.classList.remove('hidden');
+      renderAllMath(helpModal);
+    });
+    document.getElementById('btn-close-help').addEventListener('click', () => {
+      helpModal.classList.add('hidden');
+    });
+    helpModal.addEventListener('click', (e) => {
+      if (e.target === helpModal) helpModal.classList.add('hidden');
+    });
+
+    // 전체화면 전환 (미리보기 등 미지원 환경 오류 방지)
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch (e) {
+        // 미지원 환경에서는 조용히 무시
+      }
+    });
+
+    // 탐구 문제 창 렌더링 및 제어
+    const quizWindow = document.getElementById('quiz-window');
+    function renderQuizQuestion() {
+      const idx = quizState.currentIndex;
+      const item = quizData[idx];
+
+      document.getElementById('quiz-stage-badge').textContent = `문제 ${idx + 1} · ${item.stage}`;
+      document.getElementById('quiz-question-text').textContent = item.question;
+
+      const optionsArea = document.getElementById('quiz-options-area');
+      optionsArea.innerHTML = '';
+
+      if (item.type === 'ox' || item.type === 'choice') {
+        item.options.forEach((opt) => {
+          const btn = document.createElement('button');
+          const selected = quizState.userAnswers[idx] === opt;
+          btn.className = `w-full text-left px-3 py-2 rounded-lg border font-semibold transition cursor-pointer ${
+            selected
+              ? 'bg-emerald-600/35 border-emerald-400 text-white'
+              : 'bg-slate-900/85 border-slate-700 text-slate-200 hover:bg-slate-800'
+          }`;
+          btn.textContent = opt;
+          btn.addEventListener('click', () => {
+            if (quizState.checked[idx]) return;
+            quizState.userAnswers[idx] = opt;
+            renderQuizQuestion();
+          });
+          optionsArea.appendChild(btn);
+        });
+      } else {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = '예: 8.69pc';
+        input.value = quizState.userAnswers[idx] || '';
+        input.disabled = quizState.checked[idx];
+        input.className = 'w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-600 text-white focus:outline-none focus:border-emerald-400';
+        input.addEventListener('input', (e) => {
+          quizState.userAnswers[idx] = e.target.value;
+        });
+        optionsArea.appendChild(input);
+      }
+
+      const feedbackArea = document.getElementById('quiz-feedback-area');
+      if (quizState.checked[idx]) {
+        feedbackArea.classList.remove('hidden');
+        const correct = quizState.isCorrect[idx];
+        feedbackArea.className = `p-3 rounded-xl border text-xs leading-relaxed ${
+          correct
+            ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-100'
+            : 'bg-rose-950/70 border-rose-500/60 text-rose-100'
+        }`;
+        feedbackArea.innerHTML = `
+          <div class="font-extrabold mb-1">${correct ? '⭕ 정답입니다!' : `❌ 오답입니다. (정답: ${item.answer})`}</div>
+          <div>${item.explanationHtml}</div>
+        `;
+        renderAllMath(feedbackArea);
+      } else {
+        feedbackArea.classList.add('hidden');
+      }
+
+      const summaryArea = document.getElementById('quiz-summary-area');
+      if (quizState.checked.every(Boolean)) {
+        const score = quizState.isCorrect.filter(Boolean).length;
+        document.getElementById('quiz-score-text').textContent = `총 3문제 중 ${score}문제를 맞혔습니다!`;
+        summaryArea.classList.remove('hidden');
+      } else {
+        summaryArea.classList.add('hidden');
+      }
+
+      document.getElementById('btn-prev-quiz').disabled = idx === 0;
+      document.getElementById('btn-next-quiz').disabled = idx === quizData.length - 1;
+    }
+
+    document.getElementById('btn-open-quiz').addEventListener('click', () => {
+      quizWindow.classList.remove('hidden');
+      renderQuizQuestion();
+    });
+    document.getElementById('btn-close-quiz').addEventListener('click', () => {
+      quizWindow.classList.add('hidden');
+    });
+    document.getElementById('btn-prev-quiz').addEventListener('click', () => {
+      if (quizState.currentIndex > 0) {
+        quizState.currentIndex--;
+        renderQuizQuestion();
+      }
+    });
+    document.getElementById('btn-next-quiz').addEventListener('click', () => {
+      if (quizState.currentIndex < quizData.length - 1) {
+        quizState.currentIndex++;
+        renderQuizQuestion();
+      }
+    });
+    document.getElementById('btn-check-quiz').addEventListener('click', () => {
+      const idx = quizState.currentIndex;
+      const item = quizData[idx];
+      const userAns = (quizState.userAnswers[idx] || '').trim().replace(/\s+/g, '').toLowerCase();
+      if (!userAns) return;
+      const targetAns = item.answer.trim().replace(/\s+/g, '').toLowerCase();
+      quizState.checked[idx] = true;
+      quizState.isCorrect[idx] = userAns === targetAns;
+      renderQuizQuestion();
+    });
+    document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+      quizState.currentIndex = 0;
+      quizState.userAnswers = [null, null, null];
+      quizState.checked = [false, false, false];
+      quizState.isCorrect = [false, false, false];
+      renderQuizQuestion();
+    });
+
+    // 탐구 문제 창 드래그 이동
+    (function enableQuizDrag() {
+      const header = document.getElementById('quiz-drag-header');
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origLeft = 0;
+      let origTop = 0;
+
+      header.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = quizWindow.offsetLeft;
+        origTop = quizWindow.offsetTop;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const stage = document.getElementById('app-stage');
+        const scale = stage.getBoundingClientRect().width / 1280 || 1;
+        const dx = (e.clientX - startX) / scale;
+        const dy = (e.clientY - startY) / scale;
+        const nextLeft = Math.max(8, Math.min(1280 - quizWindow.offsetWidth - 8, origLeft + dx));
+        const nextTop = Math.max(52, Math.min(720 - quizWindow.offsetHeight - 8, origTop + dy));
+        quizWindow.style.left = `${nextLeft}px`;
+        quizWindow.style.top = `${nextTop}px`;
+      });
+
+      window.addEventListener('mouseup', () => {
+        dragging = false;
+      });
+    })();
+
+    window.addEventListener('resize', fitStageToViewport);
+
+    window.onload = function () {
+      renderAllMath(document);
+      fitStageToViewport();
+      updateAll();
+      animationLoop();
+
+      // 컨테이너 크기 변경 시에도 캔버스가 항상 꽉 차도록 감지
+      const spaceWrap = document.getElementById('space-canvas-wrap');
+      if (spaceWrap && typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => resizeCanvases()).observe(spaceWrap);
+      }
+    };
+  </script>
+</body>
+</html>

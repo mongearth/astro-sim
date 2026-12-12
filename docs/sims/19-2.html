@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 별자리 입체 구조 시뮬레이션</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* Fixed 16:9 aspect ratio viewport container */
+        #viewport-container {
+            width: 1280px;
+            height: 720px;
+            transform-origin: top left;
+        }
+        /* Custom scrollbar styling for internal panels */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        /* Custom styling for inputs */
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-slate-950">
+
+    <!-- Screen Container with Scaler -->
+    <div id="viewport-scale-wrapper" class="relative overflow-hidden shadow-2xl rounded-lg">
+        <div id="viewport-container" class="bg-slate-900 flex flex-col relative border border-slate-800">
+            
+            <!-- 1. Header Bar -->
+            <header class="h-14 bg-slate-950/90 border-b border-slate-800 px-6 flex items-center justify-between z-10 shrink-0">
+                <div class="flex items-center gap-3">
+                    <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">행성우주과학</span>
+                    <h1 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                        <span>🌌</span> 3D 별자리 입체 구조 시뮬레이션
+                    </h1>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-quiz" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition shadow flex items-center gap-1.5">
+                        <span>📝</span> <span>탐구 문제</span>
+                    </button>
+                    <button id="btn-calc" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold rounded-lg transition shadow flex items-center gap-1.5">
+                        <span>🧮</span> <span>계산기</span>
+                    </button>
+                    <button id="btn-info" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-lg transition border border-slate-700 flex items-center gap-1.5">
+                        <span>ℹ️</span> <span>설명</span>
+                    </button>
+                    <button id="btn-reset" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-lg transition border border-slate-700 flex items-center gap-1.5">
+                        <span>🔄</span> <span>초기화</span>
+                    </button>
+                    <button id="btn-fullscreen" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg transition shadow flex items-center gap-1.5">
+                        <span>⛶</span> <span>전체화면</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Content Layout -->
+            <div class="flex flex-1 overflow-hidden relative">
+
+                <!-- 2. Left Control Panel -->
+                <aside class="w-80 bg-slate-950/70 border-r border-slate-800/80 p-4 flex flex-col gap-3.5 z-20 shrink-0">
+                    
+                    <!-- Constellation Selection Dropdown -->
+                    <div class="flex flex-col gap-1.5 relative z-50">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">별자리 선택</label>
+                        <div class="relative">
+                            <button id="dropdown-btn" type="button" class="w-full bg-slate-900 border border-slate-700 hover:border-slate-500 rounded-lg p-2.5 text-left text-sm font-medium text-slate-100 flex items-center justify-between transition shadow-sm cursor-pointer">
+                                <span id="dropdown-label" class="pointer-events-none">북두칠성 (Big Dipper / Ursa Major)</span>
+                                <span class="text-xs text-slate-400 pointer-events-none">▼</span>
+                            </button>
+                            <div id="dropdown-menu" class="hidden absolute top-full left-0 right-0 mt-1 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl overflow-y-auto max-h-64 z-50">
+                                <button type="button" data-value="big_dipper" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center cursor-pointer">
+                                    <span>북두칠성 (Big Dipper)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">7개 별</span>
+                                </button>
+                                <button type="button" data-value="cassiopeia" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>카시오페이아자리 (Cassiopeia)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">5개 별</span>
+                                </button>
+                                <button type="button" data-value="orion" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>오리온자리 (Orion)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">7개 별</span>
+                                </button>
+                                <button type="button" data-value="capricornus" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>1월 · 염소자리 (Capricornus)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">5개 별</span>
+                                </button>
+                                <button type="button" data-value="aquarius" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>2월 · 물병자리 (Aquarius)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">5개 별</span>
+                                </button>
+                                <button type="button" data-value="pisces" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>3월 · 물고기자리 (Pisces)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">5개 별</span>
+                                </button>
+                                <button type="button" data-value="aries" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>4월 · 양자리 (Aries)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">4개 별</span>
+                                </button>
+                                <button type="button" data-value="taurus" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>5월 · 황소자리 (Taurus)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">6개 별</span>
+                                </button>
+                                <button type="button" data-value="gemini" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>6월 · 쌍둥이자리 (Gemini)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">6개 별</span>
+                                </button>
+                                <button type="button" data-value="cancer" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>7월 · 게자리 (Cancer)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">5개 별</span>
+                                </button>
+                                <button type="button" data-value="leo" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>8월 · 사자자리 (Leo)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">7개 별</span>
+                                </button>
+                                <button type="button" data-value="virgo" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>9월 · 처녀자리 (Virgo)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">6개 별</span>
+                                </button>
+                                <button type="button" data-value="libra" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>10월 · 천칭자리 (Libra)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">4개 별</span>
+                                </button>
+                                <button type="button" data-value="scorpius" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>11월 · 전갈자리 (Scorpius)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">6개 별</span>
+                                </button>
+                                <button type="button" data-value="sagittarius" class="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-indigo-600/30 hover:text-white transition flex justify-between items-center border-t border-slate-800 cursor-pointer">
+                                    <span>12월 · 궁수자리 (Sagittarius)</span>
+                                    <span class="text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded">6개 별</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-slate-800/80"></div>
+
+                    <!-- Observation Point Sliders -->
+                    <div class="flex flex-col gap-3">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">3D 관측 시점 회전</span>
+                        
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">좌우 회전 (Yaw)</span>
+                                <span id="val-yaw" class="text-sky-400 font-mono">0°</span>
+                            </div>
+                            <input type="range" id="slider-yaw" min="-180" max="180" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">상하 회전 (Pitch)</span>
+                                <span id="val-pitch" class="text-sky-400 font-mono">0°</span>
+                            </div>
+                            <input type="range" id="slider-pitch" min="-85" max="85" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">화면 확대/축소 (Zoom)</span>
+                                <span id="val-zoom" class="text-sky-400 font-mono">1.0x</span>
+                            </div>
+                            <input type="range" id="slider-zoom" min="0.05" max="20.0" step="0.05" value="1.0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-slate-800/80"></div>
+
+                    <!-- Time Slider (Proper Motion) -->
+                    <div class="flex flex-col gap-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">시간 경과 (고유 운동)</span>
+                            <span id="val-time" class="text-amber-400 text-xs font-mono font-semibold">0 년</span>
+                        </div>
+                        <input type="range" id="slider-time" min="-100000" max="100000" step="1000" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>-10만년</span>
+                            <span>현재</span>
+                            <span>+10만년</span>
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-slate-800/80"></div>
+
+                    <!-- Display Toggles -->
+                    <div class="flex flex-col gap-2">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">표시 설정</span>
+                        
+                        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="toggle-lines" checked class="rounded border-slate-700 bg-slate-900 text-indigo-500 focus:ring-0">
+                            <span>별자리 연결선 표시</span>
+                        </label>
+
+                        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="toggle-depth-lines" checked class="rounded border-slate-700 bg-slate-900 text-indigo-500 focus:ring-0">
+                            <span>거리 깊이 가이드선 표시</span>
+                        </label>
+
+                        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white">
+                            <input type="checkbox" id="toggle-hide-names" class="rounded border-slate-700 bg-slate-900 text-indigo-500 focus:ring-0">
+                            <span>별자리 이름 가리기</span>
+                        </label>
+                    </div>
+
+                </aside>
+
+                <!-- 3. Center Canvas Visualizer -->
+                <main class="flex-1 relative bg-slate-950 overflow-hidden flex items-center justify-center">
+                    
+                    <!-- 3D Canvas -->
+                    <canvas id="sky-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+                    <!-- Resizable Earth-centered 3D Minimap Overlay (Top Left) -->
+                    <div id="minimap-container" class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-lg shadow-xl flex flex-col z-20 overflow-hidden transition-all duration-150" style="width: 240px; height: 210px; min-width: 160px; min-height: 160px;">
+                        <div class="bg-slate-950/90 border-b border-slate-800 px-2.5 py-1.5 flex justify-between items-center select-none">
+                            <span class="text-[11px] font-bold text-indigo-300 flex items-center gap-1 truncate">
+                                <span>🌐</span> 관측자 중심 별자리 지도
+                            </span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button id="btn-minimap-zoom-out" type="button" title="미니맵 축소" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 transition cursor-pointer font-bold">−</button>
+                                <button id="btn-minimap-zoom-in" type="button" title="미니맵 확대" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 transition cursor-pointer font-bold">+</button>
+                                <button id="btn-minimap-expand" type="button" title="미니맵 전체화면 확장/축소" class="text-[10px] bg-slate-800 hover:bg-indigo-600 text-slate-200 hover:text-white px-1.5 py-0.5 rounded border border-slate-700 transition cursor-pointer">
+                                    ⛶ 확대
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex-1 relative overflow-hidden bg-slate-950/60">
+                            <canvas id="minimap-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+                        </div>
+                        <!-- Resize Drag Handle -->
+                        <div id="minimap-resize-handle" class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize flex items-center justify-center text-slate-500 hover:text-white select-none">
+                            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="2" r="1"/></svg>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Interactive Instructions Overlay (Bottom Left) -->
+                    <div class="absolute bottom-3 left-3 bg-slate-950/70 border border-slate-800 rounded px-3 py-1.5 text-[11px] text-slate-400 backdrop-blur pointer-events-none flex gap-3">
+                        <span>🖱️ 드래그: 시점 회전 (지도 드래그: 평행이동)</span>
+                        <span>📜 휠: Zoom In/Out</span>
+                        <span>👆 별 클릭: 상세 선택</span>
+                    </div>
+
+                    <!-- Observer-based Distance Overlay (Top Right of Center Canvas) -->
+                    <div id="observer-dist-panel" class="absolute top-3 right-3 bg-slate-900/85 backdrop-blur border border-slate-700 rounded-lg shadow-xl p-2.5 z-20 w-48 pointer-events-none">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1.5">
+                            <span class="text-[11px] font-bold text-sky-300 flex items-center gap-1">
+                                <span>👁️</span> 관측자 기준 거리
+                            </span>
+                            <span class="text-[9px] text-slate-500 font-mono">pc</span>
+                        </div>
+                        <div id="observer-dist-list" class="flex flex-col gap-1 text-[11px]">
+                            <!-- Dynamic Observer Distances -->
+                        </div>
+                    </div>
+
+                    <!-- Draggable Inquiry Quiz Window (Floating on Canvas) -->
+                    <div id="quiz-window" class="hidden absolute top-3 right-3 w-80 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl flex flex-col z-30 overflow-hidden">
+                        <!-- Draggable Title Bar -->
+                        <div id="quiz-header" class="bg-slate-950 border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between cursor-move select-none">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm">📝</span>
+                                <span id="quiz-progress-badge" class="text-xs font-bold text-emerald-400">문제 1 / 3 · 기본</span>
+                            </div>
+                            <button id="quiz-close" type="button" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer">
+                                닫기 ✕
+                            </button>
+                        </div>
+
+                        <!-- Quiz Body -->
+                        <div id="quiz-body" class="p-3.5 flex flex-col gap-3 text-xs text-slate-200 max-h-[430px] overflow-y-auto">
+                            <!-- Question Text -->
+                            <div id="quiz-question" class="leading-relaxed font-medium text-slate-100 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80 min-h-[48px]"></div>
+
+                            <!-- Choices Container -->
+                            <div id="quiz-choices" class="flex flex-col gap-1.5"></div>
+
+                            <!-- Check Answer Button -->
+                            <button id="quiz-check-btn" type="button" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold rounded-lg transition cursor-pointer">
+                                정답 확인
+                            </button>
+
+                            <!-- Feedback & Explanation (Hidden until checked) -->
+                            <div id="quiz-feedback" class="hidden rounded-lg p-2.5 border text-xs leading-relaxed flex flex-col gap-2">
+                                <div id="quiz-result-text" class="font-bold"></div>
+                                <div id="quiz-wrong-actions" class="hidden flex gap-2">
+                                    <button id="quiz-retry-single-btn" type="button" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded border border-slate-700 transition cursor-pointer">
+                                        다시 풀기
+                                    </button>
+                                    <button id="quiz-show-exp-btn" type="button" class="flex-1 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 text-white font-semibold rounded transition cursor-pointer">
+                                        해설 보기
+                                    </button>
+                                </div>
+                                <div id="quiz-explanation" class="text-slate-300"></div>
+                            </div>
+                        </div>
+
+                        <!-- Quiz Summary View (Shown after solving all 3) -->
+                        <div id="quiz-summary" class="hidden p-4 flex flex-col items-center text-center gap-3">
+                            <div class="text-2xl">🎯</div>
+                            <div class="text-sm font-bold text-white">탐구 문제 완료!</div>
+                            <div id="quiz-score-text" class="text-xs text-emerald-400 font-semibold bg-slate-950/80 px-3 py-2 rounded-lg border border-slate-800 w-full"></div>
+                            <button id="quiz-retry-btn" type="button" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                                다시 풀기
+                            </button>
+                        </div>
+
+                        <!-- Navigation Footer -->
+                        <div id="quiz-footer" class="bg-slate-950/80 border-t border-slate-800 px-3.5 py-2 flex items-center justify-between">
+                            <button id="quiz-prev-btn" type="button" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-medium rounded transition cursor-pointer">
+                                ◀ 이전
+                            </button>
+                            <span id="quiz-page-indicator" class="text-[11px] text-slate-400 font-mono">1 / 3</span>
+                            <button id="quiz-next-btn" type="button" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded transition cursor-pointer">
+                                다음 ▶
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Draggable Calculator Window (Floating on Canvas) -->
+                    <div id="calc-window" class="hidden absolute top-14 left-64 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-2xl flex flex-col z-30 overflow-hidden">
+                        <div id="calc-header" class="bg-slate-950 border-b border-slate-800 px-3 py-2 flex items-center justify-between cursor-move select-none">
+                            <span class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                                <span>🧮</span> 천문 공학 계산기
+                            </span>
+                            <button id="calc-close" type="button" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded hover:bg-slate-800 transition cursor-pointer">
+                                닫기 ✕
+                            </button>
+                        </div>
+                        <div class="p-3 flex flex-col gap-2">
+                            <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-right font-mono">
+                                <div id="calc-history" class="text-[10px] text-slate-500 h-3.5 truncate"></div>
+                                <div id="calc-display" class="text-base font-bold text-slate-100 truncate">0</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5 text-xs font-semibold">
+                                <button type="button" data-calc="inv" title="역수 (시차 ↔ 거리)" class="py-1.5 bg-indigo-950/90 hover:bg-indigo-800 text-indigo-300 rounded border border-indigo-800/60 transition cursor-pointer">1/x</button>
+                                <button type="button" data-calc="log10" title="상용로그" class="py-1.5 bg-indigo-950/90 hover:bg-indigo-800 text-indigo-300 rounded border border-indigo-800/60 transition cursor-pointer">log</button>
+                                <button type="button" data-calc="pow10" title="10의 거듭제곱" class="py-1.5 bg-indigo-950/90 hover:bg-indigo-800 text-indigo-300 rounded border border-indigo-800/60 transition cursor-pointer">10ˣ</button>
+                                <button type="button" data-calc="clear" class="py-1.5 bg-rose-950/90 hover:bg-rose-800 text-rose-300 rounded border border-rose-800/60 transition cursor-pointer">AC</button>
+
+                                <button type="button" data-calc="7" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">7</button>
+                                <button type="button" data-calc="8" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">8</button>
+                                <button type="button" data-calc="9" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">9</button>
+                                <button type="button" data-calc="/" class="py-1.5 bg-slate-700 hover:bg-slate-600 text-sky-300 rounded transition cursor-pointer">÷</button>
+
+                                <button type="button" data-calc="4" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">4</button>
+                                <button type="button" data-calc="5" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">5</button>
+                                <button type="button" data-calc="6" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">6</button>
+                                <button type="button" data-calc="*" class="py-1.5 bg-slate-700 hover:bg-slate-600 text-sky-300 rounded transition cursor-pointer">×</button>
+
+                                <button type="button" data-calc="1" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">1</button>
+                                <button type="button" data-calc="2" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">2</button>
+                                <button type="button" data-calc="3" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">3</button>
+                                <button type="button" data-calc="-" class="py-1.5 bg-slate-700 hover:bg-slate-600 text-sky-300 rounded transition cursor-pointer">−</button>
+
+                                <button type="button" data-calc="0" class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">0</button>
+                                <button type="button" data-calc="." class="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded transition cursor-pointer">.</button>
+                                <button type="button" data-calc="=" class="py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded transition cursor-pointer">=</button>
+                                <button type="button" data-calc="+" class="py-1.5 bg-slate-700 hover:bg-slate-600 text-sky-300 rounded transition cursor-pointer">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </main>
+
+                <!-- 4. Right Data & Graph Panel -->
+                <aside class="w-80 bg-slate-950/70 border-l border-slate-800/80 p-4 flex flex-col gap-4 overflow-y-auto z-10 shrink-0">
+                    
+                    <!-- Selected Star Info Box -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <h3 id="star-name-kr" class="font-bold text-sm text-amber-400">선택된 별: 메그레스</h3>
+                            <span id="star-name-bayer" class="text-xs text-slate-400 font-mono">δ UMa</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="bg-slate-950/60 p-2 rounded border border-slate-800/60">
+                                <span class="text-slate-400 block text-[10px]">겉보기 등급 (m)</span>
+                                <span id="val-app-mag" class="font-bold text-slate-200">3.31</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded border border-slate-800/60">
+                                <span class="text-slate-400 block text-[10px]">절대 등급 (M)</span>
+                                <span id="val-abs-mag" class="font-bold text-slate-200">1.33</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded border border-slate-800/60">
+                                <span class="text-slate-400 block text-[10px]">연주 시차 (p)</span>
+                                <span id="val-parallax" class="font-bold text-sky-400">??? ″</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded border border-slate-800/60">
+                                <span class="text-slate-400 block text-[10px]">실제 거리 (d)</span>
+                                <span id="val-distance" class="font-bold text-indigo-400">??? pc</span>
+                            </div>
+                        </div>
+
+                        <!-- Distance Verification Quiz Box (Unlocked when error <= 0.5%) -->
+                        <div id="dist-verify-box" class="bg-slate-950/80 border border-amber-500/40 rounded-lg p-2.5 flex flex-col gap-1.5 mt-0.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-amber-300">🔒 거리 계산 미션 (오차 0.5% 이하)</span>
+                                <span class="text-[10px] text-slate-400">1개 맞추면 전체 공개</span>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="number" id="input-dist-guess" step="any" placeholder="계산한 거리 (pc)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none rounded px-2 py-1 text-xs text-slate-100 font-mono">
+                                <button type="button" id="btn-verify-dist" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded transition shrink-0 cursor-pointer">
+                                    확인
+                                </button>
+                            </div>
+                            <div id="dist-verify-msg" class="text-[10px] text-slate-400 leading-tight">
+                                계산기(🧮)로 m, M을 이용해 거리 d(pc)를 구해보세요.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KaTeX Formulas Box -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">천문학 핵심 수식</span>
+                        
+                        <!-- Equation 1: Parallax -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                            <div class="text-[11px] text-slate-400 mb-1">1. 연주 시차와 거리 관계</div>
+                            <div id="math-parallax" class="text-xs overflow-x-auto py-1 text-center"></div>
+                        </div>
+
+                        <!-- Equation 2: Distance Modulus -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                            <div class="text-[11px] text-slate-400 mb-1">2. 거리지수 공식 (Distance Modulus)</div>
+                            <div id="math-modulus" class="text-xs overflow-x-auto py-1 text-center"></div>
+                        </div>
+
+                        <!-- Equation 3: Proper Motion -->
+                        <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                            <div class="text-[11px] text-slate-400 mb-1">3. 고유 운동에 의한 각거리 변화</div>
+                            <div id="math-proper-motion" class="text-xs overflow-x-auto py-1 text-center"></div>
+                        </div>
+
+                        <!-- Overall Doppler Shift Status (Redshift / Blueshift) -->
+                        <div class="bg-slate-950/70 p-2.5 rounded border border-slate-800/80 flex flex-col gap-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] text-slate-400">4. 전체적인 편이 상태 (관측자 기준)</span>
+                                <span id="shift-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">정지 (변화 없음)</span>
+                            </div>
+                            <div id="shift-desc" class="text-[10px] text-slate-400 leading-snug">
+                                시간 경과 슬라이더를 움직이면 별자리 전체의 거리 변화에 따른 편이를 확인할 수 있습니다.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Distance Comparison Bar Graph -->
+                    <div class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2 min-h-[180px]">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
+                            <span class="text-xs font-semibold text-slate-300">별들의 실제 거리 비교 (pc)</span>
+                            <span class="text-[10px] text-slate-400 font-mono">1 pc ≈ 3.26 ly</span>
+                        </div>
+                        <div id="graph-container" class="flex-1 flex flex-col justify-around gap-1.5 pt-1">
+                            <!-- Dynamic Bar Graph Rendered Here -->
+                        </div>
+                    </div>
+
+                </aside>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Modal Popup -->
+    <div id="modal-info" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl max-h-[85vh] rounded-xl shadow-2xl p-6 flex flex-col gap-4 text-slate-200">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3 shrink-0">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>📖</span> 시뮬레이션 설명
+                </h2>
+                <button id="modal-close" type="button" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1 rounded hover:bg-slate-800 transition cursor-pointer">닫기 ✕</button>
+            </div>
+            <div id="info-modal-content" class="text-sm leading-relaxed text-slate-200 flex flex-col gap-4 overflow-y-auto pr-1">
+                <section class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+                    <h3 class="text-base font-bold text-indigo-400">목적</h3>
+                    <p class="whitespace-pre-line">우리가 하늘에 있는 별자리를 볼때는 똑같은 모양을 보는데 실제로는 별자리를 이루는 별들이 동일한 면에 있는것이 아닌 입체적으로 위치해 있어 정확한 위치를 눈으로만 볼때는 알지 못한다. 따라서 이 시뮬레이션을 통해 여라가지 별자리를 이루는 별들이 정확하게 어떤 위치에 있고 또 보는 방향에 따라 별자리 모양의 변화를 알 수 있고, 각 별까지 거리등의 다양한 값들을 알아보고자 한다. 또한 고유 운동에 따른 별자리의 변화까지 포함하여 운동에 따라서 별들은 어떻게 이동하고 또한 편이를 통해서 별이 멀어지는지 가까워 지고 있는지도 알고자 한다.</p>
+                </section>
+
+                <section class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+                    <h3 class="text-base font-bold text-sky-400">원리와 수식</h3>
+                    <p class="whitespace-pre-line">먼저 별자리를 이루는 각 별들의 겉보기 등급과 절대등급을 알수 있으므로 이를 거리지수 공식에 대입하여 그 거리를 알아낸 후에 3차원 공간에 표시하여 위치를 나타낸다. 그리고 관측자의 시점을 옮겨가면서 관측 방향에 따른 별자리를 확인한다. 고유 운동에 따라서 각거리 변화량이 생기기 때문에 이를 이용하여 고유 운동에 따른 별자리의 이동 변화도 알아낼 수 있다.</p>
+                    <div class="space-y-1.5 pt-1 leading-relaxed">
+                        <p>• 연주 시차와 거리 관계: <span id="info-math-1"></span></p>
+                        <p>• 거리지수 공식: <span id="info-math-2"></span></p>
+                        <p>• 고유 운동에 의한 각거리 변화: <span id="info-math-3"></span></p>
+                    </div>
+                </section>
+
+                <section class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+                    <h3 class="text-base font-bold text-emerald-400">사용 방법</h3>
+                    <p class="whitespace-pre-line">먼저 관측하고 싶은 별자리의 종류를 오른쪽 위의 선택 상자에서 고른다. 그후 중앙의 시뮬레이션 화면을 마우스 좌클릭으로 움직이면서 관측방향을 바꾸어 가며 별자리를 관측한다. 만약 마우스 좌클릭으로 움직이면서 확인하기 어렵다면 왼쪽의 슬라이딩 바에서 좌우/상하 회전의 바를 통해 조절해 가면서 관측 방향을 바꾼다. 또한 마우스 휠 또는 왼쪽의 슬라이딩 바로 화면을 확대하거나 축소할수도 있다. 고유 운동을 조절하기 위한 슬라이딩 바를 조절하면 고유 운동에 따라 별들의 위치가 변하는 것을 시각적으로 확인할 수 있다.
+우측에는 사용한 수식들이 나와있고 간이 퀴즈로 내가 지금 선택한 별자리의 겉보기 등급과 절대 등급을 이용해 거리를 계산하여 맞추게 된다면 그 별자리를 구성하는 별들의 거리를 알수 있다.
+중앙 시뮬레이션 화면에는 관측자를 기준으로 하여 각 별들까지의 거리를 알수 있고, 좌측 위에는 관측자의 위치, 별자리의 위치, 지구의 위치를 대략적으로 나타낸 미니맵이 있어 내가 어디서 관측하고 있는지도 알 수 있다.</p>
+                </section>
+
+                <section class="bg-slate-950/90 p-4 rounded-lg border border-slate-800 space-y-2">
+                    <h3 class="text-base font-bold text-amber-400">한계점</h3>
+                    <p class="whitespace-pre-line">먼저 미니맵에는 지구와 관측자, 별자리의 대략적인 위치만 나타내었기 때문에 정확한 위치를 알기 어렵고,  또 각 별들의 거리가 매우 멀면 한 화면에 다 담기지 않아 관측하기 어려울 수도 있다.</p>
+                </section>
+            </div>
+            <button id="modal-ok" type="button" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2 rounded-lg transition shrink-0 cursor-pointer">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic Code -->
+    <script>
+        /* ==========================================================================
+           1. Constellation Data Sets (Astronomical Coordinates, Distance, Proper Motion)
+           ========================================================================== */
+        const CONSTELLATIONS = {
+            big_dipper: {
+                nameKr: "북두칠성",
+                nameEn: "Big Dipper / Ursa Major",
+                centerDist: 90.0,
+                stars: [
+                    { id: "alkaid", nameKr: "알카이드", bayer: "η UMa", ra: 13.79, dec: 49.31, dist: 101.0, appMag: 1.85, absMag: -0.6, pmRA: -121.2, pmDec: -15.4 },
+                    { id: "mizar", nameKr: "미자르", bayer: "ζ UMa", ra: 13.40, dec: 54.92, dist: 82.9, appMag: 2.23, absMag: 0.33, pmRA: 120.2, pmDec: -15.8 },
+                    { id: "alioth", nameKr: "알리오스", bayer: "ε UMa", ra: 12.90, dec: 55.96, dist: 80.9, appMag: 1.76, absMag: -0.2, pmRA: 111.7, pmDec: -8.9 },
+                    { id: "megrez", nameKr: "메그레스", bayer: "δ UMa", ra: 12.25, dec: 57.03, dist: 80.5, appMag: 3.31, absMag: 1.33, pmRA: 108.0, pmDec: -16.0 },
+                    { id: "phecda", nameKr: "페크다", bayer: "γ UMa", ra: 11.90, dec: 53.69, dist: 83.2, appMag: 2.44, absMag: 0.36, pmRA: 107.6, pmDec: -11.2 },
+                    { id: "merak", nameKr: "메라크", bayer: "β UMa", ra: 11.03, dec: 56.38, dist: 79.7, appMag: 2.34, absMag: 0.41, pmRA: 81.4, pmDec: -33.6 },
+                    { id: "dubhe", nameKr: "두브헤", bayer: "α UMa", ra: 11.06, dec: 61.75, dist: 37.8, appMag: 1.79, absMag: -1.10, pmRA: -136.6, pmDec: -35.2 }
+                ],
+                connections: [
+                    ["alkaid", "mizar"],
+                    ["mizar", "alioth"],
+                    ["alioth", "megrez"],
+                    ["megrez", "phecda"],
+                    ["phecda", "merak"],
+                    ["merak", "dubhe"],
+                    ["dubhe", "megrez"]
+                ]
+            },
+            cassiopeia: {
+                nameKr: "카시오페이아자리",
+                nameEn: "Cassiopeia",
+                centerDist: 180.0,
+                stars: [
+                    { id: "caph", nameKr: "카프", bayer: "β Cas", ra: 0.15, dec: 59.15, dist: 54.7, appMag: 2.28, absMag: 1.16, pmRA: 523.4, pmDec: -180.4 },
+                    { id: "schedar", nameKr: "셰다르", bayer: "α Cas", ra: 0.68, dec: 56.54, dist: 228.0, appMag: 2.24, absMag: -1.98, pmRA: 50.4, pmDec: -32.1 },
+                    { id: "gamma", nameKr: "나비 (Gamma)", bayer: "γ Cas", ra: 0.94, dec: 60.72, dist: 168.0, appMag: 2.15, absMag: -4.22, pmRA: 23.1, pmDec: -3.8 },
+                    { id: "ruchbah", nameKr: "루크바", bayer: "δ Cas", ra: 1.43, dec: 60.24, dist: 99.4, appMag: 2.68, absMag: 0.26, pmRA: 304.3, pmDec: -53.2 },
+                    { id: "segin", nameKr: "세긴", bayer: "ε Cas", ra: 1.90, dec: 63.67, dist: 460.0, appMag: 3.35, absMag: -2.39, pmRA: 30.1, pmDec: -12.4 }
+                ],
+                connections: [
+                    ["caph", "schedar"],
+                    ["schedar", "gamma"],
+                    ["gamma", "ruchbah"],
+                    ["ruchbah", "segin"]
+                ]
+            },
+            orion: {
+                nameKr: "오리온자리",
+                nameEn: "Orion Core",
+                centerDist: 350.0,
+                stars: [
+                    { id: "betelgeuse", nameKr: "베텔게우스", bayer: "α Ori", ra: 5.92, dec: 7.41, dist: 168.0, appMag: 0.42, absMag: -5.85, pmRA: 27.5, pmDec: 11.3 },
+                    { id: "rigel", nameKr: "리겔", bayer: "β Ori", ra: 5.25, dec: -8.20, dist: 260.0, appMag: 0.12, absMag: -7.84, pmRA: 1.8, pmDec: -0.5 },
+                    { id: "bellatrix", nameKr: "벨라트릭스", bayer: "γ Ori", ra: 5.42, dec: 6.35, dist: 77.0, appMag: 1.64, absMag: -2.72, pmRA: -8.1, pmDec: -12.9 },
+                    { id: "saiph", nameKr: "사이프", bayer: "κ Ori", ra: 5.79, dec: -9.67, dist: 198.0, appMag: 2.07, absMag: -4.65, pmRA: 1.5, pmDec: -1.3 },
+                    { id: "alnitak", nameKr: "알니탁", bayer: "ζ Ori", ra: 5.68, dec: -1.94, dist: 380.0, appMag: 1.77, absMag: -5.26, pmRA: 3.2, pmDec: 2.5 },
+                    { id: "alnilam", nameKr: "알닐람", bayer: "ε Ori", ra: 5.60, dec: -1.20, dist: 600.0, appMag: 1.69, absMag: -6.38, pmRA: 1.5, pmDec: -0.8 },
+                    { id: "mintaka", nameKr: "민타카", bayer: "δ Ori", ra: 5.53, dec: -0.30, dist: 380.0, appMag: 2.23, absMag: -4.99, pmRA: 0.9, pmDec: 0.6 }
+                ],
+                connections: [
+                    ["betelgeuse", "bellatrix"],
+                    ["bellatrix", "mintaka"],
+                    ["mintaka", "alnilam"],
+                    ["alnilam", "alnitak"],
+                    ["alnitak", "saiph"],
+                    ["saiph", "rigel"],
+                    ["rigel", "mintaka"],
+                    ["betelgeuse", "alnitak"]
+                ]
+            },
+            capricornus: {
+                nameKr: "염소자리 (1월)",
+                nameEn: "1월 · 염소자리 (Capricornus)",
+                centerDist: 45.0,
+                stars: [
+                    { id: "deneb_algedi", nameKr: "데네브 알게디", bayer: "δ Cap", ra: 21.78, dec: -16.13, dist: 11.9, appMag: 2.85, absMag: 2.49, pmRA: 261.2, pmDec: -296.4 },
+                    { id: "dabih", nameKr: "다비흐", bayer: "β Cap", ra: 20.35, dec: -14.78, dist: 100.0, appMag: 3.05, absMag: -2.03, pmRA: 45.3, pmDec: -6.1 },
+                    { id: "algedi", nameKr: "알게디", bayer: "α² Cap", ra: 20.30, dec: -12.54, dist: 32.0, appMag: 3.58, absMag: 1.04, pmRA: 60.5, pmDec: -12.8 },
+                    { id: "nashira", nameKr: "나시라", bayer: "γ Cap", ra: 21.67, dec: -16.66, dist: 43.0, appMag: 3.69, absMag: 0.54, pmRA: 185.7, pmDec: -25.1 },
+                    { id: "omega_cap", nameKr: "오메가 염소", bayer: "ω Cap", ra: 20.86, dec: -26.92, dist: 193.0, appMag: 4.12, absMag: -2.30, pmRA: -5.4, pmDec: -11.2 }
+                ],
+                connections: [
+                    ["algedi", "dabih"],
+                    ["dabih", "omega_cap"],
+                    ["omega_cap", "deneb_algedi"],
+                    ["deneb_algedi", "nashira"],
+                    ["nashira", "algedi"]
+                ]
+            },
+            aquarius: {
+                nameKr: "물병자리 (2월)",
+                nameEn: "2월 · 물병자리 (Aquarius)",
+                centerDist: 160.0,
+                stars: [
+                    { id: "sadalsuud", nameKr: "사달수드", bayer: "β Aqr", ra: 21.53, dec: -5.57, dist: 165.0, appMag: 2.90, absMag: -3.47, pmRA: 23.6, pmDec: -7.6 },
+                    { id: "sadalmelik", nameKr: "사달멜리크", bayer: "α Aqr", ra: 22.10, dec: -0.32, dist: 160.0, appMag: 2.95, absMag: -3.88, pmRA: 20.1, pmDec: -9.8 },
+                    { id: "skat", nameKr: "스카트", bayer: "δ Aqr", ra: 22.91, dec: -15.82, dist: 49.0, appMag: 3.27, absMag: -0.18, pmRA: -45.2, pmDec: -25.4 },
+                    { id: "sadachbia", nameKr: "사다크비아", bayer: "γ Aqr", ra: 22.36, dec: -1.39, dist: 50.0, appMag: 3.86, absMag: 0.44, pmRA: 132.5, pmDec: 12.1 },
+                    { id: "albali", nameKr: "알발리", bayer: "ε Aqr", ra: 20.79, dec: -9.50, dist: 66.0, appMag: 3.78, absMag: -0.46, pmRA: 32.8, pmDec: -35.6 }
+                ],
+                connections: [
+                    ["albali", "sadalsuud"],
+                    ["sadalsuud", "sadalmelik"],
+                    ["sadalmelik", "sadachbia"],
+                    ["sadachbia", "skat"]
+                ]
+            },
+            pisces: {
+                nameKr: "물고기자리 (3월)",
+                nameEn: "3월 · 물고기자리 (Pisces)",
+                centerDist: 75.0,
+                stars: [
+                    { id: "alpherg", nameKr: "알페르그", bayer: "η Psc", ra: 1.52, dec: 15.35, dist: 112.0, appMag: 3.62, absMag: -1.16, pmRA: 26.4, pmDec: -2.1 },
+                    { id: "gamma_psc", nameKr: "감마 물고기", bayer: "γ Psc", ra: 23.29, dec: 3.28, dist: 42.0, appMag: 3.70, absMag: 0.68, pmRA: 759.8, pmDec: 17.5 },
+                    { id: "alrescha", nameKr: "알레샤", bayer: "α Psc", ra: 2.03, dec: 2.76, dist: 46.0, appMag: 3.82, absMag: 0.67, pmRA: 34.1, pmDec: -8.9 },
+                    { id: "omega_psc", nameKr: "오메가 물고기", bayer: "ω Psc", ra: 23.99, dec: 6.86, dist: 32.0, appMag: 4.03, absMag: 1.47, pmRA: 147.2, pmDec: -115.6 },
+                    { id: "iota_psc", nameKr: "이오타 물고기", bayer: "ι Psc", ra: 23.67, dec: 5.63, dist: 13.7, appMag: 4.13, absMag: 3.43, pmRA: 374.2, pmDec: -437.8 }
+                ],
+                connections: [
+                    ["gamma_psc", "iota_psc"],
+                    ["iota_psc", "omega_psc"],
+                    ["omega_psc", "alrescha"],
+                    ["alrescha", "alpherg"]
+                ]
+            },
+            aries: {
+                nameKr: "양자리 (4월)",
+                nameEn: "4월 · 양자리 (Aries)",
+                centerDist: 50.0,
+                stars: [
+                    { id: "hamal", nameKr: "하말", bayer: "α Ari", ra: 2.12, dec: 23.46, dist: 20.2, appMag: 2.01, absMag: 0.48, pmRA: 188.5, pmDec: -148.1 },
+                    { id: "sheratan", nameKr: "셰라탄", bayer: "β Ari", ra: 1.91, dec: 20.81, dist: 18.0, appMag: 2.64, absMag: 1.33, pmRA: 98.7, pmDec: -110.4 },
+                    { id: "mesarthim", nameKr: "메사르팀", bayer: "γ Ari", ra: 1.89, dec: 19.29, dist: 50.0, appMag: 3.88, absMag: 0.14, pmRA: 79.1, pmDec: -112.3 },
+                    { id: "botein", nameKr: "보테인", bayer: "δ Ari", ra: 3.19, dec: 19.73, dist: 52.0, appMag: 4.35, absMag: 0.79, pmRA: 154.2, pmDec: -8.5 }
+                ],
+                connections: [
+                    ["mesarthim", "sheratan"],
+                    ["sheratan", "hamal"],
+                    ["hamal", "botein"]
+                ]
+            },
+            taurus: {
+                nameKr: "황소자리 (5월)",
+                nameEn: "5월 · 황소자리 (Taurus)",
+                centerDist: 45.0,
+                stars: [
+                    { id: "aldebaran", nameKr: "알데바란", bayer: "α Tau", ra: 4.60, dec: 16.51, dist: 20.4, appMag: 0.87, absMag: -0.68, pmRA: 63.5, pmDec: -188.9 },
+                    { id: "elnath", nameKr: "엘나트", bayer: "β Tau", ra: 5.44, dec: 28.61, dist: 41.0, appMag: 1.65, absMag: -1.41, pmRA: 22.8, pmDec: -173.6 },
+                    { id: "tianguan", nameKr: "티안관", bayer: "ζ Tau", ra: 5.63, dec: 21.14, dist: 136.0, appMag: 2.97, absMag: -2.70, pmRA: 1.2, pmDec: -20.1 },
+                    { id: "ain", nameKr: "아인", bayer: "ε Tau", ra: 4.48, dec: 19.18, dist: 44.7, appMag: 3.53, absMag: 0.28, pmRA: 106.2, pmDec: -36.1 },
+                    { id: "hyadum1", nameKr: "히아둠 I", bayer: "γ Tau", ra: 4.33, dec: 15.63, dist: 47.3, appMag: 3.65, absMag: 0.28, pmRA: 115.3, pmDec: -23.9 },
+                    { id: "alcyone", nameKr: "알키오네", bayer: "η Tau", ra: 3.79, dec: 24.11, dist: 135.0, appMag: 2.87, absMag: -2.78, pmRA: 19.3, pmDec: -43.7 }
+                ],
+                connections: [
+                    ["elnath", "ain"],
+                    ["ain", "hyadum1"],
+                    ["hyadum1", "aldebaran"],
+                    ["aldebaran", "tianguan"],
+                    ["ain", "alcyone"]
+                ]
+            },
+            gemini: {
+                nameKr: "쌍둥이자리 (6월)",
+                nameEn: "6월 · 쌍둥이자리 (Gemini)",
+                centerDist: 45.0,
+                stars: [
+                    { id: "pollux", nameKr: "폴룩스", bayer: "β Gem", ra: 7.76, dec: 28.03, dist: 10.4, appMag: 1.14, absMag: 1.09, pmRA: -626.5, pmDec: -45.8 },
+                    { id: "castor", nameKr: "카스토르", bayer: "α Gem", ra: 7.58, dec: 31.89, dist: 15.6, appMag: 1.58, absMag: 0.59, pmRA: -191.4, pmDec: -145.2 },
+                    { id: "alhena", nameKr: "알헤나", bayer: "γ Gem", ra: 6.63, dec: 16.40, dist: 33.0, appMag: 1.93, absMag: -0.60, pmRA: 2.0, pmDec: -66.9 },
+                    { id: "tejat", nameKr: "테자트", bayer: "μ Gem", ra: 6.38, dec: 22.51, dist: 71.0, appMag: 2.87, absMag: -1.39, pmRA: 55.6, pmDec: -112.1 },
+                    { id: "mebsuta", nameKr: "멥수타", bayer: "ε Gem", ra: 6.73, dec: 25.13, dist: 260.0, appMag: 3.06, absMag: -4.15, pmRA: -10.8, pmDec: -13.5 },
+                    { id: "wasat", nameKr: "와사트", bayer: "δ Gem", ra: 7.34, dec: 21.98, dist: 18.5, appMag: 3.53, absMag: 2.22, pmRA: -18.2, pmDec: -11.4 }
+                ],
+                connections: [
+                    ["castor", "mebsuta"],
+                    ["mebsuta", "tejat"],
+                    ["castor", "pollux"],
+                    ["pollux", "wasat"],
+                    ["wasat", "alhena"]
+                ]
+            },
+            cancer: {
+                nameKr: "게자리 (7월)",
+                nameEn: "7월 · 게자리 (Cancer)",
+                centerDist: 75.0,
+                stars: [
+                    { id: "tarf", nameKr: "타르프", bayer: "β Cnc", ra: 8.28, dec: 9.19, dist: 90.0, appMag: 3.53, absMag: -1.22, pmRA: -45.6, pmDec: -48.1 },
+                    { id: "asellus_australis", nameKr: "아셀루스 아우스트랄리스", bayer: "δ Cnc", ra: 8.74, dec: 18.15, dist: 40.0, appMag: 3.94, absMag: 0.84, pmRA: -15.4, pmDec: -229.8 },
+                    { id: "iota_cnc", nameKr: "이오타 게", bayer: "ι Cnc", ra: 8.78, dec: 28.76, dist: 100.0, appMag: 4.03, absMag: -0.77, pmRA: -22.8, pmDec: -46.3 },
+                    { id: "acubens", nameKr: "아쿠벤스", bayer: "α Cnc", ra: 8.97, dec: 11.86, dist: 53.0, appMag: 4.26, absMag: 0.63, pmRA: 37.5, pmDec: -35.8 },
+                    { id: "asellus_borealis", nameKr: "아셀루스 보레알리스", bayer: "γ Cnc", ra: 8.72, dec: 21.47, dist: 56.0, appMag: 4.66, absMag: 1.23, pmRA: -102.4, pmDec: -43.2 }
+                ],
+                connections: [
+                    ["iota_cnc", "asellus_borealis"],
+                    ["asellus_borealis", "asellus_australis"],
+                    ["asellus_australis", "tarf"],
+                    ["asellus_australis", "acubens"]
+                ]
+            },
+            leo: {
+                nameKr: "사자자리 (8월)",
+                nameEn: "8월 · 사자자리 (Leo)",
+                centerDist: 55.0,
+                stars: [
+                    { id: "regulus", nameKr: "레굴루스", bayer: "α Leo", ra: 10.14, dec: 11.97, dist: 24.3, appMag: 1.36, absMag: -0.57, pmRA: -248.7, pmDec: 5.6 },
+                    { id: "algieba", nameKr: "알기에바", bayer: "γ Leo", ra: 10.33, dec: 19.84, dist: 39.9, appMag: 2.01, absMag: -1.00, pmRA: 310.8, pmDec: -152.9 },
+                    { id: "adhafera", nameKr: "아다페라", bayer: "ζ Leo", ra: 10.28, dec: 23.42, dist: 84.0, appMag: 3.44, absMag: -1.18, pmRA: 19.8, pmDec: -7.5 },
+                    { id: "rasalas", nameKr: "라살라스", bayer: "μ Leo", ra: 9.88, dec: 26.01, dist: 38.1, appMag: 3.88, absMag: 0.98, pmRA: -216.2, pmDec: -56.4 },
+                    { id: "zosma", nameKr: "조스마", bayer: "δ Leo", ra: 11.24, dec: 20.52, dist: 17.9, appMag: 2.56, absMag: 1.29, pmRA: 143.4, pmDec: -130.4 },
+                    { id: "chertan", nameKr: "체르탄", bayer: "θ Leo", ra: 11.24, dec: 15.43, dist: 50.7, appMag: 3.33, absMag: -0.20, pmRA: -59.5, pmDec: -79.2 },
+                    { id: "denebola", nameKr: "데네볼라", bayer: "β Leo", ra: 11.82, dec: 14.57, dist: 11.0, appMag: 2.14, absMag: 1.93, pmRA: -497.7, pmDec: -114.7 }
+                ],
+                connections: [
+                    ["rasalas", "adhafera"],
+                    ["adhafera", "algieba"],
+                    ["algieba", "regulus"],
+                    ["regulus", "chertan"],
+                    ["chertan", "denebola"],
+                    ["denebola", "zosma"],
+                    ["zosma", "algieba"]
+                ]
+            },
+            virgo: {
+                nameKr: "처녀자리 (9월)",
+                nameEn: "9월 · 처녀자리 (Virgo)",
+                centerDist: 55.0,
+                stars: [
+                    { id: "spica", nameKr: "스피카", bayer: "α Vir", ra: 13.42, dec: -11.16, dist: 77.0, appMag: 0.97, absMag: -3.55, pmRA: -42.3, pmDec: -30.7 },
+                    { id: "porrima", nameKr: "포리마", bayer: "γ Vir", ra: 12.69, dec: -1.45, dist: 11.7, appMag: 2.74, absMag: 2.38, pmRA: -563.5, pmDec: 4.2 },
+                    { id: "vindemiatrix", nameKr: "빈데미아트릭스", bayer: "ε Vir", ra: 13.04, dec: 10.96, dist: 33.6, appMag: 2.85, absMag: 0.37, pmRA: -274.1, pmDec: 20.1 },
+                    { id: "heze", nameKr: "헤제", bayer: "ζ Vir", ra: 13.58, dec: -0.60, dist: 22.7, appMag: 3.38, absMag: 1.62, pmRA: -285.8, pmDec: 42.1 },
+                    { id: "auva", nameKr: "아우바", bayer: "δ Vir", ra: 12.93, dec: 3.40, dist: 61.0, appMag: 3.39, absMag: -0.57, pmRA: -471.2, pmDec: -52.3 },
+                    { id: "zavijava", nameKr: "자비자바", bayer: "β Vir", ra: 11.84, dec: 1.76, dist: 10.9, appMag: 3.59, absMag: 3.40, pmRA: 740.6, pmDec: -270.9 }
+                ],
+                connections: [
+                    ["zavijava", "porrima"],
+                    ["porrima", "auva"],
+                    ["auva", "vindemiatrix"],
+                    ["porrima", "spica"],
+                    ["spica", "heze"],
+                    ["heze", "auva"]
+                ]
+            },
+            libra: {
+                nameKr: "천칭자리 (10월)",
+                nameEn: "10월 · 천칭자리 (Libra)",
+                centerDist: 55.0,
+                stars: [
+                    { id: "zubeneschamali", nameKr: "주베네스카말리", bayer: "β Lib", ra: 15.28, dec: -9.38, dist: 57.0, appMag: 2.61, absMag: -0.84, pmRA: -96.5, pmDec: -20.1 },
+                    { id: "zubenelgenubi", nameKr: "주베넬게누비", bayer: "α² Lib", ra: 14.85, dec: -16.04, dist: 23.2, appMag: 2.75, absMag: 0.88, pmRA: -105.7, pmDec: -68.4 },
+                    { id: "brachium", nameKr: "브라키움", bayer: "σ Lib", ra: 15.07, dec: -25.28, dist: 88.0, appMag: 3.25, absMag: -1.51, pmRA: -71.2, pmDec: -43.5 },
+                    { id: "zubenelhakrabi", nameKr: "주베넬하크라비", bayer: "γ Lib", ra: 15.59, dec: -14.79, dist: 49.0, appMag: 3.91, absMag: 0.56, pmRA: 65.4, pmDec: -3.2 }
+                ],
+                connections: [
+                    ["zubeneschamali", "zubenelgenubi"],
+                    ["zubenelgenubi", "brachium"],
+                    ["zubeneschamali", "zubenelhakrabi"]
+                ]
+            },
+            scorpius: {
+                nameKr: "전갈자리 (11월)",
+                nameEn: "11월 · 전갈자리 (Scorpius)",
+                centerDist: 160.0,
+                stars: [
+                    { id: "antares", nameKr: "안타레스", bayer: "α Sco", ra: 16.49, dec: -26.43, dist: 170.0, appMag: 1.06, absMag: -5.09, pmRA: -12.1, pmDec: -23.3 },
+                    { id: "dschubba", nameKr: "주바", bayer: "δ Sco", ra: 16.01, dec: -22.62, dist: 150.0, appMag: 2.29, absMag: -3.59, pmRA: -10.2, pmDec: -35.4 },
+                    { id: "graffias", nameKr: "그라피아스", bayer: "β Sco", ra: 16.09, dec: -19.81, dist: 123.0, appMag: 2.56, absMag: -2.89, pmRA: -5.2, pmDec: -24.0 },
+                    { id: "sargas", nameKr: "사르가스", bayer: "θ Sco", ra: 17.62, dec: -43.00, dist: 90.0, appMag: 1.86, absMag: -2.91, pmRA: 5.5, pmDec: -1.1 },
+                    { id: "shaula", nameKr: "샤울라", bayer: "λ Sco", ra: 17.56, dec: -37.10, dist: 175.0, appMag: 1.62, absMag: -4.59, pmRA: -8.5, pmDec: -30.8 },
+                    { id: "lesath", nameKr: "레사트", bayer: "υ Sco", ra: 17.51, dec: -37.30, dist: 178.0, appMag: 2.70, absMag: -3.55, pmRA: -6.1, pmDec: -27.2 }
+                ],
+                connections: [
+                    ["graffias", "dschubba"],
+                    ["dschubba", "antares"],
+                    ["antares", "sargas"],
+                    ["sargas", "lesath"],
+                    ["lesath", "shaula"]
+                ]
+            },
+            sagittarius: {
+                nameKr: "궁수자리 (12월)",
+                nameEn: "12월 · 궁수자리 (Sagittarius)",
+                centerDist: 50.0,
+                stars: [
+                    { id: "kaus_australis", nameKr: "카우스 아우스트랄리스", bayer: "ε Sgr", ra: 18.40, dec: -34.38, dist: 44.0, appMag: 1.79, absMag: -1.44, pmRA: -39.4, pmDec: -124.2 },
+                    { id: "nunki", nameKr: "눈키", bayer: "σ Sgr", ra: 18.92, dec: -26.30, dist: 70.0, appMag: 2.05, absMag: -2.14, pmRA: 13.8, pmDec: -52.6 },
+                    { id: "ascella", nameKr: "아셀라", bayer: "ζ Sgr", ra: 19.04, dec: -29.88, dist: 27.0, appMag: 2.60, absMag: 0.42, pmRA: -14.2, pmDec: -3.1 },
+                    { id: "kaus_media", nameKr: "카우스 메디아", bayer: "δ Sgr", ra: 18.35, dec: -29.83, dist: 106.0, appMag: 2.72, absMag: -2.14, pmRA: 38.4, pmDec: -16.9 },
+                    { id: "kaus_borealis", nameKr: "카우스 보레알리스", bayer: "λ Sgr", ra: 18.47, dec: -25.42, dist: 24.0, appMag: 2.82, absMag: 0.95, pmRA: -45.2, pmDec: -185.3 },
+                    { id: "alnasl", nameKr: "알나슬", bayer: "γ² Sgr", ra: 18.10, dec: -30.42, dist: 29.6, appMag: 2.98, absMag: 0.63, pmRA: -51.4, pmDec: -184.8 }
+                ],
+                connections: [
+                    ["alnasl", "kaus_media"],
+                    ["kaus_media", "kaus_australis"],
+                    ["kaus_australis", "ascella"],
+                    ["ascella", "nunki"],
+                    ["nunki", "kaus_borealis"],
+                    ["kaus_borealis", "kaus_media"]
+                ]
+            }
+        };
+
+        /* ==========================================================================
+           2. Application State Definition
+           ========================================================================== */
+        const state = {
+            constellationKey: "big_dipper",
+            selectedStarId: "megrez",
+            yaw: 0,
+            pitch: 0,
+            zoom: 1.0,
+            panX: 0,
+            panY: 0,
+            minimapZoom: 1.0,
+            timeYears: 0,
+            showLines: true,
+            showDepthLines: true,
+            hideNames: false,
+            unlockedConstellations: {},
+            isDragging: false,
+            isPanningMinimap: false,
+            lastMouseX: 0,
+            lastMouseY: 0
+        };
+
+        function isConstellationUnlocked() {
+            return !!state.unlockedConstellations[state.constellationKey];
+        }
+
+        /* ==========================================================================
+           3. DOM Elements Initialization
+           ========================================================================== */
+        const canvas = document.getElementById('sky-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const minimapContainer = document.getElementById('minimap-container');
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        const minimapResizeHandle = document.getElementById('minimap-resize-handle');
+
+        const dropdownBtn = document.getElementById('dropdown-btn');
+        const dropdownMenu = document.getElementById('dropdown-menu');
+        const dropdownLabel = document.getElementById('dropdown-label');
+
+        const sliderYaw = document.getElementById('slider-yaw');
+        const sliderPitch = document.getElementById('slider-pitch');
+        const sliderZoom = document.getElementById('slider-zoom');
+        const sliderTime = document.getElementById('slider-time');
+
+        const valYaw = document.getElementById('val-yaw');
+        const valPitch = document.getElementById('val-pitch');
+        const valZoom = document.getElementById('val-zoom');
+        const valTime = document.getElementById('val-time');
+
+        const toggleLines = document.getElementById('toggle-lines');
+        const toggleDepthLines = document.getElementById('toggle-depth-lines');
+        const toggleHideNames = document.getElementById('toggle-hide-names');
+
+        const btnReset = document.getElementById('btn-reset');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const btnInfo = document.getElementById('btn-info');
+        const modalInfo = document.getElementById('modal-info');
+        const modalClose = document.getElementById('modal-close');
+        const modalOk = document.getElementById('modal-ok');
+
+        /* ==========================================================================
+           4. Viewport Scaler (1280x720 Fixed Aspect Ratio)
+           ========================================================================== */
+        function updateViewportScale() {
+            const wrapper = document.getElementById('viewport-scale-wrapper');
+            const targetWidth = 1280;
+            const targetHeight = 720;
+
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+
+            const scaleX = windowWidth / targetWidth;
+            const scaleY = windowHeight / targetHeight;
+            const scale = Math.min(scaleX, scaleY);
+
+            wrapper.style.width = `${targetWidth * scale}px`;
+            wrapper.style.height = `${targetHeight * scale}px`;
+
+            const container = document.getElementById('viewport-container');
+            container.style.transform = `scale(${scale})`;
+
+            // Resize main canvas internal dimensions in unscaled 1280x720 coordinate space
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            // Resize minimap internal dimensions in unscaled coordinate space
+            minimapCanvas.width = minimapCanvas.offsetWidth;
+            minimapCanvas.height = minimapCanvas.offsetHeight;
+
+            render();
+        }
+
+        /* ==========================================================================
+           5. 3D Mathematical Projection Engine
+           ========================================================================== */
+        function computeAutoFitZoom() {
+            const w = canvas.width || 640;
+            const h = canvas.height || 664;
+            const transformedStars = getTransformedStars();
+            const baseFov = 400;
+
+            let maxNormX = 1;
+            let maxNormY = 1;
+
+            transformedStars.forEach(star => {
+                const zDist = baseFov + star.z3d;
+                const safeZ = Math.max(zDist, 50);
+                const baseScale = baseFov / safeZ;
+                maxNormX = Math.max(maxNormX, Math.abs(star.x3d * baseScale));
+                maxNormY = Math.max(maxNormY, Math.abs(star.y3d * baseScale));
+            });
+
+            // Keep stars within safe central viewport margins
+            const targetHalfW = w * 0.27;
+            const targetHalfH = h * 0.27;
+            const fitZoom = Math.min(targetHalfW / maxNormX, targetHalfH / maxNormY);
+
+            return Math.max(0.05, Math.min(20.0, parseFloat(fitZoom.toFixed(2))));
+        }
+
+        function applyAutoFitZoom() {
+            state.zoom = computeAutoFitZoom();
+            sliderZoom.value = state.zoom;
+            valZoom.textContent = state.zoom < 1 ? `${state.zoom.toFixed(2)}x` : `${state.zoom.toFixed(1)}x`;
+        }
+
+        function getTransformedStars() {
+            const constellation = CONSTELLATIONS[state.constellationKey];
+            const stars = constellation.stars;
+
+            // Unwrap RA around 0h/24h boundary (e.g., Pisces 23h -> 2h)
+            const refRA = stars[0].ra;
+            const normalizeRA = (ra) => {
+                let diff = ra - refRA;
+                while (diff > 12) diff -= 24;
+                while (diff < -12) diff += 24;
+                return refRA + diff;
+            };
+
+            const unwrappedBaseRAs = stars.map(s => normalizeRA(s.ra));
+            const meanRA = unwrappedBaseRAs.reduce((sum, r) => sum + r, 0) / stars.length;
+            const meanDec = stars.reduce((sum, s) => sum + s.dec, 0) / stars.length;
+            const centerDist = constellation.centerDist;
+
+            // Normalize depth span so 3D rotation clearly shows depth without clipping camera
+            const maxDepthDeviation = Math.max(
+                10,
+                ...stars.map(s => Math.abs(s.dist - centerDist))
+            );
+            const depthScale = Math.min(2.6, 175 / maxDepthDeviation);
+            const baseFov = 400;
+            const skyScale = 520;
+
+            const yawRad = (state.yaw * Math.PI) / 180;
+            const pitchRad = (state.pitch * Math.PI) / 180;
+
+            const cosYaw = Math.cos(yawRad);
+            const sinYaw = Math.sin(yawRad);
+            const cosPitch = Math.cos(pitchRad);
+            const sinPitch = Math.sin(pitchRad);
+
+            return stars.map((star, idx) => {
+                // Proper Motion angular shift calculation (milliarcsec/yr -> deg)
+                const deltaRA_deg = (star.pmRA * 0.001 * state.timeYears) / 3600;
+                const deltaDec_deg = (star.pmDec * 0.001 * state.timeYears) / 3600;
+
+                const curRA = unwrappedBaseRAs[idx] + deltaRA_deg;
+                const curDec = star.dec + deltaDec_deg;
+
+                // Angular offsets on the celestial sphere (East/increasing RA = Left, North/increasing Dec = Up)
+                const dRA = (curRA - meanRA) * 15 * (Math.PI / 180) * Math.cos(meanDec * Math.PI / 180);
+                const dDec = (curDec - meanDec) * (Math.PI / 180);
+
+                // True 3D depth relative to constellation centroid (pc -> canvas units)
+                const z0 = (star.dist - centerDist) * depthScale;
+
+                // Compensate perspective factor at Yaw=0, Pitch=0 so initial view shows exact sky shape
+                const perspectiveComp = (baseFov + z0) / baseFov;
+                const x0 = -Math.tan(dRA) * skyScale * perspectiveComp;
+                const y0 = -Math.tan(dDec) * skyScale * perspectiveComp;
+
+                // Apply Yaw (Y-axis) and Pitch (X-axis) 3D rotations around constellation center
+                const x1 = x0 * cosYaw + z0 * sinYaw;
+                const y1 = y0;
+                const z1 = -x0 * sinYaw + z0 * cosYaw;
+
+                const x3d = x1;
+                const y3d = y1 * cosPitch - z1 * sinPitch;
+                const z3d = y1 * sinPitch + z1 * cosPitch;
+
+                // Physical 3D position in parsecs for exact Observer-relative distance (pc)
+                const px0 = star.dist * Math.cos(dDec) * Math.sin(dRA);
+                const py0 = -star.dist * Math.sin(dDec);
+                const pz0 = star.dist * Math.cos(dDec) * Math.cos(dRA) - centerDist;
+
+                const px1 = px0 * cosYaw + pz0 * sinYaw;
+                const pz1 = -px0 * sinYaw + pz0 * cosYaw;
+                const py2 = py0 * cosPitch - pz1 * sinPitch;
+                const pz2 = py0 * sinPitch + pz1 * cosPitch;
+
+                const obsZ = centerDist + pz2;
+                const obsDist = Math.max(1.0, Math.sqrt(px1 * px1 + py2 * py2 + obsZ * obsZ));
+
+                return {
+                    ...star,
+                    curRA,
+                    curDec,
+                    obsDist,
+                    x3d,
+                    y3d,
+                    z3d
+                };
+            });
+        }
+
+        /* ==========================================================================
+           6. Observer-Centered 3D Minimap Renderer
+           ========================================================================== */
+        function renderMinimap(projectedStars) {
+            const width = minimapCanvas.width;
+            const height = minimapCanvas.height;
+            if (width <= 0 || height <= 0) return;
+
+            // Pan offset synchronized with main screen dragging
+            const cx = width / 2 + state.panX * 0.35;
+            const cy = height / 2 + state.panY * 0.35;
+            const radius = Math.min(width, height) * 0.44;
+            const isLarge = width > 340;
+
+            minimapCtx.clearRect(0, 0, width, height);
+            minimapCtx.save();
+
+            const constellation = CONSTELLATIONS[state.constellationKey];
+            const centerDist = constellation.centerDist;
+            const maxStarDist = Math.max(...projectedStars.map(s => s.dist), 20);
+            const maxExtent = Math.max(maxStarDist, centerDist * 2.05);
+            const minimapScale = ((radius * 0.88) / maxExtent) * state.minimapZoom;
+            const scaledRadius = radius * state.minimapZoom;
+
+            minimapCtx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+            minimapCtx.lineWidth = 1;
+
+            [0.33, 0.66, 1.0].forEach(ratio => {
+                minimapCtx.beginPath();
+                minimapCtx.arc(cx, cy, scaledRadius * ratio, 0, Math.PI * 2);
+                minimapCtx.stroke();
+            });
+
+            // Crosshairs
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(cx - scaledRadius, cy); minimapCtx.lineTo(cx + scaledRadius, cy);
+            minimapCtx.moveTo(cx, cy - scaledRadius); minimapCtx.lineTo(cx, cy + scaledRadius);
+            minimapCtx.stroke();
+
+            // Distance Ring Scale Labels (move & scale along with concentric rings)
+            minimapCtx.fillStyle = "rgba(148, 163, 184, 0.75)";
+            minimapCtx.font = isLarge ? "10px monospace" : "8px monospace";
+            minimapCtx.textAlign = "left";
+            minimapCtx.fillText(`${Math.round(maxExtent * 0.5)}pc`, cx + 4, cy - scaledRadius * 0.44);
+            minimapCtx.fillText(`${Math.round(maxExtent)}pc`, cx + 4, cy - scaledRadius * 0.88);
+
+            // Relative Direction Labels (Observer-centric frame)
+            minimapCtx.fillStyle = "#94a3b8";
+            minimapCtx.font = isLarge ? "bold 11px sans-serif" : "bold 9px sans-serif";
+            minimapCtx.textAlign = "center";
+            minimapCtx.textBaseline = "middle";
+            minimapCtx.fillText("정면", cx, cy - radius + 8);
+            minimapCtx.fillText("후방", cx, cy + radius - 8);
+            minimapCtx.fillText("우", cx + radius - 8, cy);
+            minimapCtx.fillText("좌", cx - radius + 8, cy);
+
+            // 2. Observer Viewing Cone (Fixed forward along -Y in Observer Frame)
+            const lookAngle = -Math.PI / 2;
+            const fovHalf = (22 * Math.PI) / 180;
+
+            minimapCtx.save();
+            const coneGrad = minimapCtx.createRadialGradient(cx, cy, 2, cx, cy, scaledRadius * 0.95);
+            coneGrad.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+            coneGrad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+            minimapCtx.fillStyle = coneGrad;
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(cx, cy);
+            minimapCtx.arc(cx, cy, scaledRadius * 0.95, lookAngle - fovHalf, lookAngle + fovHalf);
+            minimapCtx.closePath();
+            minimapCtx.fill();
+            minimapCtx.restore();
+
+            // 3. Relative Positions of Stars & Earth in Observer's Reference Frame
+            const yawRad = (state.yaw * Math.PI) / 180;
+            const cosNegYaw = Math.cos(-yawRad);
+            const sinNegYaw = Math.sin(-yawRad);
+
+            const meanRA = projectedStars.reduce((sum, s) => sum + s.curRA, 0) / projectedStars.length;
+            const meanDec = projectedStars.reduce((sum, s) => sum + s.curDec, 0) / projectedStars.length;
+
+            const mapPoints = projectedStars.map(s => {
+                const dRA = (s.curRA - meanRA) * 15 * (Math.PI / 180) * Math.cos(meanDec * Math.PI / 180) * 2.2;
+                const xEarth = s.dist * Math.sin(dRA);
+                const yEarth = -s.dist * Math.cos(dRA);
+
+                const rx = xEarth;
+                const ry = yEarth - (-centerDist);
+
+                const xObs = rx * cosNegYaw - ry * sinNegYaw;
+                const yObs = -centerDist + (rx * sinNegYaw + ry * cosNegYaw);
+
+                return {
+                    ...s,
+                    mx: cx + xObs * minimapScale,
+                    my: cy + yObs * minimapScale
+                };
+            });
+
+            const earthRx = 0;
+            const earthRy = centerDist;
+            const earthXObs = earthRx * cosNegYaw - earthRy * sinNegYaw;
+            const earthYObs = -centerDist + (earthRx * sinNegYaw + earthRy * cosNegYaw);
+            const earthMx = cx + earthXObs * minimapScale;
+            const earthMy = cy + earthYObs * minimapScale;
+
+            // 4. Render Constellation Lines on Minimap
+            const pointMap = new Map(mapPoints.map(p => [p.id, p]));
+            minimapCtx.save();
+            minimapCtx.strokeStyle = "rgba(129, 140, 248, 0.7)";
+            minimapCtx.lineWidth = isLarge ? 1.8 : 1.2;
+            constellation.connections.forEach(([id1, id2]) => {
+                const p1 = pointMap.get(id1);
+                const p2 = pointMap.get(id2);
+                if (p1 && p2) {
+                    minimapCtx.beginPath();
+                    minimapCtx.moveTo(p1.mx, p1.my);
+                    minimapCtx.lineTo(p2.mx, p2.my);
+                    minimapCtx.stroke();
+                }
+            });
+            minimapCtx.restore();
+
+            // Draw Constellation Name Label
+            if (!state.hideNames && mapPoints.length > 0) {
+                const centerMx = mapPoints.reduce((sum, p) => sum + p.mx, 0) / mapPoints.length;
+                const centerMy = mapPoints.reduce((sum, p) => sum + p.my, 0) / mapPoints.length;
+
+                minimapCtx.fillStyle = "rgba(199, 210, 254, 0.9)";
+                minimapCtx.font = isLarge ? "bold 12px sans-serif" : "bold 9px sans-serif";
+                minimapCtx.textAlign = "center";
+                minimapCtx.textBaseline = "middle";
+                minimapCtx.fillText(constellation.nameKr, centerMx, centerMy - (isLarge ? 16 : 11));
+            }
+
+            // Line of Sight & Distance Extension Line to Selected Star
+            const selectedMinimapStar = mapPoints.find(s => s.id === state.selectedStarId);
+            if (selectedMinimapStar) {
+                minimapCtx.save();
+                const dx = selectedMinimapStar.mx - cx;
+                const dy = selectedMinimapStar.my - cy;
+                const rayLen = Math.sqrt(dx * dx + dy * dy);
+                if (rayLen > 0) {
+                    const extX = cx + (dx / rayLen) * radius;
+                    const extY = cy + (dy / rayLen) * radius;
+
+                    minimapCtx.strokeStyle = "rgba(251, 191, 36, 0.28)";
+                    minimapCtx.setLineDash([2, 3]);
+                    minimapCtx.lineWidth = 1;
+                    minimapCtx.beginPath();
+                    minimapCtx.moveTo(selectedMinimapStar.mx, selectedMinimapStar.my);
+                    minimapCtx.lineTo(extX, extY);
+                    minimapCtx.stroke();
+                }
+
+                minimapCtx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+                minimapCtx.setLineDash([]);
+                minimapCtx.lineWidth = isLarge ? 1.6 : 1.2;
+                minimapCtx.beginPath();
+                minimapCtx.moveTo(cx, cy);
+                minimapCtx.lineTo(selectedMinimapStar.mx, selectedMinimapStar.my);
+                minimapCtx.stroke();
+                minimapCtx.restore();
+            }
+
+            // 5. Render Star Nodes & Names on Minimap (Star names only, no distance, radially outward)
+            const groupCenterMx = mapPoints.reduce((sum, p) => sum + p.mx, 0) / (mapPoints.length || 1);
+            const groupCenterMy = mapPoints.reduce((sum, p) => sum + p.my, 0) / (mapPoints.length || 1);
+
+            mapPoints.forEach(s => {
+                const isSelected = s.id === state.selectedStarId;
+
+                minimapCtx.beginPath();
+                minimapCtx.arc(s.mx, s.my, isSelected ? (isLarge ? 5.5 : 4) : (isLarge ? 3.8 : 2.8), 0, Math.PI * 2);
+
+                if (isSelected) {
+                    minimapCtx.fillStyle = "#fbbf24";
+                    minimapCtx.shadowColor = "#fbbf24";
+                    minimapCtx.shadowBlur = 6;
+                } else {
+                    minimapCtx.fillStyle = "#e2e8f0";
+                    minimapCtx.shadowBlur = 0;
+                }
+                minimapCtx.fill();
+                minimapCtx.shadowBlur = 0;
+
+                if (!state.hideNames && (isLarge || isSelected || state.minimapZoom >= 1.4)) {
+                    const outX = s.mx - groupCenterMx;
+                    const outY = s.my - groupCenterMy;
+                    const outLen = Math.hypot(outX, outY) || 1;
+                    const dirX = outX / outLen;
+                    const dirY = outY / outLen;
+                    const offset = isSelected ? 9 : 7;
+
+                    minimapCtx.fillStyle = isSelected ? "#fbbf24" : "#cbd5e1";
+                    minimapCtx.font = isSelected ? (isLarge ? "bold 11px sans-serif" : "bold 9px sans-serif") : "9px sans-serif";
+                    minimapCtx.textAlign = Math.abs(dirX) < 0.25 ? "center" : (dirX >= 0 ? "left" : "right");
+                    minimapCtx.textBaseline = "middle";
+                    minimapCtx.fillText(s.nameKr, s.mx + dirX * offset, s.my + dirY * offset);
+                }
+            });
+
+            // 6. Render Earth Marker (Moves relative to Observer as Yaw changes)
+            const distObsEarth = Math.hypot(earthMx - cx, earthMy - cy);
+            if (distObsEarth > 3) {
+                const constCenterMy = cy - centerDist * minimapScale;
+                minimapCtx.save();
+                minimapCtx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+                minimapCtx.setLineDash([2, 2]);
+                minimapCtx.lineWidth = 1;
+                minimapCtx.beginPath();
+                minimapCtx.moveTo(earthMx, earthMy);
+                minimapCtx.lineTo(cx, constCenterMy);
+                minimapCtx.stroke();
+                minimapCtx.restore();
+            }
+
+            minimapCtx.save();
+            minimapCtx.fillStyle = "#10b981";
+            minimapCtx.shadowColor = "#10b981";
+            minimapCtx.shadowBlur = 7;
+            minimapCtx.beginPath();
+            minimapCtx.arc(earthMx, earthMy, isLarge ? 5.5 : 4.2, 0, Math.PI * 2);
+            minimapCtx.fill();
+            minimapCtx.shadowBlur = 0;
+
+            minimapCtx.strokeStyle = "#a7f3d0";
+            minimapCtx.lineWidth = 1.2;
+            minimapCtx.beginPath();
+            minimapCtx.arc(earthMx, earthMy, isLarge ? 7.5 : 5.8, 0, Math.PI * 2);
+            minimapCtx.stroke();
+
+            minimapCtx.fillStyle = "#34d399";
+            minimapCtx.font = isLarge ? "bold 11px sans-serif" : "bold 9px sans-serif";
+            if (distObsEarth < 18) {
+                minimapCtx.textAlign = "left";
+                minimapCtx.fillText("지구", earthMx + (isLarge ? 11 : 8), earthMy + 3);
+            } else {
+                minimapCtx.textAlign = "center";
+                minimapCtx.fillText("지구", earthMx, earthMy - (isLarge ? 12 : 9));
+            }
+            minimapCtx.restore();
+
+            // 7. Render Observer Marker at Center (Fixed reference point looking forward)
+            minimapCtx.fillStyle = "#38bdf8";
+            minimapCtx.shadowColor = "#38bdf8";
+            minimapCtx.shadowBlur = 8;
+            minimapCtx.beginPath();
+            minimapCtx.arc(cx, cy, isLarge ? 5 : 3.8, 0, Math.PI * 2);
+            minimapCtx.fill();
+            minimapCtx.shadowBlur = 0;
+
+            minimapCtx.strokeStyle = "#ffffff";
+            minimapCtx.lineWidth = 1.2;
+            minimapCtx.beginPath();
+            minimapCtx.arc(cx, cy, isLarge ? 7 : 5.2, 0, Math.PI * 2);
+            minimapCtx.stroke();
+
+            minimapCtx.fillStyle = "#38bdf8";
+            minimapCtx.font = isLarge ? "bold 11px sans-serif" : "bold 9px sans-serif";
+            minimapCtx.textAlign = "center";
+            minimapCtx.fillText("관측자", cx, cy + (isLarge ? 16 : 13));
+
+            minimapCtx.restore();
+        }
+
+        /* ==========================================================================
+           7. Main 3D Canvas Renderer
+           ========================================================================== */
+        function render() {
+            const width = canvas.width;
+            const height = canvas.height;
+            if (width === 0 || height === 0) return;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const transformedStars = getTransformedStars();
+            const cx = width / 2 + state.panX;
+            const cy = height / 2 + state.panY;
+            
+            const baseFov = 400;
+            const zoomScale = state.zoom;
+
+            const projectedStars = transformedStars.map(star => {
+                const zDist = baseFov + star.z3d;
+                const safeZ = Math.max(zDist, 50);
+                
+                const perspectiveScale = (baseFov / safeZ) * zoomScale;
+
+                const screenX = cx + star.x3d * perspectiveScale;
+                const screenY = cy + star.y3d * perspectiveScale;
+
+                return {
+                    ...star,
+                    screenX,
+                    screenY,
+                    scale: perspectiveScale
+                };
+            });
+
+            // 1. Draw Depth Guide Lines
+            if (state.showDepthLines) {
+                const constellation = CONSTELLATIONS[state.constellationKey];
+                const avgDist = constellation.centerDist;
+
+                projectedStars.forEach(star => {
+                    const depthDiff = star.dist - avgDist;
+                    const depthOffsetY = depthDiff * 1.5 * star.scale;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.setLineDash([2, 3]);
+                    ctx.moveTo(star.screenX, star.screenY);
+                    ctx.lineTo(star.screenX, star.screenY + depthOffsetY);
+
+                    if (depthDiff > 0) {
+                        ctx.strokeStyle = "rgba(248, 113, 113, 0.4)";
+                    } else {
+                        ctx.strokeStyle = "rgba(45, 212, 191, 0.4)";
+                    }
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(star.screenX, star.screenY + depthOffsetY, 2, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(148, 163, 184, 0.5)";
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+
+            // 2. Draw Constellation Connection Lines
+            if (state.showLines) {
+                const constellation = CONSTELLATIONS[state.constellationKey];
+                const starMap = new Map(projectedStars.map(s => [s.id, s]));
+
+                ctx.save();
+                ctx.strokeStyle = "rgba(99, 102, 241, 0.55)";
+                ctx.lineWidth = 1.6;
+
+                constellation.connections.forEach(([id1, id2]) => {
+                    const s1 = starMap.get(id1);
+                    const s2 = starMap.get(id2);
+                    if (s1 && s2) {
+                        ctx.beginPath();
+                        ctx.moveTo(s1.screenX, s1.screenY);
+                        ctx.lineTo(s2.screenX, s2.screenY);
+                        ctx.stroke();
+                    }
+                });
+                ctx.restore();
+            }
+
+            // 3. Draw Stars & Text Labels
+            projectedStars.sort((a, b) => b.z3d - a.z3d);
+
+            const groupCenterX = projectedStars.reduce((sum, s) => sum + s.screenX, 0) / projectedStars.length;
+            const groupCenterY = projectedStars.reduce((sum, s) => sum + s.screenY, 0) / projectedStars.length;
+
+            projectedStars.forEach((star) => {
+                const isSelected = star.id === state.selectedStarId;
+                const baseRadius = Math.max(3.2, (5.8 - star.appMag * 0.7) * Math.sqrt(star.scale));
+
+                ctx.save();
+
+                // Glow Gradient
+                const glowRadius = baseRadius * (isSelected ? 7 : 4.5);
+                const glowGradient = ctx.createRadialGradient(
+                    star.screenX, star.screenY, 0,
+                    star.screenX, star.screenY, glowRadius
+                );
+
+                if (isSelected) {
+                    glowGradient.addColorStop(0, "rgba(251, 191, 36, 0.9)");
+                    glowGradient.addColorStop(0.3, "rgba(245, 158, 11, 0.4)");
+                    glowGradient.addColorStop(0.7, "rgba(217, 119, 6, 0.1)");
+                    glowGradient.addColorStop(1, "rgba(217, 119, 6, 0)");
+                } else {
+                    glowGradient.addColorStop(0, `rgba(186, 230, 253, 0.85)`);
+                    glowGradient.addColorStop(0.35, `rgba(96, 165, 250, 0.35)`);
+                    glowGradient.addColorStop(0.75, `rgba(59, 130, 246, 0.08)`);
+                    glowGradient.addColorStop(1, "rgba(15, 23, 42, 0)");
+                }
+
+                ctx.beginPath();
+                ctx.arc(star.screenX, star.screenY, glowRadius, 0, Math.PI * 2);
+                ctx.fillStyle = glowGradient;
+                ctx.fill();
+
+                // Diffraction Spikes
+                const spikeLength = baseRadius * (isSelected ? 5.5 : 3.2);
+                ctx.strokeStyle = isSelected ? "rgba(253, 230, 138, 0.7)" : "rgba(224, 242, 254, 0.45)";
+                ctx.lineWidth = isSelected ? 1.5 : 0.8;
+
+                ctx.beginPath();
+                ctx.moveTo(star.screenX - spikeLength, star.screenY);
+                ctx.lineTo(star.screenX + spikeLength, star.screenY);
+                ctx.moveTo(star.screenX, star.screenY - spikeLength);
+                ctx.lineTo(star.screenX, star.screenY + spikeLength);
+                ctx.stroke();
+
+                // Bright Core Node
+                ctx.beginPath();
+                ctx.arc(star.screenX, star.screenY, baseRadius * 0.9, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.shadowColor = isSelected ? "#fbbf24" : "#bae6fd";
+                ctx.shadowBlur = isSelected ? 16 : 8;
+                ctx.fill();
+
+                // Text Label (placed radially outward from constellation centroid)
+                if (!state.hideNames) {
+                    const outX = star.screenX - groupCenterX;
+                    const outY = star.screenY - groupCenterY;
+                    const outLen = Math.hypot(outX, outY) || 1;
+                    const dirX = outX / outLen;
+                    const dirY = outY / outLen;
+
+                    const labelDist = baseRadius * 2.2 + 12;
+                    const lx = star.screenX + dirX * labelDist;
+                    const ly = star.screenY + dirY * labelDist;
+
+                    ctx.font = isSelected ? "bold 12px sans-serif" : "11px sans-serif";
+                    ctx.fillStyle = isSelected ? "#fbbf24" : "#e2e8f0";
+                    ctx.textAlign = Math.abs(dirX) < 0.25 ? "center" : (dirX >= 0 ? "left" : "right");
+                    ctx.textBaseline = "middle";
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = "#000000";
+                    const obsDistText = isConstellationUnlocked() ? `${star.obsDist.toFixed(1)} pc` : `??? pc`;
+                    ctx.fillText(`${star.nameKr} (${obsDistText})`, lx, ly);
+                }
+
+                ctx.restore();
+            });
+
+            // Update Observer Distance HUD (Top Right of Center Canvas)
+            const obsListEl = document.getElementById('observer-dist-list');
+            if (obsListEl) {
+                const unlocked = isConstellationUnlocked();
+                const orderedStars = CONSTELLATIONS[state.constellationKey].stars.map(orig =>
+                    projectedStars.find(p => p.id === orig.id)
+                );
+                obsListEl.innerHTML = orderedStars.map(s => {
+                    const isSelected = s.id === state.selectedStarId;
+                    const distStr = unlocked ? `${s.obsDist.toFixed(1)} pc` : `??? pc`;
+                    return `
+                        <div class="flex justify-between items-center ${isSelected ? 'text-amber-400 font-bold' : 'text-slate-300'}">
+                            <span class="truncate pr-2">${s.nameKr}</span>
+                            <span class="font-mono text-[10px] ${isSelected ? 'text-amber-400' : (unlocked ? 'text-sky-300' : 'text-slate-500')}">${distStr}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Minimap
+            renderMinimap(projectedStars);
+
+            // Update Overall Redshift / Blueshift Status
+            updateOverallShift(transformedStars);
+        }
+
+        /* ==========================================================================
+           7-1. Overall Redshift / Blueshift Calculator (Observer Frame)
+           ========================================================================== */
+        function updateOverallShift(currentStars) {
+            const badgeEl = document.getElementById('shift-badge');
+            const descEl = document.getElementById('shift-desc');
+            if (!badgeEl || !descEl) return;
+
+            if (state.timeYears === 0) {
+                badgeEl.textContent = "정지 (편이 없음)";
+                badgeEl.className = "text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700";
+                descEl.textContent = "현재 시점(0년)입니다. 시간 경과를 조절해 거리 변화를 확인하세요.";
+                return;
+            }
+
+            const constellation = CONSTELLATIONS[state.constellationKey];
+            const stars = constellation.stars;
+            const meanRA = stars.reduce((sum, s) => sum + s.ra, 0) / stars.length;
+            const meanDec = stars.reduce((sum, s) => sum + s.dec, 0) / stars.length;
+            const centerDist = constellation.centerDist;
+
+            const yawRad = (state.yaw * Math.PI) / 180;
+            const pitchRad = (state.pitch * Math.PI) / 180;
+            const cosYaw = Math.cos(yawRad), sinYaw = Math.sin(yawRad);
+            const cosPitch = Math.cos(pitchRad), sinPitch = Math.sin(pitchRad);
+
+            let totalDeltaDist = 0;
+            currentStars.forEach(curStar => {
+                const dRA0 = (curStar.ra - meanRA) * 15 * (Math.PI / 180) * Math.cos(meanDec * Math.PI / 180);
+                const dDec0 = (curStar.dec - meanDec) * (Math.PI / 180);
+
+                const x0 = curStar.dist * Math.cos(dDec0) * Math.sin(dRA0);
+                const y0 = -curStar.dist * Math.sin(dDec0);
+                const z0 = curStar.dist * Math.cos(dDec0) * Math.cos(dRA0) - centerDist;
+
+                const x1 = x0 * cosYaw + z0 * sinYaw;
+                const y1 = y0;
+                const z1 = -x0 * sinYaw + z0 * cosYaw;
+
+                const x3d = x1;
+                const y3d = y1 * cosPitch - z1 * sinPitch;
+                const z3d = y1 * sinPitch + z1 * cosPitch;
+
+                const obsZ0 = centerDist + z3d;
+                const obsDist0 = Math.max(1.0, Math.sqrt(x3d * x3d + y3d * y3d + obsZ0 * obsZ0));
+
+                totalDeltaDist += (curStar.obsDist - obsDist0);
+            });
+
+            const avgDelta = totalDeltaDist / currentStars.length;
+
+            if (avgDelta > 0.005) {
+                badgeEl.textContent = "🔴 적색편이 (Redshift)";
+                badgeEl.className = "text-xs font-bold px-2 py-0.5 rounded bg-rose-950/90 text-rose-400 border border-rose-500/50";
+                descEl.textContent = `관측자로부터 평균 +${avgDelta.toFixed(2)} pc 멀어지고 있어 파장이 길어집니다.`;
+            } else if (avgDelta < -0.005) {
+                badgeEl.textContent = "🔵 청색편이 (Blueshift)";
+                badgeEl.className = "text-xs font-bold px-2 py-0.5 rounded bg-sky-950/90 text-sky-400 border border-sky-500/50";
+                descEl.textContent = `관측자에게 평균 ${avgDelta.toFixed(2)} pc 가까워지고 있어 파장이 짧아집니다.`;
+            } else {
+                badgeEl.textContent = "⚪ 편이 미미함";
+                badgeEl.className = "text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700";
+                descEl.textContent = "관측 시선 방향의 평균 거리 변화가 거의 없습니다.";
+            }
+        }
+
+        /* ==========================================================================
+           8. Right Data Panel & KaTeX Equations Update
+           ========================================================================== */
+        function updateDataPanel() {
+            const constellation = CONSTELLATIONS[state.constellationKey];
+            const stars = constellation.stars;
+            const selectedStar = stars.find(s => s.id === state.selectedStarId) || stars[0];
+            const unlocked = isConstellationUnlocked();
+
+            document.getElementById('star-name-kr').textContent = `선택된 별: ${selectedStar.nameKr}`;
+            document.getElementById('star-name-bayer').textContent = selectedStar.bayer;
+            document.getElementById('val-app-mag').textContent = selectedStar.appMag.toFixed(2);
+            document.getElementById('val-abs-mag').textContent = selectedStar.absMag.toFixed(2);
+
+            const parallaxArcsec = 1 / selectedStar.dist;
+            document.getElementById('val-parallax').textContent = unlocked ? `${parallaxArcsec.toFixed(4)} ″` : `??? ″`;
+            document.getElementById('val-distance').textContent = unlocked ? `${selectedStar.dist.toFixed(1)} pc` : `??? pc`;
+
+            const verifyBox = document.getElementById('dist-verify-box');
+            if (verifyBox) {
+                if (unlocked) {
+                    verifyBox.classList.add('hidden');
+                } else {
+                    verifyBox.classList.remove('hidden');
+                }
+            }
+
+            if (window.katex) {
+                katex.render(
+                    unlocked
+                        ? `d = \\frac{1}{p} \\quad \\implies \\quad ${selectedStar.dist.toFixed(1)}\\text{ pc} = \\frac{1}{${parallaxArcsec.toFixed(4)}\\text{''}}`
+                        : `d = \\frac{1}{p} \\quad \\implies \\quad ?\\text{ pc} = \\frac{1}{?\\text{''}}`,
+                    document.getElementById('math-parallax'),
+                    { displayMode: false, throwOnError: false }
+                );
+
+                const modulus = selectedStar.appMag - selectedStar.absMag;
+                katex.render(
+                    unlocked
+                        ? `m - M = 5 \\log_{10} d - 5 \\quad \\implies \\quad ${modulus.toFixed(2)} = 5 \\log_{10}(${selectedStar.dist.toFixed(1)}) - 5`
+                        : `m - M = 5 \\log_{10} d - 5 \\quad \\implies \\quad ${modulus.toFixed(2)} = 5 \\log_{10}(d) - 5`,
+                    document.getElementById('math-modulus'),
+                    { displayMode: false, throwOnError: false }
+                );
+
+                const netPM = Math.sqrt(selectedStar.pmRA ** 2 + selectedStar.pmDec ** 2);
+                const totalShiftArcsec = (netPM * 0.001 * Math.abs(state.timeYears));
+                katex.render(
+                    `\\Delta\\theta = \\mu \\times \\Delta t \\quad \\implies \\quad ${totalShiftArcsec.toFixed(2)}\\text{''} = ${netPM.toFixed(1)}\\text{mas/yr} \\times ${Math.abs(state.timeYears)}\\text{yr}`,
+                    document.getElementById('math-proper-motion'),
+                    { displayMode: false, throwOnError: false }
+                );
+            }
+
+            const graphContainer = document.getElementById('graph-container');
+            graphContainer.innerHTML = '';
+            const maxDistInGroup = Math.max(...stars.map(s => s.dist));
+
+            stars.forEach(star => {
+                const isSelected = star.id === state.selectedStarId;
+                const barWidthPercent = unlocked ? Math.max(12, (star.dist / maxDistInGroup) * 100) : 15;
+
+                const itemEl = document.createElement('div');
+                itemEl.className = `flex items-center text-xs gap-2 cursor-pointer p-1 rounded transition ${isSelected ? 'bg-indigo-950/80 border border-amber-500/50' : 'hover:bg-slate-800/50'}`;
+                itemEl.onclick = () => {
+                    state.selectedStarId = star.id;
+                    updateDataPanel();
+                    render();
+                };
+
+                itemEl.innerHTML = `
+                    <div class="w-16 truncate font-medium ${isSelected ? 'text-amber-400 font-bold' : 'text-slate-300'}">${star.nameKr}</div>
+                    <div class="flex-1 bg-slate-950 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-800 flex items-center">
+                        <div class="h-full rounded-full transition-all duration-300 ${unlocked ? (isSelected ? 'bg-gradient-to-r from-amber-500 to-amber-300 shadow-sm' : 'bg-gradient-to-r from-indigo-600 to-sky-400') : 'bg-slate-700'}" style="width: ${barWidthPercent}%;"></div>
+                    </div>
+                    <div class="w-14 text-right font-mono text-[11px] ${isSelected ? 'text-amber-400 font-bold' : 'text-slate-400'}">${unlocked ? `${star.dist.toFixed(1)} pc` : `??? pc`}</div>
+                `;
+
+                graphContainer.appendChild(itemEl);
+            });
+        }
+
+        /* ==========================================================================
+           9. Event Listeners & Initialization
+           ========================================================================== */
+        function setupEventListeners() {
+            if (dropdownBtn && dropdownMenu) {
+                dropdownBtn.onclick = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropdownMenu.classList.toggle('hidden');
+                };
+
+                document.addEventListener('click', (e) => {
+                    if (!dropdownBtn.contains(e.target) && !dropdownMenu.contains(e.target)) {
+                        dropdownMenu.classList.add('hidden');
+                    }
+                });
+
+                dropdownMenu.querySelectorAll('button').forEach(btn => {
+                    btn.onclick = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const val = btn.getAttribute('data-value');
+                        if (val && CONSTELLATIONS[val]) {
+                            state.constellationKey = val;
+                            dropdownLabel.textContent = CONSTELLATIONS[val].nameEn;
+                            state.selectedStarId = CONSTELLATIONS[val].stars[0].id;
+                            state.panX = 0;
+                            state.panY = 0;
+                            dropdownMenu.classList.add('hidden');
+                            const guessInput = document.getElementById('input-dist-guess');
+                            const verifyMsg = document.getElementById('dist-verify-msg');
+                            if (guessInput) guessInput.value = '';
+                            if (verifyMsg) {
+                                verifyMsg.className = "text-[10px] text-slate-400 leading-tight";
+                                verifyMsg.textContent = "계산기(🧮)로 m, M을 이용해 거리 d(pc)를 구해보세요.";
+                            }
+                            applyAutoFitZoom();
+                            updateDataPanel();
+                            render();
+                        }
+                    };
+                });
+            }
+
+            const btnVerifyDist = document.getElementById('btn-verify-dist');
+            const inputDistGuess = document.getElementById('input-dist-guess');
+            const distVerifyMsg = document.getElementById('dist-verify-msg');
+
+            const handleVerifyDist = () => {
+                const guess = parseFloat(inputDistGuess.value);
+                if (isNaN(guess) || guess <= 0) {
+                    distVerifyMsg.className = "text-[10px] text-rose-400 leading-tight";
+                    distVerifyMsg.textContent = "올바른 양수 거리(pc) 값을 입력해 주세요.";
+                    return;
+                }
+
+                const constellation = CONSTELLATIONS[state.constellationKey];
+                const selectedStar = constellation.stars.find(s => s.id === state.selectedStarId) || constellation.stars[0];
+                const theoreticalDist = Math.pow(10, (selectedStar.appMag - selectedStar.absMag + 5) / 5);
+                const errStored = Math.abs(guess - selectedStar.dist) / selectedStar.dist;
+                const errTheoretical = Math.abs(guess - theoreticalDist) / theoreticalDist;
+                const minErrPercent = Math.min(errStored, errTheoretical) * 100;
+
+                if (minErrPercent <= 0.5) {
+                    state.unlockedConstellations[state.constellationKey] = true;
+                    inputDistGuess.value = '';
+                    updateDataPanel();
+                    render();
+                } else {
+                    distVerifyMsg.className = "text-[10px] text-rose-400 leading-tight";
+                    distVerifyMsg.textContent = `❌ 오차 ${minErrPercent.toFixed(2)}% (0.5% 초과). m - M = 5 log₁₀ d - 5 로 다시 계산해보세요!`;
+                }
+            };
+
+            if (btnVerifyDist && inputDistGuess) {
+                btnVerifyDist.onclick = handleVerifyDist;
+                inputDistGuess.onkeydown = (e) => {
+                    if (e.key === 'Enter') handleVerifyDist();
+                };
+            }
+
+            sliderYaw.oninput = (e) => {
+                state.yaw = parseFloat(e.target.value);
+                valYaw.textContent = `${state.yaw}°`;
+                render();
+            };
+
+            sliderPitch.oninput = (e) => {
+                state.pitch = parseFloat(e.target.value);
+                valPitch.textContent = `${state.pitch}°`;
+                render();
+            };
+
+            sliderZoom.oninput = (e) => {
+                state.zoom = parseFloat(e.target.value);
+                valZoom.textContent = state.zoom < 1 ? `${state.zoom.toFixed(2)}x` : `${state.zoom.toFixed(1)}x`;
+                render();
+            };
+
+            sliderTime.oninput = (e) => {
+                state.timeYears = parseInt(e.target.value, 10);
+                valTime.textContent = `${state.timeYears.toLocaleString()} 년`;
+                updateDataPanel();
+                render();
+            };
+
+            toggleLines.onchange = (e) => {
+                state.showLines = e.target.checked;
+                render();
+            };
+
+            toggleDepthLines.onchange = (e) => {
+                state.showDepthLines = e.target.checked;
+                render();
+            };
+
+            toggleHideNames.onchange = (e) => {
+                state.hideNames = e.target.checked;
+                render();
+            };
+
+            btnReset.onclick = () => {
+                state.yaw = 0;
+                state.pitch = 0;
+                state.timeYears = 0;
+                state.panX = 0;
+                state.panY = 0;
+                state.minimapZoom = 1.0;
+
+                sliderYaw.value = 0;
+                sliderPitch.value = 0;
+                sliderTime.value = 0;
+
+                valYaw.textContent = "0°";
+                valPitch.textContent = "0°";
+                valTime.textContent = "0 년";
+
+                applyAutoFitZoom();
+                updateDataPanel();
+                render();
+            };
+
+            btnFullscreen.onclick = () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                }
+            };
+
+            btnInfo.onclick = () => {
+                modalInfo.classList.remove('hidden');
+                renderInfoModalMath();
+            };
+            modalClose.onclick = () => modalInfo.classList.add('hidden');
+            modalOk.onclick = () => modalInfo.classList.add('hidden');
+
+            canvas.onmousedown = (e) => {
+                state.isDragging = true;
+                state.isPanningMinimap = false;
+                state.lastMouseX = e.clientX;
+                state.lastMouseY = e.clientY;
+            };
+
+            window.onmousemove = (e) => {
+                if (!state.isDragging && !state.isPanningMinimap) return;
+                const container = document.getElementById('viewport-container');
+                const rect = container.getBoundingClientRect();
+                const currentScale = rect.width / 1280 || 1;
+
+                const dx = (e.clientX - state.lastMouseX) / currentScale;
+                const dy = (e.clientY - state.lastMouseY) / currentScale;
+
+                if (state.isPanningMinimap) {
+                    state.panX = Math.max(-450, Math.min(450, state.panX + dx * 2.2));
+                    state.panY = Math.max(-400, Math.min(400, state.panY + dy * 2.2));
+                } else {
+                    state.yaw = Math.max(-180, Math.min(180, state.yaw + dx * 0.4));
+                    state.pitch = Math.max(-85, Math.min(85, state.pitch - dy * 0.4));
+
+                    sliderYaw.value = state.yaw;
+                    sliderPitch.value = state.pitch;
+                    valYaw.textContent = `${Math.round(state.yaw)}°`;
+                    valPitch.textContent = `${Math.round(state.pitch)}°`;
+                }
+
+                state.lastMouseX = e.clientX;
+                state.lastMouseY = e.clientY;
+                render();
+            };
+
+            window.onmouseup = () => {
+                state.isDragging = false;
+                state.isPanningMinimap = false;
+            };
+
+            canvas.onwheel = (e) => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+                state.zoom = Math.max(0.05, Math.min(20.0, state.zoom * factor));
+                sliderZoom.value = state.zoom;
+                valZoom.textContent = state.zoom < 1 ? `${state.zoom.toFixed(2)}x` : `${state.zoom.toFixed(1)}x`;
+                render();
+            };
+
+            canvas.onclick = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const container = document.getElementById('viewport-container');
+                const currentScale = container.getBoundingClientRect().width / 1280 || 1;
+                const clickX = (e.clientX - rect.left) / currentScale;
+                const clickY = (e.clientY - rect.top) / currentScale;
+
+                const transformedStars = getTransformedStars();
+                const baseFov = 400;
+                const zoomScale = state.zoom;
+                const cx = canvas.width / 2 + state.panX;
+                const cy = canvas.height / 2 + state.panY;
+
+                let minDistance = Infinity;
+                let closestStarId = null;
+
+                transformedStars.forEach(star => {
+                    const zDist = baseFov + star.z3d;
+                    const safeZ = Math.max(zDist, 50);
+                    const perspectiveScale = (baseFov / safeZ) * zoomScale;
+
+                    const screenX = cx + star.x3d * perspectiveScale;
+                    const screenY = cy + star.y3d * perspectiveScale;
+
+                    const dist = Math.hypot(clickX - screenX, clickY - screenY);
+                    if (dist < 35 && dist < minDistance) {
+                        minDistance = dist;
+                        closestStarId = star.id;
+                    }
+                });
+
+                if (closestStarId) {
+                    state.selectedStarId = closestStarId;
+                    updateDataPanel();
+                    render();
+                }
+            };
+
+            let isResizingMinimap = false;
+            let isMinimapExpanded = false;
+            let prevMinimapSize = { w: 240, h: 210 };
+            let startMinimapW = 240;
+            let startMinimapH = 210;
+            let startX = 0;
+            let startY = 0;
+
+            const btnMinimapExpand = document.getElementById('btn-minimap-expand');
+            const btnMinimapZoomIn = document.getElementById('btn-minimap-zoom-in');
+            const btnMinimapZoomOut = document.getElementById('btn-minimap-zoom-out');
+            const observerDistPanel = document.getElementById('observer-dist-panel');
+
+            const adjustMinimapZoom = (factor) => {
+                state.minimapZoom = Math.max(0.4, Math.min(6.0, parseFloat((state.minimapZoom * factor).toFixed(2))));
+                render();
+            };
+
+            if (btnMinimapZoomIn) {
+                btnMinimapZoomIn.onclick = (e) => {
+                    e.stopPropagation();
+                    adjustMinimapZoom(1.25);
+                };
+            }
+            if (btnMinimapZoomOut) {
+                btnMinimapZoomOut.onclick = (e) => {
+                    e.stopPropagation();
+                    adjustMinimapZoom(1 / 1.25);
+                };
+            }
+            if (minimapCanvas) {
+                minimapCanvas.onmousedown = (e) => {
+                    e.stopPropagation();
+                    state.isPanningMinimap = true;
+                    state.isDragging = false;
+                    state.lastMouseX = e.clientX;
+                    state.lastMouseY = e.clientY;
+                };
+                minimapCanvas.onwheel = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    adjustMinimapZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+                };
+            }
+
+            if (btnMinimapExpand) {
+                btnMinimapExpand.onclick = (e) => {
+                    e.stopPropagation();
+                    const mainEl = canvas.parentElement;
+                    isMinimapExpanded = !isMinimapExpanded;
+
+                    if (isMinimapExpanded) {
+                        prevMinimapSize = {
+                            w: minimapContainer.offsetWidth,
+                            h: minimapContainer.offsetHeight
+                        };
+                        minimapContainer.style.width = `${mainEl.clientWidth - 24}px`;
+                        minimapContainer.style.height = `${mainEl.clientHeight - 24}px`;
+                        minimapContainer.classList.remove('z-20');
+                        minimapContainer.classList.add('z-30');
+                        if (observerDistPanel) observerDistPanel.classList.add('hidden');
+                        btnMinimapExpand.textContent = "🗗 축소";
+                    } else {
+                        minimapContainer.style.width = `${prevMinimapSize.w}px`;
+                        minimapContainer.style.height = `${prevMinimapSize.h}px`;
+                        minimapContainer.classList.remove('z-30');
+                        minimapContainer.classList.add('z-20');
+                        if (observerDistPanel) observerDistPanel.classList.remove('hidden');
+                        btnMinimapExpand.textContent = "⛶ 확대";
+                    }
+
+                    setTimeout(() => {
+                        minimapCanvas.width = minimapContainer.clientWidth;
+                        minimapCanvas.height = minimapContainer.clientHeight - 28;
+                        render();
+                    }, 160);
+                };
+            }
+
+            minimapResizeHandle.onmousedown = (e) => {
+                e.stopPropagation();
+                isResizingMinimap = true;
+                isMinimapExpanded = false;
+                minimapContainer.classList.remove('z-30');
+                minimapContainer.classList.add('z-20');
+                if (observerDistPanel) observerDistPanel.classList.remove('hidden');
+                if (btnMinimapExpand) btnMinimapExpand.textContent = "⛶ 확대";
+                startX = e.clientX;
+                startY = e.clientY;
+                startMinimapW = minimapContainer.offsetWidth;
+                startMinimapH = minimapContainer.offsetHeight;
+            };
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isResizingMinimap) return;
+                const mainEl = canvas.parentElement;
+                const dw = e.clientX - startX;
+                const dh = e.clientY - startY;
+
+                const maxW = mainEl.clientWidth - 24;
+                const maxH = mainEl.clientHeight - 24;
+                const newW = Math.max(160, Math.min(maxW, startMinimapW + dw));
+                const newH = Math.max(160, Math.min(maxH, startMinimapH + dh));
+
+                minimapContainer.style.width = `${newW}px`;
+                minimapContainer.style.height = `${newH}px`;
+
+                minimapCanvas.width = minimapContainer.clientWidth;
+                minimapCanvas.height = minimapContainer.clientHeight - 28;
+
+                render();
+            });
+
+            window.addEventListener('mouseup', () => {
+                isResizingMinimap = false;
+            });
+
+            setupQuizSystem();
+            setupCalculatorSystem();
+        }
+
+        /* ==========================================================================
+           9-1. Info Modal KaTeX Renderer & Draggable Calculator System
+           ========================================================================== */
+        function renderInfoModalMath() {
+            if (!window.katex) return;
+            katex.render(`d(\\text{거리})=\\frac{1}{p(\\text{연주시차})}`, document.getElementById('info-math-1'), { displayMode: false, throwOnError: false });
+            katex.render(`m(\\text{겉보기 등급})-M(\\text{절대등급})= 5\\log_{10}(d(\\text{거리})-5)`, document.getElementById('info-math-2'), { displayMode: false, throwOnError: false });
+            katex.render(`\\Delta\\theta(\\text{각거리 변화량}) = \\mu(\\text{총 고유 운동 크기})\\times\\Delta t(\\text{시간 변화})`, document.getElementById('info-math-3'), { displayMode: false, throwOnError: false });
+        }
+
+        function setupCalculatorSystem() {
+            const btnCalc = document.getElementById('btn-calc');
+            const calcWindow = document.getElementById('calc-window');
+            const calcHeader = document.getElementById('calc-header');
+            const calcClose = document.getElementById('calc-close');
+            const displayEl = document.getElementById('calc-display');
+            const historyEl = document.getElementById('calc-history');
+
+            let currentInput = "0";
+            let prevValue = null;
+            let operator = null;
+            let resetNext = false;
+
+            const updateCalcUI = () => {
+                displayEl.textContent = currentInput;
+            };
+
+            const compute = (a, b, op) => {
+                if (op === '+') return a + b;
+                if (op === '-') return a - b;
+                if (op === '*') return a * b;
+                if (op === '/') return b === 0 ? NaN : a / b;
+                return b;
+            };
+
+            const formatNum = (num) => {
+                if (!isFinite(num)) return "오류";
+                return String(parseFloat(num.toPrecision(10)));
+            };
+
+            btnCalc.onclick = () => {
+                calcWindow.classList.toggle('hidden');
+            };
+
+            calcClose.onclick = () => {
+                calcWindow.classList.add('hidden');
+            };
+
+            calcWindow.querySelectorAll('button[data-calc]').forEach(btn => {
+                btn.onclick = () => {
+                    const key = btn.getAttribute('data-calc');
+
+                    if (/^[0-9]$/.test(key)) {
+                        if (currentInput === "0" || currentInput === "오류" || resetNext) {
+                            currentInput = key;
+                            resetNext = false;
+                        } else {
+                            currentInput += key;
+                        }
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (key === '.') {
+                        if (resetNext || currentInput === "오류") {
+                            currentInput = "0.";
+                            resetNext = false;
+                        } else if (!currentInput.includes('.')) {
+                            currentInput += '.';
+                        }
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (key === 'clear') {
+                        currentInput = "0";
+                        prevValue = null;
+                        operator = null;
+                        resetNext = false;
+                        historyEl.textContent = "";
+                        updateCalcUI();
+                        return;
+                    }
+
+                    const curNum = parseFloat(currentInput);
+
+                    if (key === 'inv') {
+                        historyEl.textContent = `1 / (${currentInput})`;
+                        currentInput = formatNum(curNum === 0 ? NaN : 1 / curNum);
+                        resetNext = true;
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (key === 'log10') {
+                        historyEl.textContent = `log₁₀(${currentInput})`;
+                        currentInput = formatNum(curNum <= 0 ? NaN : Math.log10(curNum));
+                        resetNext = true;
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (key === 'pow10') {
+                        historyEl.textContent = `10^(${currentInput})`;
+                        currentInput = formatNum(Math.pow(10, curNum));
+                        resetNext = true;
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (['+', '-', '*', '/'].includes(key)) {
+                        const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[key];
+                        if (operator && !resetNext && prevValue !== null) {
+                            const res = compute(prevValue, curNum, operator);
+                            currentInput = formatNum(res);
+                            prevValue = parseFloat(currentInput);
+                        } else {
+                            prevValue = curNum;
+                        }
+                        operator = key;
+                        historyEl.textContent = `${prevValue} ${opSymbol}`;
+                        resetNext = true;
+                        updateCalcUI();
+                        return;
+                    }
+
+                    if (key === '=') {
+                        if (operator && prevValue !== null) {
+                            const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[operator];
+                            historyEl.textContent = `${prevValue} ${opSymbol} ${curNum} =`;
+                            const res = compute(prevValue, curNum, operator);
+                            currentInput = formatNum(res);
+                            prevValue = null;
+                            operator = null;
+                            resetNext = true;
+                            updateCalcUI();
+                        }
+                    }
+                };
+            });
+
+            // Draggable logic for Calculator Window
+            let isDraggingCalc = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let initialLeft = 0;
+            let initialTop = 0;
+
+            calcHeader.onmousedown = (e) => {
+                if (e.target === calcClose) return;
+                isDraggingCalc = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                initialLeft = calcWindow.offsetLeft;
+                initialTop = calcWindow.offsetTop;
+                calcWindow.style.left = `${initialLeft}px`;
+                calcWindow.style.top = `${initialTop}px`;
+            };
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCalc) return;
+                const container = document.getElementById('viewport-container');
+                const rect = container.getBoundingClientRect();
+                const currentScale = rect.width / 1280;
+
+                const dx = (e.clientX - dragStartX) / currentScale;
+                const dy = (e.clientY - dragStartY) / currentScale;
+
+                const maxLeft = container.clientWidth - calcWindow.offsetWidth;
+                const maxTop = container.clientHeight - 56 - calcWindow.offsetHeight;
+
+                calcWindow.style.left = `${Math.max(0, Math.min(maxLeft, initialLeft + dx))}px`;
+                calcWindow.style.top = `${Math.max(0, Math.min(maxTop, initialTop + dy))}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingCalc = false;
+            });
+        }
+
+        /* ==========================================================================
+           10. Inquiry Quiz System (Draggable, Step-by-step, KaTeX support)
+           ========================================================================== */
+        const QUIZ_DATA = [
+            {
+                step: "기본",
+                question: "북두칠성에서 지구로부터 가장 멀리 떨어져있는 별자리는 무엇일까요?",
+                choices: ["두브헤", "메라크", "미자르", "알카이드", "알리오스"],
+                answer: 0,
+                explanation: "시뮬레이션 화면에 표시된 별자리 이름 옆에()안의 값이 거리임으로 그중에서 두브헤가 37.8pc으로 가장 멀리 떨어져 있음을 알 수 있다."
+            },
+            {
+                step: "변화",
+                question: "오리온 자리에서 시간 경과 슬라이드를 이용해 시간이 경과될 수록(지날수록) 시계 반대 방향으로 움직이는 별자리는 무엇이 있을까요?",
+                choices: ["베텔게우스", "벨라트릭스", "민타카", "알닐람"],
+                answer: 1,
+                explanation: "시간 경과 슬라이드를 조절하면 실제로 눈으로 확인해보면 벨라트릭스가 반시계방향으로 움직임을 알 수 있다."
+            },
+            {
+                step: "적용",
+                question: "카시오페이아 자리를 지구의 방위를 기준으로 동쪽에서 바라볼때(카시오페이아 자리를 중심으로 했을때 오른쪽) 시간이 지날수록 별자리는 전체적으로 적색편이가 일어날까요 아니면 청색편이가 일어날까요?",
+                choices: ["적색편이", "청색편이"],
+                answer: 0,
+                explanation: "먼저 좌우 회전 슬라이드를 90도로 바꾼후  시간 경과 슬라이드를 움직여 시간이 경과할때 전체적으로 별자리는 모두 멀어지고 있으므로 적색편이가 일어날 것이다"
+            }
+        ];
+
+        const quizState = {
+            currentIndex: 0,
+            selectedChoice: [null, null, null],
+            isChecked: [false, false, false],
+            isCorrect: [false, false, false],
+            showExplanation: [false, false, false],
+            showSummary: false
+        };
+
+        function renderTextWithMath(element, text) {
+            if (!text) {
+                element.textContent = "(문제 내용을 입력해 주세요)";
+                return;
+            }
+            const parts = text.split(/(\$[^$]+\$)/g);
+            element.innerHTML = '';
+            parts.forEach(part => {
+                if (part.startsWith('$') && part.endsWith('$') && part.length > 2 && window.katex) {
+                    const span = document.createElement('span');
+                    katex.render(part.slice(1, -1), span, { displayMode: false, throwOnError: false });
+                    element.appendChild(span);
+                } else {
+                    element.appendChild(document.createTextNode(part));
+                }
+            });
+        }
+
+        function renderQuiz() {
+            const progressBadge = document.getElementById('quiz-progress-badge');
+            const quizBody = document.getElementById('quiz-body');
+            const quizSummary = document.getElementById('quiz-summary');
+            const quizFooter = document.getElementById('quiz-footer');
+
+            if (quizState.showSummary) {
+                progressBadge.textContent = "결과 요약";
+                quizBody.classList.add('hidden');
+                quizFooter.classList.add('hidden');
+                quizSummary.classList.remove('hidden');
+
+                const correctCount = quizState.isCorrect.filter(Boolean).length;
+                document.getElementById('quiz-score-text').textContent = `총 ${QUIZ_DATA.length}문제 중 ${correctCount}문제를 맞혔습니다.`;
+                return;
+            }
+
+            quizBody.classList.remove('hidden');
+            quizFooter.classList.remove('hidden');
+            quizSummary.classList.add('hidden');
+
+            const idx = quizState.currentIndex;
+            const item = QUIZ_DATA[idx];
+            const selected = quizState.selectedChoice[idx];
+            const checked = quizState.isChecked[idx];
+            const expVisible = quizState.showExplanation[idx];
+
+            progressBadge.textContent = `문제 ${idx + 1} / ${QUIZ_DATA.length} · ${item.step}`;
+            document.getElementById('quiz-page-indicator').textContent = `${idx + 1} / ${QUIZ_DATA.length}`;
+
+            const questionEl = document.getElementById('quiz-question');
+            renderTextWithMath(questionEl, item.question);
+
+            const choicesEl = document.getElementById('quiz-choices');
+            choicesEl.innerHTML = '';
+
+            if (item.choices.length === 0) {
+                const emptyNote = document.createElement('div');
+                emptyNote.className = "text-[11px] text-slate-500 italic py-2 text-center";
+                emptyNote.textContent = "(보기가 아직 등록되지 않았습니다)";
+                choicesEl.appendChild(emptyNote);
+            } else {
+                item.choices.forEach((choiceText, cIdx) => {
+                    const btn = document.createElement('button');
+                    btn.type = "button";
+                    const isPicked = selected === cIdx;
+                    let styleClass = "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600";
+
+                    if (checked) {
+                        if (cIdx === item.answer && (quizState.isCorrect[idx] || expVisible)) {
+                            styleClass = "bg-emerald-950/80 border-emerald-500 text-emerald-200 font-semibold";
+                        } else if (isPicked && cIdx !== item.answer) {
+                            styleClass = "bg-rose-950/80 border-rose-500 text-rose-200";
+                        }
+                    } else if (isPicked) {
+                        styleClass = "bg-indigo-950/80 border-indigo-500 text-white font-semibold";
+                    }
+
+                    btn.className = `w-full text-left px-3 py-2 rounded-lg border transition flex items-start gap-2 cursor-pointer ${styleClass}`;
+                    btn.onclick = () => {
+                        if (quizState.isChecked[idx]) return;
+                        quizState.selectedChoice[idx] = cIdx;
+                        renderQuiz();
+                    };
+
+                    const numSpan = document.createElement('span');
+                    numSpan.className = "font-mono text-[11px] opacity-75 shrink-0 mt-0.5";
+                    numSpan.textContent = `${cIdx + 1}.`;
+
+                    const textSpan = document.createElement('span');
+                    renderTextWithMath(textSpan, choiceText);
+
+                    btn.appendChild(numSpan);
+                    btn.appendChild(textSpan);
+                    choicesEl.appendChild(btn);
+                });
+            }
+
+            const checkBtn = document.getElementById('quiz-check-btn');
+            checkBtn.disabled = selected === null || checked || item.answer === null;
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const resultTextEl = document.getElementById('quiz-result-text');
+            const wrongActionsEl = document.getElementById('quiz-wrong-actions');
+            const explanationEl = document.getElementById('quiz-explanation');
+
+            if (checked) {
+                feedbackEl.classList.remove('hidden');
+                if (quizState.isCorrect[idx]) {
+                    feedbackEl.className = "rounded-lg p-2.5 border border-emerald-500/50 bg-emerald-950/50 text-xs leading-relaxed flex flex-col gap-2";
+                    resultTextEl.className = "font-bold text-emerald-400";
+                    resultTextEl.textContent = "⭕ 정답입니다!";
+                    wrongActionsEl.classList.add('hidden');
+                    explanationEl.classList.remove('hidden');
+                    renderTextWithMath(explanationEl, item.explanation);
+                } else {
+                    feedbackEl.className = "rounded-lg p-2.5 border border-rose-500/50 bg-rose-950/50 text-xs leading-relaxed flex flex-col gap-2";
+                    resultTextEl.className = "font-bold text-rose-400";
+                    resultTextEl.textContent = "❌ 틀렸습니다.";
+                    wrongActionsEl.classList.remove('hidden');
+
+                    const showExpBtn = document.getElementById('quiz-show-exp-btn');
+                    if (expVisible) {
+                        showExpBtn.classList.add('hidden');
+                        explanationEl.classList.remove('hidden');
+                        renderTextWithMath(explanationEl, item.explanation);
+                    } else {
+                        showExpBtn.classList.remove('hidden');
+                        explanationEl.classList.add('hidden');
+                    }
+                }
+            } else {
+                feedbackEl.classList.add('hidden');
+                wrongActionsEl.classList.add('hidden');
+                explanationEl.classList.add('hidden');
+            }
+
+            const prevBtn = document.getElementById('quiz-prev-btn');
+            const nextBtn = document.getElementById('quiz-next-btn');
+
+            prevBtn.disabled = idx === 0;
+            nextBtn.textContent = idx === QUIZ_DATA.length - 1 ? "결과 보기 ▶" : "다음 ▶";
+        }
+
+        function setupQuizSystem() {
+            const btnQuiz = document.getElementById('btn-quiz');
+            const quizWindow = document.getElementById('quiz-window');
+            const quizHeader = document.getElementById('quiz-header');
+            const quizClose = document.getElementById('quiz-close');
+            const checkBtn = document.getElementById('quiz-check-btn');
+            const retrySingleBtn = document.getElementById('quiz-retry-single-btn');
+            const showExpBtn = document.getElementById('quiz-show-exp-btn');
+            const prevBtn = document.getElementById('quiz-prev-btn');
+            const nextBtn = document.getElementById('quiz-next-btn');
+            const retryBtn = document.getElementById('quiz-retry-btn');
+
+            btnQuiz.onclick = () => {
+                quizWindow.classList.remove('hidden');
+                renderQuiz();
+            };
+
+            quizClose.onclick = () => {
+                quizWindow.classList.add('hidden');
+            };
+
+            checkBtn.onclick = () => {
+                const idx = quizState.currentIndex;
+                const item = QUIZ_DATA[idx];
+                const selected = quizState.selectedChoice[idx];
+                if (selected === null || item.answer === null) return;
+
+                quizState.isChecked[idx] = true;
+                quizState.isCorrect[idx] = (selected === item.answer);
+                quizState.showExplanation[idx] = quizState.isCorrect[idx];
+                renderQuiz();
+            };
+
+            retrySingleBtn.onclick = () => {
+                const idx = quizState.currentIndex;
+                quizState.selectedChoice[idx] = null;
+                quizState.isChecked[idx] = false;
+                quizState.isCorrect[idx] = false;
+                quizState.showExplanation[idx] = false;
+                renderQuiz();
+            };
+
+            showExpBtn.onclick = () => {
+                const idx = quizState.currentIndex;
+                quizState.showExplanation[idx] = true;
+                renderQuiz();
+            };
+
+            prevBtn.onclick = () => {
+                if (quizState.currentIndex > 0) {
+                    quizState.currentIndex--;
+                    renderQuiz();
+                }
+            };
+
+            nextBtn.onclick = () => {
+                if (quizState.currentIndex < QUIZ_DATA.length - 1) {
+                    quizState.currentIndex++;
+                    renderQuiz();
+                } else {
+                    quizState.showSummary = true;
+                    renderQuiz();
+                }
+            };
+
+            retryBtn.onclick = () => {
+                quizState.currentIndex = 0;
+                quizState.selectedChoice = [null, null, null];
+                quizState.isChecked = [false, false, false];
+                quizState.isCorrect = [false, false, false];
+                quizState.showExplanation = [false, false, false];
+                quizState.showSummary = false;
+                renderQuiz();
+            };
+
+            // Draggable logic for Quiz Window title bar
+            let isDraggingQuiz = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let initialLeft = 0;
+            let initialTop = 0;
+
+            quizHeader.onmousedown = (e) => {
+                if (e.target === quizClose) return;
+                isDraggingQuiz = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                initialLeft = quizWindow.offsetLeft;
+                initialTop = quizWindow.offsetTop;
+                quizWindow.style.right = 'auto';
+                quizWindow.style.left = `${initialLeft}px`;
+                quizWindow.style.top = `${initialTop}px`;
+            };
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingQuiz) return;
+                const container = document.getElementById('viewport-container');
+                const rect = container.getBoundingClientRect();
+                const currentScale = rect.width / 1280;
+
+                const dx = (e.clientX - dragStartX) / currentScale;
+                const dy = (e.clientY - dragStartY) / currentScale;
+
+                const maxLeft = container.clientWidth - quizWindow.offsetWidth;
+                const maxTop = container.clientHeight - 56 - quizWindow.offsetHeight;
+
+                const nextLeft = Math.max(0, Math.min(maxLeft, initialLeft + dx));
+                const nextTop = Math.max(0, Math.min(maxTop, initialTop + dy));
+
+                quizWindow.style.left = `${nextLeft}px`;
+                quizWindow.style.top = `${nextTop}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingQuiz = false;
+            });
+        }
+
+        window.onload = function () {
+            // Ensure all stars' distances match their apparent & absolute magnitudes via Distance Modulus (m - M = 5 log10(d) - 5)
+            Object.values(CONSTELLATIONS).forEach(constellation => {
+                constellation.stars.forEach(star => {
+                    const exactDist = Math.pow(10, (star.appMag - star.absMag + 5) / 5);
+                    star.dist = parseFloat(exactDist.toFixed(1));
+                });
+                const sumDist = constellation.stars.reduce((acc, s) => acc + s.dist, 0);
+                constellation.centerDist = parseFloat((sumDist / constellation.stars.length).toFixed(1));
+            });
+
+            setupEventListeners();
+            updateDataPanel();
+            updateViewportScale();
+            applyAutoFitZoom();
+            render();
+            renderQuiz();
+            window.addEventListener('resize', updateViewportScale);
+        };
+    </script>
+</body>
+</html>
