@@ -1,6 +1,6 @@
     // ===== 행성우주과학 탐구 시뮬레이션(astro-sim-gallery) 시작 =====
     // 별샘 규칙의 match /databases/{database}/documents { ... } 안, 맨 끝 닫는 괄호 바로 위에 붙여 넣는다.
-    // 기존 규칙은 지우거나 바꾸지 않는다.
+    // 기존 규칙은 지우거나 바꾸지 않는다. isTeacher()는 별샘 규칙에 이미 있는 함수다.
 
     // 좋아요: 누구나 읽기, 한 번에 1씩만 늘리기
     match /asg_likes/{wid} {
@@ -10,12 +10,14 @@
         && request.resource.data.count == 1;
       allow update: if request.resource.data.keys().hasOnly(['count'])
         && request.resource.data.count == resource.data.count + 1;
+      allow delete: if isTeacher();
     }
 
     // 댓글: 공개(public)된 것만 읽기. 박람회 기간(2026-12-19 00:00 KST 전)에 학번을 적으면 바로 공개,
     // 그 밖에는 pending(교사가 콘솔에서 status를 public으로 바꾸면 공개).
     match /asg_comments/{cid} {
-      allow get, list: if resource.data.status == 'public';
+      allow get, list: if isTeacher() || resource.data.status == 'public';
+      allow update, delete: if isTeacher();
       allow create: if request.resource.data.keys().hasOnly(['workId', 'kind', 'text', 'name', 'status', 'createdAt'])
         && request.resource.data.workId is string
         && request.resource.data.workId.matches('^[0-3][0-9]-[1-9]$')
@@ -32,8 +34,9 @@
                 && getAfter(/databases/$(database)/documents/asg_commentAuthors/$(cid)).data.sid.matches('^1[1-5][0-9][0-9]$')));
     }
 
-    // 댓글 쓴 학생의 학번: 쓰기만 가능, 웹에서는 아무도 읽을 수 없음(교사는 Firebase 콘솔에서 확인)
+    // 댓글 쓴 학생의 학번: 쓰기만 가능, 교사 계정(별샘 isTeacher)만 읽기·삭제
     match /asg_commentAuthors/{cid} {
+      allow get, list, delete: if isTeacher();
       allow create: if request.resource.data.keys().hasOnly(['sid', 'workId', 'createdAt'])
         && request.resource.data.sid is string
         && (request.resource.data.sid == '' || request.resource.data.sid.matches('^1[1-5][0-9][0-9]$'))
