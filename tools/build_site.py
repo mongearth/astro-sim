@@ -31,7 +31,10 @@ UNITS, TOPICS = data["units"], {t["num"]: t for t in data["topics"]}
 WORKS = json.load(open(os.path.join(ROOT, "data", "works.json"), encoding="utf-8"))
 OVR_PATH = os.path.join(ROOT, "data", "review.json")  # 교사 검토 반영(선택)
 OVR = json.load(open(OVR_PATH, encoding="utf-8")) if os.path.exists(OVR_PATH) else {}
+QUIZ_PATH = os.path.join(ROOT, "data", "quiz_sim.json")  # 시뮬레이션 안 탐구 문제(최종본에서 뽑음)
+QUIZ_SIM = json.load(open(QUIZ_PATH, encoding="utf-8")) if os.path.exists(QUIZ_PATH) else {}
 for w in WORKS:
+    w["quizSim"] = QUIZ_SIM.get(w["id"], [])
     # review.json에 적힌 칸은 빈 글자도 그대로 반영한다(지운 칸, 지운 탐구 문제).
     w.update({k: v for k, v in OVR.get(w["id"], {}).items() if v is not None})
     w["quiz"] = [q for q in w["quiz"] if q.strip()]
@@ -243,8 +246,8 @@ def build_works():
         qs = w.get("quizSim") or []
         if qs:
             items = "".join(
-                f"<div class='q'><h3>탐구 문제 {i}</h3>{paras(q.get('question', ''))}"
-                + (f"<ol class='qopts'>{''.join(f'<li>{e(o)}</li>' for o in q['options'])}</ol>" if q.get("options") else "")
+                f"<div class='q'><h3>탐구 문제 {i}" + (f" · {e(q['stage'])}" if q.get("stage") else "") + f"</h3>{paras(q.get('question', ''))}"
+                + (f"<ul class='qopts'>{''.join(f'<li>{e(o)}</li>' for o in q['options'])}</ul>" if q.get("options") else "")
                 + f"<details class='qans'><summary>정답 보기</summary>"
                 + (f"<p><b>정답</b> {e(q['answer'])}</p>" if q.get("answer") else "")
                 + paras(q.get("explanation", "")) + "</details></div>"
