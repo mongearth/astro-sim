@@ -252,7 +252,7 @@ def build_works():
                 + (f"<p><b>정답</b> {e(q['answer'])}</p>" if q.get("answer") else "")
                 + paras(q.get("explanation", "")) + "</details></div>"
                 for i, q in enumerate(qs, 1))
-            quiz = f'<section class="sec" id="quiz"><h2>탐구 문제</h2><p class="hint">시뮬레이션 화면 안의 탐구 문제 창에 있는 문제와 같습니다. 값을 바꿔 가며 먼저 풀어 본 뒤 정답을 펼쳐 보세요.</p>{items}</section>'
+            quiz = f'<section class="sec" id="quiz"><h2>탐구 문제</h2><p class="hint">시뮬레이션 화면 안의 탐구 문제 창에 있는 문제와 같습니다. 값을 바꿔 가며 먼저 풀어 본 뒤 정답을 펼쳐 보세요. 정답과 해설도 학생이 만든 것이라 틀릴 수 있으니, 시뮬레이션으로 직접 확인해 보세요.</p>{items}</section>'
         else:
             quiz = '<section class="sec" id="quiz"><h2>탐구 문제</h2><p>이 작품의 탐구 문제는 <strong>시뮬레이션 화면 안의 탐구 문제 창</strong>에 있습니다. 값을 바꿔 가며 직접 풀어 보세요.</p></section>'
         sib = "".join(work_card(x, up) for x in siblings)
@@ -335,7 +335,7 @@ def build_fair():
   <ol class="steps">
     <li><b>학번 넣기</b> 나에게 배정된 작품 3편이 나옵니다. 1편은 내 작품과 같은 중단원, 2편은 다른 대단원 작품입니다.</li>
     <li><b>자유 2편 고르기</b> 단원별 목록에서 보고 싶은 작품 2편을 더 고릅니다.</li>
-    <li><b>작품마다 약 6분</b> 설명을 읽고, 직접 값을 바꿔 보고, 시뮬레이션 안의 탐구 문제를 풀고, 피드백을 남깁니다. 오류를 찾으면 넣은 값과 나온 값을 함께 적어 주세요.</li>
+    <li><b>작품마다 약 6분</b> 설명을 읽고, 직접 값을 바꿔 보고, 시뮬레이션 안의 탐구 문제를 풀고, 피드백을 남깁니다. 탐구 문제의 정답과 해설도 틀릴 수 있으니 직접 확인하고, 오류를 찾으면 넣은 값과 나온 값을 함께 적어 주세요.</li>
   </ol>
   <form id="fairForm" class="fair-form" autocomplete="off">
     <label for="fsid">학번</label>
@@ -363,7 +363,7 @@ def build_fair():
     <h2 class="h2">박람회가 끝나면</h2>
     <ul>
       <li><b>선생님 메모</b>: 박람회에서 나온 피드백과 찾은 오류를 선생님이 정리해, 12월 18일 뒤에 작품 페이지의 교사 검토 의견으로 알립니다.</li>
-      <li><b>고친 작품 다시 내기</b>: 원하는 학생은 받은 피드백을 반영해 고친 HTML을 다시 낼 수 있습니다. 확인한 뒤 사이트의 작품을 고친 것으로 바꿉니다. 수행평가 점수는 바뀌지 않습니다. 제출 방법과 기한은 선생님이 따로 안내합니다.</li>
+      <li><b>고친 작품 다시 내기</b>: 원하는 학생은 받은 피드백을 반영해 고친 HTML을 다시 낼 수 있습니다. 확인한 뒤 사이트의 작품을 고친 것으로 바꿉니다. 수행평가 점수는 바뀌지 않습니다. <b>12월 31일까지 Teams 개인 채팅으로 선생님께</b> 고친 HTML 파일을 보내 주세요.</li>
     </ul>
   </section>
 </div>
