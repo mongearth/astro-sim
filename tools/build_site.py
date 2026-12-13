@@ -32,7 +32,15 @@ WORKS = json.load(open(os.path.join(ROOT, "data", "works.json"), encoding="utf-8
 OVR_PATH = os.path.join(ROOT, "data", "review.json")  # 교사 검토 반영(선택)
 OVR = json.load(open(OVR_PATH, encoding="utf-8")) if os.path.exists(OVR_PATH) else {}
 for w in WORKS:
-    w.update({k: v for k, v in OVR.get(w["id"], {}).items() if v not in (None, "")})
+    # review.json에 적힌 칸은 빈 글자도 그대로 반영한다(지운 칸, 지운 탐구 문제).
+    w.update({k: v for k, v in OVR.get(w["id"], {}).items() if v is not None})
+    w["quiz"] = [q for q in w["quiz"] if q.strip()]
+
+KATEX = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist"
+KATEX_HEAD = f"""<link rel="stylesheet" href="{KATEX}/katex.min.css">
+<script defer src="{KATEX}/katex.min.js"></script>
+<script defer src="{KATEX}/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.wmain'),{{delimiters:[{{left:'$$',right:'$$',display:true}},{{left:'$',right:'$',display:false}},{{left:'\\\\(',right:'\\\\)',display:false}},{{left:'\\\\[',right:'\\\\]',display:true}}],throwOnError:false}})"></script>"""
+MATH_RE = re.compile(r"\$[^$\n]+\$|\\\(|\\\[")
 
 UNIT_NUM = {"Ⅰ": "1", "Ⅱ": "2", "Ⅲ": "3"}
 SUBS = {}
@@ -230,10 +238,20 @@ def build_works():
         teacher = f'<section class="sec teacher"><h2>교사 검토 의견</h2>{paras(w["teacherNote"])}</section>' if w.get("teacherNote") else ""
         status = ("<span class='badge ok'>교사 검토 완료</span>" if w.get("reviewed")
                   else "<span class='badge'>교사 검토 중</span>")
-        quiz = ""
-        if w["quiz"]:
-            items = "".join(f"<details class='q'><summary>탐구 문제 {i}</summary>{paras(q)}</details>" for i, q in enumerate(w["quiz"], 1)) if len(w["quiz"]) > 1 else f"<details class='q'><summary>탐구 문제 보기</summary>{paras(w['quiz'][0])}</details>"
-            quiz = f'<section class="sec" id="quiz"><h2>탐구 문제</h2><p class="hint">제작자가 시뮬레이션으로 풀도록 만든 문제입니다. 정답과 해설이 함께 들어 있으니, 먼저 시뮬레이션으로 풀어 본 뒤 펼쳐 보세요.</p>{items}</section>'
+        # 탐구 문제는 최종 시뮬레이션 안의 문제(quizSim)만 보여 준다(선생님 결정 2026-12-13).
+        # 수행 기록에 적은 글(quiz)은 최종본과 다를 수 있어 페이지에 싣지 않는다.
+        qs = w.get("quizSim") or []
+        if qs:
+            items = "".join(
+                f"<div class='q'><h3>탐구 문제 {i}</h3>{paras(q.get('question', ''))}"
+                + (f"<ol class='qopts'>{''.join(f'<li>{e(o)}</li>' for o in q['options'])}</ol>" if q.get("options") else "")
+                + f"<details class='qans'><summary>정답 보기</summary>"
+                + (f"<p><b>정답</b> {e(q['answer'])}</p>" if q.get("answer") else "")
+                + paras(q.get("explanation", "")) + "</details></div>"
+                for i, q in enumerate(qs, 1))
+            quiz = f'<section class="sec" id="quiz"><h2>탐구 문제</h2><p class="hint">시뮬레이션 화면 안의 탐구 문제 창에 있는 문제와 같습니다. 값을 바꿔 가며 먼저 풀어 본 뒤 정답을 펼쳐 보세요.</p>{items}</section>'
+        else:
+            quiz = '<section class="sec" id="quiz"><h2>탐구 문제</h2><p>이 작품의 탐구 문제는 <strong>시뮬레이션 화면 안의 탐구 문제 창</strong>에 있습니다. 값을 바꿔 가며 직접 풀어 보세요.</p></section>'
         sib = "".join(work_card(x, up) for x in siblings)
         sib_html = f'<section class="more"><h2 class="h2">같은 소주제의 다른 작품</h2><div class="cards">{sib}</div></section>' if siblings else ""
         desc = f"{t['name']} 시뮬레이션: " + first_sentence(w["purpose"], 110)
@@ -278,6 +296,7 @@ def build_works():
         </label>
         <label>내용 <textarea name="text" maxlength="500" rows="4" required placeholder="무엇을 어떤 값으로 해 보았고, 결과가 어땠는지 구체적으로 적어 주세요."></textarea></label>
         <label class="sid">학번 <small>박람회 참여 학생만, 화면에 보이지 않습니다</small><input name="sid" inputmode="numeric" pattern="1[1-5][0-9][0-9]" maxlength="4" placeholder="네 자리 숫자"></label>
+        <p class="hint">오류나 이상한 점을 찾으면 어떤 값을 넣었을 때 무엇이 나왔는지 함께 적어 주세요.</p>
         <button class="btn" type="submit">남기기</button>
         <p class="cmsg" id="cmsg" aria-live="polite"></p>
       </form>
@@ -300,7 +319,8 @@ def build_works():
             "url": f"{SITE['base_url']}/works/{w['id']}/",
         }
         urls.append(page(f"works/{w['id']}/index.html", f"{w['title']} | {t['name']} 시뮬레이션 | {SITE['name']}",
-                         desc, body, 2, jsonld=jsonld, og_image=og))
+                         desc, body, 2, jsonld=jsonld, og_image=og,
+                         extra_head=KATEX_HEAD if MATH_RE.search(" ".join([w[k] for k, _, _ in SECTIONS] + [w["knownIssues"], w.get("teacherNote") or ""] + [json.dumps(q, ensure_ascii=False) for q in (w.get("quizSim") or [])])) else ""))
     return urls
 
 
@@ -312,7 +332,7 @@ def build_fair():
   <ol class="steps">
     <li><b>학번 넣기</b> 나에게 배정된 작품 3편이 나옵니다. 1편은 내 작품과 같은 중단원, 2편은 다른 대단원 작품입니다.</li>
     <li><b>자유 2편 고르기</b> 단원별 목록에서 보고 싶은 작품 2편을 더 고릅니다.</li>
-    <li><b>작품마다 약 6분</b> 설명을 읽고, 직접 값을 바꿔 보고, 탐구 문제를 풀고, 피드백을 남깁니다.</li>
+    <li><b>작품마다 약 6분</b> 설명을 읽고, 직접 값을 바꿔 보고, 시뮬레이션 안의 탐구 문제를 풀고, 피드백을 남깁니다. 오류를 찾으면 넣은 값과 나온 값을 함께 적어 주세요.</li>
   </ol>
   <form id="fairForm" class="fair-form" autocomplete="off">
     <label for="fsid">학번</label>
@@ -334,6 +354,13 @@ def build_fair():
       <li><b>극단값</b>: 변인을 0이나 아주 큰 값으로 바꿨을 때 이상한 결과가 나오는지 봅니다.</li>
       <li><b>잘한 점과 개선 제안</b>: 무엇이 이해에 도움이 되었는지, 무엇을 더하면 좋을지 구체적으로 씁니다.</li>
       <li>댓글은 <b>익명</b>으로 보이고, 학번은 선생님만 봅니다. 서로 존중하는 말로 써 주세요.</li>
+    </ul>
+  </section>
+  <section class="guide">
+    <h2 class="h2">박람회가 끝나면</h2>
+    <ul>
+      <li><b>선생님 메모</b>: 박람회에서 나온 피드백과 찾은 오류를 선생님이 정리해, 12월 18일 뒤에 작품 페이지의 교사 검토 의견으로 알립니다.</li>
+      <li><b>고친 작품 다시 내기</b>: 원하는 학생은 받은 피드백을 반영해 고친 HTML을 다시 낼 수 있습니다. 확인한 뒤 사이트의 작품을 고친 것으로 바꿉니다. 수행평가 점수는 바뀌지 않습니다. 제출 방법과 기한은 선생님이 따로 안내합니다.</li>
     </ul>
   </section>
 </div>
